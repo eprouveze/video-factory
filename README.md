@@ -153,9 +153,9 @@ sets total duration, and every shot tiles `[0, duration]` on the beat map.
 | Premium finish | DaVinci grade / HDR / upscale | Resolve Studio box (deferred) |
 
 The manifest's `compositor` field picks the renderer (`remotion`, the default, or `hyperframes`).
-`providers/compositor/hyperframes.mjs` is marked experimental in `providers/providers.json`
-(HTML5 + GSAP, needs `npx hyperframes`); it lays out title cards, stills, captions, and audio and
-has no code for the 12 graphic kinds, so keep Remotion for plans that rely on them.
+`providers/compositor/hyperframes.mjs` supports `compositor_style` (`default`, `motion`,
+`illustrated`, `3d`) and renders all 12 graphic kinds, `through_line`, and word-highlighted
+captions when `compositor_style: "motion"` is selected (see `templates/quick-explainer/`).
 
 Secrets live only in the gitignored `.video-factory/config.json` or your shell env, never in the
 repo.
@@ -184,7 +184,10 @@ MIT (see [LICENSE](LICENSE)). The grid, graphic-per-line, through-line, and audi
 adapted from the production notes published at [claudia.gallery](https://claudia.gallery/wiki/)
 (Claudia is an open character by anabology). The 46-move camera taxonomy is inspired by Dan Kieft
 ([aicameramovements.com](https://aicameramovements.com/)). Patterns vendored with thanks from the
-MIT [claude-code-video-toolkit](https://github.com/digitalsamba/claude-code-video-toolkit) and
+MIT [claude-code-video-toolkit](https://github.com/digitalsamba/claude-code-video-toolkit),
+[petergyang/video-explainer](https://github.com/petergyang/video-explainer) (MIT — HyperFrames
+motion/illustrated/3D engines, local Kokoro/Parakeet voice loop, web capture/Wikimedia media
+helpers, preview contact sheet, and browser review server), and
 ideas from [OpenMontage](https://github.com/calesthio/OpenMontage) (AGPL; ideas only, no code).
 Composition by [Remotion](https://remotion.dev) (separate license: free for individuals, paid
 above a company threshold).

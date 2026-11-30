@@ -1,0 +1,169 @@
+/* Video Factory HyperFrames Overlay Kit:
+ * Renders all 12 explaining graphics (counter, bar, gauge, tally, stamp, tag, label, terminal, chat, strike, checklist, timeline),
+ * the corner through_line state device, and word-by-word animated captions driven deterministically by seek time `t`.
+ */
+(function (global) {
+  "use strict";
+
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function slotStyle(slot) {
+    switch (slot) {
+      case "tl": return "top: 56px; left: 56px;";
+      case "tr": return "top: 56px; right: 56px;";
+      case "ml": return "top: 50%; left: 56px; transform: translateY(-50%);";
+      case "mr": return "top: 50%; right: 56px; transform: translateY(-50%);";
+      case "bl": return "bottom: 200px; left: 56px;";
+      case "br": return "bottom: 200px; right: 56px;";
+      default: return "bottom: 210px; right: 56px;";
+    }
+  }
+
+  function renderGraphicBody(g, p, progress) {
+    const k = g.kind;
+    if (k === "counter") {
+      const from = Number(p.from ?? 0);
+      const to = Number(p.to ?? p.value ?? 100);
+      const dec = Number(p.decimals ?? 0);
+      const val = (from + (to - from) * progress).toFixed(dec);
+      return `<div class="vf-num">${esc(p.prefix || "")}${esc(val)}${esc(p.suffix || "")}</div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
+    }
+    if (k === "bar") {
+      const items = Array.isArray(p.items) ? p.items : [];
+      const max = Number(p.max || Math.max(1, ...items.map((x) => Number(x.value || 0))));
+      return items.map((it) => {
+        const pct = clamp((Number(it.value || 0) / max) * 100 * progress, 0, 100);
+        return `<div class="vf-bar-row"><span>${esc(it.label)}</span><div class="vf-bar-track"><div class="vf-bar-fill" style="width:${pct.toFixed(1)}%"></div></div><span>${esc(it.value)}${esc(p.unit || "")}</span></div>`;
+      }).join("");
+    }
+    if (k === "gauge") {
+      const val = clamp(Number(p.value ?? 0.5), 0, Number(p.max || 1));
+      const pct = clamp((val / Number(p.max || 1)) * 100 * progress, 0, 100);
+      return `<div class="vf-num">${esc(p.display || `${Math.round(pct)}%`)}</div><div class="vf-bar-track"><div class="vf-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
+    }
+    if (k === "tally") {
+      const total = Math.max(1, Number(p.count ?? 5));
+      const lit = Math.round(Number(p.lit ?? 3) * progress);
+      const pips = Array.from({ length: total }, (_, i) => `<span class="vf-pip ${i < lit ? "lit" : ""}"></span>`).join("");
+      return `<div class="vf-tally">${pips}</div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
+    }
+    if (k === "stamp") {
+      return `<div class="vf-stamp" style="transform: rotate(${Number(p.rotate ?? -6)}deg)">${esc(p.text || g.title || "VERIFIED")}</div>`;
+    }
+    if (k === "tag") {
+      return `<div class="vf-tag">${esc(p.text || "")}</div>${p.sub ? `<div class="vf-sub">${esc(p.sub)}</div>` : ""}`;
+    }
+    if (k === "label") {
+      return `<div class="vf-label-main">${esc(p.text || "")}</div>${p.source ? `<div class="vf-sub">Source: ${esc(p.source)}</div>` : ""}`;
+    }
+    if (k === "terminal") {
+      const lines = Array.isArray(p.lines) ? p.lines : [String(p.text || "$ ready")];
+      const shown = Math.max(1, Math.ceil(lines.length * progress));
+      return `<pre class="vf-term">${lines.slice(0, shown).map(esc).join("\n")}</pre>`;
+    }
+    if (k === "chat") {
+      const msgs = Array.isArray(p.messages) ? p.messages : [{ from: "user", text: p.text || "" }];
+      return msgs.map((m) => `<div class="vf-chat"><b>${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
+    }
+    if (k === "strike") {
+      return `<div class="vf-strike"><s>${esc(p.text || "")}</s>${p.replace ? ` <span class="vf-replace">${esc(p.replace)}</span>` : ""}</div>`;
+    }
+    if (k === "checklist") {
+      const items = Array.isArray(p.items) ? p.items : [];
+      const lit = Math.ceil(items.length * progress);
+      return items.map((it, i) => `<div class="vf-chk">${i < lit ? "✓" : "○"} ${esc(typeof it === "string" ? it : it.label || "")}</div>`).join("");
+    }
+    if (k === "timeline") {
+      const pts = Array.isArray(p.points) ? p.points : [];
+      return pts.map((pt) => `<div class="vf-tl"><b>${esc(pt.label)}</b><span>${esc(pt.value)}</span></div>`).join("");
+    }
+    return `<div class="vf-sub">${esc(p.text || k)}</div>`;
+  }
+
+  function mountVideoFactoryOverlays(stage) {
+    const data = global.__EXPLAINER_DATA__ || {};
+    const hud = document.getElementById("vf-hud");
+    const tlEl = document.getElementById("vf-through-line");
+    const capEl = document.getElementById("word-captions");
+    const graphics = data.graphics || [];
+    const throughLine = data.through_line || null;
+    const words = data.words || [];
+
+    const gNodes = graphics.map((g, idx) => {
+      const el = document.createElement("div");
+      el.id = `vf-g-${idx}`;
+      el.className = `vf-graphic vf-g-${g.kind}${g.panel === false ? " no-panel" : ""}`;
+      el.style.cssText = `position:absolute;z-index:25;opacity:0;${slotStyle(g.slot)}`;
+      if (hud) hud.appendChild(el);
+      return { g, el };
+    });
+
+    function update(t) {
+      // 1. Explaining graphics anchored to exact spoken words
+      for (const item of gNodes) {
+        const g = item.g;
+        const t0 = Number(g.start_s || 0);
+        const t1 = Number(g.end_s || data.duration || 60);
+        if (t < t0 || t > t1) {
+          item.el.style.display = "none";
+          item.el.style.opacity = "0";
+          continue;
+        }
+        item.el.style.display = "block";
+        const enter = clamp((t - t0) / 0.35, 0, 1);
+        const exit = t1 - t < 0.2 ? clamp((t1 - t) / 0.2, 0, 1) : 1;
+        item.el.style.opacity = String(enter * exit);
+        const title = g.title ? `<div class="vf-g-title">${esc(g.title)}</div>` : "";
+        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, clamp((t - t0) / 0.7, 0, 1));
+      }
+
+      // 2. Through-line corner device
+      if (tlEl && throughLine && Array.isArray(throughLine.states) && throughLine.states.length) {
+        let activeState = throughLine.states[0];
+        for (const st of throughLine.states) {
+          if (t >= Number(st.start_s || 0)) activeState = st;
+        }
+        const val = `${throughLine.prefix || ""}${activeState.value ?? ""}${throughLine.suffix || ""}`;
+        tlEl.innerHTML = `${throughLine.label ? `<div class="vf-tl-lbl">${esc(throughLine.label)}</div>` : ""}<div class="vf-tl-val">${esc(val)}</div>`;
+      }
+
+      // 3. Word-by-word highlighted captions
+      if (capEl && words.length) {
+        const curScene = (data.scenes || []).find((s) => t >= s.start && t < s.end);
+        const sceneWords = curScene
+          ? words.filter((w) => w.end > curScene.start - 0.02 && w.start < curScene.end + 0.02)
+          : [];
+        if (!sceneWords.length) {
+          capEl.style.opacity = "0";
+        } else {
+          capEl.style.opacity = "1";
+          capEl.innerHTML = sceneWords
+            .map((w) => {
+              const active = t >= w.start && t <= w.end;
+              const spoken = t > w.end;
+              const cls = active ? "vf-w active" : spoken ? "vf-w spoken" : "vf-w";
+              return `<span class="${cls}">${esc(w.text)}</span>`;
+            })
+            .join(" ");
+        }
+      }
+    }
+
+    if (stage && typeof stage.onTick === "function") {
+      stage.onTick(update);
+    }
+    update(0);
+    return { update };
+  }
+
+  global.VFOverlays = { mount: mountVideoFactoryOverlays };
+})(window);

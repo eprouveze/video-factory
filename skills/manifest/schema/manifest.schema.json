@@ -28,6 +28,11 @@
       "default": "remotion",
       "description": "Compositor engine to render the manifest."
     },
+    "compositor_style": {
+      "enum": ["default", "motion", "illustrated", "3d"],
+      "default": "default",
+      "description": "Visual engine used by the HyperFrames compositor."
+    },
     "mode": {
       "enum": ["narration", "music"],
       "default": "narration",

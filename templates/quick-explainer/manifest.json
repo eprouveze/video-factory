@@ -1,0 +1,138 @@
+{
+  "version": "1",
+  "title": "quick-explainer",
+  "intent": "REPLACE-ME — explain one concrete concept to a general audience in 60-75 seconds.",
+  "format": ["16:9"],
+  "fps": 30,
+  "compositor": "hyperframes",
+  "compositor_style": "motion",
+  "brand": {
+    "palette": ["#090d16", "#38bdf8", "#f8fafc", "#10b981", "#f59e0b"],
+    "font": "Inter, system-ui, sans-serif",
+    "tone": "clear energetic",
+    "music_style": "minimal ambient pulse, clean",
+    "style_suffix": "Crisp studio lighting, clean architectural framing, shallow depth of field."
+  },
+  "hook": {
+    "type": "direct_question",
+    "text": "Why do most explainers lose viewers before second three?"
+  },
+  "through_line": {
+    "kind": "progress",
+    "label": "story progress",
+    "position": "tr",
+    "suffix": "%",
+    "states": [
+      { "scene": "s1", "value": 15 },
+      { "scene": "s2", "value": 35 },
+      { "scene": "s3", "value": 55 },
+      { "scene": "s4", "value": 75 },
+      { "scene": "s5", "value": 90 },
+      { "scene": "s6", "value": 100 }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Hook",
+      "tts_script": "Most viewers leave inside three seconds when the opening frame sits still. Fix the hook before writing anything else.",
+      "duration_estimate_s": 7,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": { "headline": "3 seconds decides." }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "counter", "anchor": "three seconds", "props": { "from": 0, "to": 3, "suffix": "s", "label": "decision window" } },
+        { "kind": "tag", "anchor": "hook", "props": { "class": "rule", "text": "Work muted" } }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "Trace One Example",
+      "tts_script": "Follow one request from the browser to the worker so the flow stays concrete. Track every hop across the timeline.",
+      "duration_estimate_s": 8,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": { "headline": "One request, end to end" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "timeline", "anchor": "browser", "props": { "points": [{ "label": "1", "value": "Browser" }, { "label": "2", "value": "Worker" }] } },
+        { "kind": "bar", "anchor": "every hop", "props": { "items": [{ "label": "Edge", "value": 12 }, { "label": "DB", "value": 28 }], "unit": "ms" } }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Measure First",
+      "tts_script": "Audio sets the clock while every chart enters on the exact spoken word. Lock alignment before rendering.",
+      "duration_estimate_s": 6,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "StatCard",
+        "props": { "value": "100%", "label": "word-synced" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "gauge", "anchor": "every chart", "props": { "value": 0.9, "display": "0ms drift", "label": "Audio lock" } },
+        { "kind": "tally", "anchor": "Lock", "props": { "count": 5, "lit": 5, "label": "word sync" } }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Replace Static Slides",
+      "tts_script": "Drop static bullet decks and compare real benchmarks side by side. Real numbers earn viewer trust fast.",
+      "duration_estimate_s": 6,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": { "headline": "Show movement, not bullets" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "strike", "anchor": "compare", "props": { "text": "Static slides", "replace": "Live motion" } },
+        { "kind": "label", "anchor": "Real numbers", "props": { "text": "Benchmarked", "source": "local run" } }
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Verify Before Render",
+      "tts_script": "Inspect the preview sheet and terminal check before running the full encode. Catch layout bugs in three seconds.",
+      "duration_estimate_s": 6,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": { "headline": "Preview before final render" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "terminal", "anchor": "terminal check", "props": { "lines": ["$ render-manifest --preview", "6 tiles -> preview-contact.jpg"] } },
+        { "kind": "stamp", "anchor": "Catch", "props": { "text": "VERIFIED", "rotate": -6 } }
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Takeaway",
+      "tts_script": "Lock the story, measure the voice, and ship a crisp sixty second explainer. Every frame earns its place.",
+      "duration_estimate_s": 7,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "CTA",
+        "props": { "headline": "Lock. Measure. Ship." }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "checklist", "anchor": "measure", "props": { "items": ["Story locked", "Voice measured", "Preview checked"] } },
+        { "kind": "chat", "anchor": "Every frame", "props": { "messages": [{ "from": "Reviewer", "text": "Looks sharp — ship it." }] } }
+      ]
+    }
+  ]
+}

@@ -1,13 +1,18 @@
 #!/usr/bin/env node
-// compositor adapter — { manifest_path, format, out_path } -> { video_path, duration_ms }
-// Renders the manifest with HyperFrames (HTML5 + GSAP).
-// 3.3x faster than Remotion, 47% lighter output, built-in pre-flight validation gates.
+// compositor adapter — { manifest_path, format, out_path, preview?, ... } -> { video_path|preview_path, duration_ms }
+// Renders the manifest with HyperFrames (HTML5 + GSAP, plus optional MIT motion/illustrated/3d engines).
+// Visual engines (stage.js, stage.css, illustrated.js, studio3d.js) adapted from
+// petergyang/video-explainer (MIT License, Copyright (c) 2026 Peter Yang).
 
 import { readFileSync, mkdirSync, copyFileSync, existsSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, resolve, join, basename } from "node:path";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { anchorMs } from "../../scripts/lib/manifest-lib.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ENGINES_DIR = join(HERE, "engines");
 
 function readStdin() {
   return JSON.parse(readFileSync(0, "utf8"));
@@ -18,7 +23,6 @@ const ENV = {
   PATH: `/opt/homebrew/bin:${process.env.HOME}/.local/bin:${process.env.PATH || ""}`,
 };
 
-// Formats map to 1080p canvas dimensions
 const DIMENSIONS = {
   "16:9": { width: 1920, height: 1080 },
   "9:16": { width: 1080, height: 1920 },
@@ -34,16 +38,296 @@ function stageAsset(srcPath, destDir, relPath) {
   return relPath;
 }
 
-export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
+function copyEngineFile(fileName, buildDir) {
+  const src = join(ENGINES_DIR, fileName);
+  const dst = join(buildDir, "engines", fileName);
+  mkdirSync(dirname(dst), { recursive: true });
+  copyFileSync(src, dst);
+  return `engines/${fileName}`;
+}
+
+function findCachedThreeJs(buildDir) {
+  const candidates = [
+    join(homedir(), ".cache", "video-factory", "vendor", "three.min.js"),
+    join(homedir(), ".cache", "video-explainer", "vendor", "three.min.js"),
+  ];
+  for (const c of candidates) {
+    if (existsSync(c)) {
+      const dst = join(buildDir, "engines", "three.min.js");
+      mkdirSync(dirname(dst), { recursive: true });
+      copyFileSync(c, dst);
+      return "engines/three.min.js";
+    }
+  }
+  return "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js";
+}
+
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function buildExplainerData(manifest, format, sceneLayouts, totalDurationS) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
   const fps = manifest.fps || 30;
-  const scenes = manifest.scenes || [];
+  const words = [];
+  const graphics = [];
+
+  const sceneStartById = {};
+  for (const s of sceneLayouts) {
+    const startS = Number(s.startS);
+    const endS = startS + Number(s.durS);
+    sceneStartById[s.id] = startS;
+    for (const w of s.wordTimings || []) {
+      words.push({
+        text: w.word,
+        start: +(startS + (w.start_ms || 0) / 1000).toFixed(3),
+        end: +(startS + (w.end_ms || 0) / 1000).toFixed(3),
+      });
+    }
+    const rawScene = (manifest.scenes || []).find((x) => x.id === s.id) || {};
+    const autoSlots = ["bl", "br", "tl", "ml", "mr"];
+    (rawScene.graphics || []).forEach((g, gIdx) => {
+      const offsetMs = anchorMs({ ...rawScene, duration_ms: s.durMs }, g);
+      const start_s = +(startS + offsetMs / 1000).toFixed(3);
+      const end_s = g.hold_ms ? Math.min(endS, +(start_s + g.hold_ms / 1000).toFixed(3)) : endS;
+      graphics.push({
+        scene: s.id,
+        kind: g.kind,
+        title: g.title || "",
+        slot: g.slot || autoSlots[gIdx % autoSlots.length],
+        panel: g.panel !== false,
+        props: g.props || {},
+        start_s,
+        end_s,
+      });
+    });
+  }
+
+  const tl = manifest.through_line
+    ? {
+        ...manifest.through_line,
+        states: (manifest.through_line.states || []).map((st) => ({
+          ...st,
+          start_s: sceneStartById[st.scene] ?? 0,
+        })),
+      }
+    : null;
+
+  return {
+    width: dim.width,
+    height: dim.height,
+    fps,
+    duration: Number(totalDurationS),
+    brand: manifest.brand || {},
+    scenes: sceneLayouts.map((s) => ({
+      id: s.id,
+      title: s.title,
+      start: Number(s.startS),
+      end: +(Number(s.startS) + Number(s.durS)).toFixed(3),
+      script: s.script,
+      visual: s.visual,
+      stagedAsset: s.stagedAsset,
+    })),
+    words,
+    graphics,
+    through_line: tl,
+  };
+}
+
+function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style }) {
+  const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
   const palette = manifest.brand?.palette || ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
   const primaryBg = palette[0] || "#090d16";
   const accent1 = palette[1] || "#8b5cf6";
   const textColor = palette[2] || "#f8fafc";
-  const accent2 = palette[3] || "#10b981";
-  const accent3 = palette[4] || "#f59e0b";
+
+  const stageCss = copyEngineFile("stage.css", buildDir);
+  const stageJs = copyEngineFile("stage.js", buildDir);
+  const vfGraphicsJs = copyEngineFile("vf-graphics.js", buildDir);
+  let extraScripts = "";
+  let stageInitScript = "";
+
+  const explainerData = buildExplainerData(manifest, format, sceneLayouts, totalDurationS);
+  mkdirSync(buildDir, { recursive: true });
+  writeFileSync(join(buildDir, "explainer-data.js"), `window.__EXPLAINER_DATA__ = ${JSON.stringify(explainerData, null, 2)};\n`, "utf8");
+
+  if (style === "illustrated") {
+    const illJs = copyEngineFile("illustrated.js", buildDir);
+    extraScripts = `    <script src="${illJs}"></script>\n`;
+    stageInitScript = `
+      const ill = window.IllustratedStage.create("main", "#vf-canvas", { width: ${dim.width}, height: ${dim.height}, duration: ${totalDurationS} });
+      const stage = ill.stage;
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = stage.tl;
+      ill.onDraw((frame) => {
+        const ctx = frame.ctx;
+        window.StoryBrush.drawPaper(ctx, frame.W, frame.H, "${primaryBg}", 0.14, 17);
+        const cx = frame.W * (0.22 + 0.56 * ((frame.t / Math.max(1, ${totalDurationS})) % 1));
+        const cy = frame.H * (0.42 + 0.07 * Math.sin(frame.t * 2.1));
+        ctx.fillStyle = "${accent1}";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 78, 0, Math.PI * 2);
+        ctx.fill();
+        ill.drawLabel(ctx, String(frame.scene.id || "").toUpperCase(), frame.W * 0.5, 160, { size: 42 });
+      });
+      window.VFOverlays.mount(stage);
+      ill.finalize();`;
+  } else if (style === "3d") {
+    const threeSrc = findCachedThreeJs(buildDir);
+    const s3dJs = copyEngineFile("studio3d.js", buildDir);
+    extraScripts = `    <script src="${threeSrc}"></script>\n    <script src="${s3dJs}"></script>\n`;
+    const keyframes = sceneLayouts.map((s, idx) => ({
+      t: Number(s.startS),
+      pos: [Math.sin(idx * 1.1) * 4.2, 1.4 + (idx % 2) * 0.6, 7.5 - idx * 0.4],
+      target: [0, 0, 0],
+      fov: 42,
+      roll: 0,
+    }));
+    stageInitScript = `
+      const stage = window.ExplainerStage.create("main", { duration: ${totalDurationS}, width: ${dim.width}, height: ${dim.height} });
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = stage.tl;
+      (window.__EXPLAINER_DATA__.scenes || []).forEach((sc) => {
+        const el = document.getElementById("scene-" + sc.id);
+        if (!el) return;
+        stage.tl.fromTo(el, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, sc.start);
+        stage.tl.to(el, { autoAlpha: 0, y: -14, duration: 0.25, ease: "power2.in" }, Math.max(sc.start + 0.4, sc.end - 0.25));
+      });
+      const samplePose = window.Studio3D ? window.Studio3D.cameraSpline(${JSON.stringify(keyframes)}) : (() => ({ pos: [0,1.2,7.5], target: [0,0,0] }));
+      const c3d = document.getElementById("vf-canvas");
+      let renderer3d = null, scene3d = null, cam3d = null;
+      if (window.THREE && c3d) {
+        try {
+          renderer3d = new THREE.WebGLRenderer({ canvas: c3d, antialias: true, preserveDrawingBuffer: true });
+          renderer3d.setSize(${dim.width}, ${dim.height}, false);
+          scene3d = new THREE.Scene();
+          scene3d.background = new THREE.Color("${primaryBg}");
+          cam3d = new THREE.PerspectiveCamera(42, ${dim.width}/${dim.height}, 0.1, 100);
+          const geo = new THREE.TorusKnotGeometry(1.4, 0.42, 96, 20);
+          const mat = new THREE.MeshStandardMaterial({ color: "${accent1}", metalness: 0.65, roughness: 0.25 });
+          const mesh = new THREE.Mesh(geo, mat);
+          scene3d.add(mesh);
+          const light = new THREE.DirectionalLight(0xffffff, 1.6);
+          light.position.set(4, 6, 5);
+          scene3d.add(light);
+          scene3d.add(new THREE.AmbientLight(0xffffff, 0.5));
+          stage.onTick((t) => {
+            const p = samplePose(t);
+            cam3d.position.set(p.pos[0], p.pos[1], p.pos[2]);
+            cam3d.lookAt(p.target[0], p.target[1], p.target[2]);
+            mesh.rotation.y = t * 0.6;
+            mesh.rotation.x = t * 0.25;
+            renderer3d.render(scene3d, cam3d);
+          });
+        } catch (_) {}
+      }
+      window.VFOverlays.mount(stage);
+      stage.finalize();`;
+  } else {
+    stageInitScript = `
+      const stage = window.ExplainerStage.create("main", { duration: ${totalDurationS}, width: ${dim.width}, height: ${dim.height} });
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = stage.tl;
+      stage.camInit({ x: 0, y: 0, scale: 1, rot: 0 });
+      (window.__EXPLAINER_DATA__.scenes || []).forEach((sc, idx) => {
+        const el = document.getElementById("scene-" + sc.id);
+        if (!el) return;
+        stage.tl.fromTo(el, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, sc.start);
+        stage.tl.to(el, { autoAlpha: 0, y: -16, duration: 0.3, ease: "power2.in" }, Math.max(sc.start + 0.45, sc.end - 0.3));
+        stage.camTo(sc.start, { x: (idx % 2 === 0 ? 18 : -18), y: (idx % 3 === 0 ? -10 : 10), scale: idx % 2 === 0 ? 1.03 : 0.99, dur: Math.max(0.8, (sc.end - sc.start) * 0.8) });
+      });
+      window.VFOverlays.mount(stage);
+      stage.finalize();`;
+  }
+
+  const sceneEls = style === "illustrated"
+    ? ""
+    : sceneLayouts.map((s, idx) => {
+    const mediaHtml = (s.visual.source === "image" || s.visual.source === "still") && s.stagedAsset
+      ? `<img src="${s.stagedAsset}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${s.visual.fit === "contain" ? "contain" : "cover"};object-position:${s.visual.objectPosition || "center"};opacity:0.86;" alt="" />`
+      : (s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset
+        ? `<video src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.86;" muted playsinline></video>`
+        : `<div class="vf-card-center">
+             <div class="vf-pill">${escHtml(manifest.title || "EXPLAINER")}</div>
+             <h1>${escHtml(s.visual.props?.headline || s.visual.title || s.title)}</h1>
+             ${s.visual.props?.label || s.visual.subtitle ? `<p>${escHtml(s.visual.props?.label || s.visual.subtitle)}</p>` : ""}
+           </div>`;
+    return `      <section id="scene-${s.id}" class="clip vf-scene" data-start="${s.startS}" data-duration="${s.durS}" data-track-index="${idx + 1}">${mediaHtml}</section>`;
+  }).join("\n");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=${dim.width}, height=${dim.height}" />
+    <title>${escHtml(manifest.title || "Video")}</title>
+    <link rel="stylesheet" href="${stageCss}" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <script src="explainer-data.js"></script>
+    <script src="${stageJs}"></script>
+${extraScripts}    <script src="${vfGraphicsJs}"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body, #root { width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; background: ${primaryBg}; color: ${textColor}; font-family: Inter, system-ui, sans-serif; position: relative; }
+      .vf-scene { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: ${Math.round(dim.height * 0.14)}px; opacity: 0; visibility: hidden; }
+      .vf-card-center { max-width: ${Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
+      .vf-card-center h1 { font-size: ${dim.width > 1200 ? 60 : 40}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
+      .vf-card-center p { font-size: ${dim.width > 1200 ? 26 : 18}px; color: #94a3b8; margin-top: 14px; }
+      .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(56,189,248,0.14); border: 1px solid ${accent1}; color: ${accent1}; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
+      .vf-graphic { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 14px; padding: 14px 18px; min-width: 220px; max-width: 360px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+      .vf-graphic.no-panel { background: transparent; border: none; box-shadow: none; }
+      .vf-g-title { font: 700 12px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: ${accent1}; margin-bottom: 6px; }
+      .vf-num { font: 800 40px/1.1 Inter, sans-serif; color: ${textColor}; }
+      .vf-sub { font-size: 14px; color: #cbd5e1; margin-top: 4px; }
+      .vf-bar-row { display: grid; grid-template-columns: 70px 1fr 48px; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
+      .vf-bar-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+      .vf-bar-fill { height: 100%; background: ${accent1}; }
+      .vf-tally { display: flex; gap: 6px; }
+      .vf-pip { width: 14px; height: 22px; border-radius: 4px; background: rgba(255,255,255,0.15); }
+      .vf-pip.lit { background: ${accent1}; }
+      .vf-stamp { border: 3px solid ${accent1}; color: ${accent1}; padding: 6px 14px; font: 900 22px/1 ui-monospace, monospace; display: inline-block; }
+      .vf-term { font: 500 13px/1.4 ui-monospace, monospace; color: #a7f3d0; white-space: pre-wrap; }
+      .vf-strike s { color: #f87171; }
+      .vf-replace { color: #34d399; font-weight: 700; }
+      .vf-through-line { position: absolute; top: 36px; right: 44px; z-index: 30; background: rgba(9, 13, 22, 0.85); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 14px; text-align: right; }
+      .vf-tl-lbl { font: 600 11px/1.2 ui-monospace, monospace; text-transform: uppercase; color: #94a3b8; }
+      .vf-tl-val { font: 800 22px/1.2 ui-monospace, monospace; color: ${accent1}; }
+      #word-captions { position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); z-index: 35; background: rgba(9, 13, 22, 0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 10px 28px; max-width: 84%; text-align: center; font-size: ${Math.round(dim.width * 0.019)}px; font-weight: 700; line-height: 1.3; }
+      .vf-w { color: rgba(248, 250, 252, 0.55); }
+      .vf-w.spoken { color: rgba(248, 250, 252, 0.88); }
+      .vf-w.active { color: ${accent1}; }
+    </style>
+  </head>
+  <body>
+    <div id="root" class="st-stage" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
+      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;"></canvas>` : ""}
+      <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"></div></div></div>
+${audioTags}
+${musicTag}
+${sceneEls}
+      <div id="vf-hud" class="st-hud"></div>
+      <div id="vf-through-line" class="vf-through-line"></div>
+      <div id="word-captions"></div>
+    </div>
+    <script>
+${stageInitScript}
+    </script>
+  </body>
+</html>`;
+}
+
+export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
+  const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
+  const scenes = manifest.scenes || [];
+  const style = manifest.compositor_style || "default";
+  const palette = manifest.brand?.palette || ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
+  const primaryBg = palette[0] || "#090d16";
+  const accent1 = palette[1] || "#8b5cf6";
+  const textColor = palette[2] || "#f8fafc";
 
   let currentTimeMs = 0;
   const sceneLayouts = scenes.map((s, idx) => {
@@ -81,34 +365,29 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
   });
 
   const totalDurationS = (currentTimeMs / 1000).toFixed(2);
-
-  // Top-level music bed staging
   let stagedMusic = null;
   if (manifest.music) {
     const musicSrc = resolve(projDir, manifest.music);
     stagedMusic = stageAsset(musicSrc, buildDir, "audio/music.mp3");
   }
 
-  // Build audio elements
   const audioTags = sceneLayouts
     .filter((s) => s.stagedAudio)
-    .map(
-      (s) =>
-        `      <audio id="audio-${s.id}" src="${s.stagedAudio}" data-start="${s.startS}" data-duration="${s.durS}" data-track-index="10" data-volume="1"></audio>`,
-    )
+    .map((s) => `      <audio id="audio-${s.id}" src="${s.stagedAudio}" data-start="${s.startS}" data-duration="${s.durS}" data-track-index="10" data-volume="1"></audio>`)
     .join("\n");
 
   const musicTag = stagedMusic
     ? `      <audio id="music-bed" src="${stagedMusic}" data-start="0" data-duration="${totalDurationS}" data-track-index="11" data-volume="0.25"></audio>`
     : "";
 
-  // Build scene sections
+  if (style !== "default") {
+    return generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style });
+  }
+
+  // Default simple card/still HyperFrames compositor (with word-level captions upgrade)
   const sectionTags = sceneLayouts
     .map((s, i) => {
       const trackIdx = i + 1;
-      const isFirst = i === 0;
-      const isLast = i === sceneLayouts.length - 1;
-
       let innerVisual = "";
       if ((s.visual.source === "image" || s.visual.source === "still") && s.stagedAsset) {
         const fit = s.visual.fit === "contain" ? "contain" : "cover";
@@ -123,32 +402,30 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
             <video id="${s.id}-video" src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline></video>
           </div>`;
       } else {
-        // High-polish card/typography scene
         innerVisual = `
           <div style="position: relative; z-index: 5; text-align: center; max-width: ${dim.width * 0.7}px;">
             <div id="${s.id}-pill" class="badge-pill">
               <div class="dot" style="background: ${accent1}; box-shadow: 0 0 10px ${accent1};"></div>
-              ${manifest.title || "EXECUTIVE OVERVIEW"}
+              ${escHtml(manifest.title || "EXECUTIVE OVERVIEW")}
             </div>
             <h1 id="${s.id}-headline" style="font-size: ${dim.width > 1200 ? 56 : 38}px; font-weight: 800; line-height: 1.2; letter-spacing: -1px; margin-bottom: 20px;">
-              ${s.visual.title || s.title}
+              ${escHtml(s.visual.props?.headline || s.visual.title || s.title)}
             </h1>
-            ${
-              s.visual.subtitle || s.visual.description
-                ? `<div id="${s.id}-sub" style="font-size: ${dim.width > 1200 ? 28 : 20}px; color: #94a3b8; line-height: 1.4;">
-                    ${s.visual.subtitle || s.visual.description}
-                   </div>`
-                : ""
-            }
+            ${s.visual.subtitle || s.visual.description
+              ? `<div id="${s.id}-sub" style="font-size: ${dim.width > 1200 ? 28 : 20}px; color: #94a3b8; line-height: 1.4;">${escHtml(s.visual.subtitle || s.visual.description)}</div>`
+              : ""}
           </div>`;
       }
 
-      // Responsive, non-colliding captions container at bottom: 3%
+      const capText = s.wordTimings.length
+        ? s.wordTimings.map((w, wi) => `<span id="${s.id}-w-${wi}" class="cap-w">${escHtml(w.word)}</span>`).join(" ")
+        : escHtml(s.script);
+
       const captionsBlock = s.script
         ? `
           <div id="${s.id}-captions" style="position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 10px 28px; max-width: 85%; pointer-events: none;">
             <p style="font-size: ${Math.round(dim.width * 0.018)}px; font-weight: 600; color: #ffffff; text-align: center; line-height: 1.3; margin: 0;">
-              ${s.script}
+              ${capText}
             </p>
           </div>`
         : "";
@@ -162,30 +439,21 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     })
     .join("\n");
 
-  // GSAP Choreography with continuous motion rules
   const gsapTweens = sceneLayouts
-    .map((s, i) => {
+    .map((s) => {
       const start = parseFloat(s.startS);
       const dur = parseFloat(s.durS);
-
+      const wordTweens = s.wordTimings
+        .map((w, wi) => `      tl.to("#${s.id}-w-${wi}", { color: "${accent1}", duration: 0.05 }, ${(start + (w.start_ms || 0) / 1000).toFixed(3)});`)
+        .join("\n");
       return `
-      // Scene ${s.id} continuous motion & entrance
       tl.fromTo("#${s.id}", { scale: 0.98 }, { scale: 1.03, duration: ${dur}, ease: "sine.inOut" }, ${start});
-      if (document.getElementById("${s.id}-pill")) {
-        tl.from("#${s.id}-pill", { y: -20, opacity: 0, duration: 0.5, ease: "power3.out" }, ${start + 0.1});
-      }
-      if (document.getElementById("${s.id}-headline")) {
-        tl.from("#${s.id}-headline", { y: 25, opacity: 0, duration: 0.7, ease: "power3.out" }, ${start + 0.3});
-      }
-      if (document.getElementById("${s.id}-sub")) {
-        tl.from("#${s.id}-sub", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, ${start + 0.6});
-      }
-      if (document.getElementById("${s.id}-img")) {
-        tl.fromTo("#${s.id}-img", { scale: 1.04 }, { scale: 1.10, duration: ${dur}, ease: "sine.inOut" }, ${start});
-      }
-      if (document.getElementById("${s.id}-captions")) {
-        tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});
-      }`;
+      if (document.getElementById("${s.id}-pill")) tl.from("#${s.id}-pill", { y: -20, opacity: 0, duration: 0.5, ease: "power3.out" }, ${start + 0.1});
+      if (document.getElementById("${s.id}-headline")) tl.from("#${s.id}-headline", { y: 25, opacity: 0, duration: 0.7, ease: "power3.out" }, ${start + 0.3});
+      if (document.getElementById("${s.id}-sub")) tl.from("#${s.id}-sub", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, ${start + 0.6});
+      if (document.getElementById("${s.id}-img")) tl.fromTo("#${s.id}-img", { scale: 1.04 }, { scale: 1.10, duration: ${dur}, ease: "sine.inOut" }, ${start});
+      if (document.getElementById("${s.id}-captions")) tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});
+${wordTweens}`;
     })
     .join("\n");
 
@@ -194,101 +462,34 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=${dim.width}, height=${dim.height}" />
-    <title>${manifest.title || "Video"}</title>
+    <title>${escHtml(manifest.title || "Video")}</title>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
-      html, body {
-        width: ${dim.width}px;
-        height: ${dim.height}px;
-        overflow: hidden;
-        background: ${primaryBg};
-        color: ${textColor};
-        font-family: Inter, system-ui, -apple-system, sans-serif;
-      }
-      #root {
-        position: relative;
-        width: ${dim.width}px;
-        height: ${dim.height}px;
-        overflow: hidden;
-      }
-      .bg-fill {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(1200px 800px at 50% 45%, rgba(139, 92, 246, 0.16), transparent 75%), ${primaryBg};
-        z-index: 0;
-      }
-      .bg-grid {
-        position: absolute;
-        inset: -60px;
-        background-image: linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-                          linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-        background-size: 60px 60px;
-        z-index: 0;
-      }
-      .clip {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding: 40px;
-        z-index: 10;
-      }
-      .badge-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        background: rgba(139, 92, 246, 0.15);
-        border: 1.5px solid rgba(139, 92, 246, 0.5);
-        padding: 8px 22px;
-        border-radius: 999px;
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: 1.5px;
-        color: ${accent1};
-        text-transform: uppercase;
-        margin-bottom: 24px;
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-      }
+      html, body { width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; background: ${primaryBg}; color: ${textColor}; font-family: Inter, system-ui, -apple-system, sans-serif; }
+      #root { position: relative; width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; }
+      .bg-fill { position: absolute; inset: 0; background: radial-gradient(1200px 800px at 50% 45%, rgba(139, 92, 246, 0.16), transparent 75%), ${primaryBg}; z-index: 0; }
+      .bg-grid { position: absolute; inset: -60px; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px); background-size: 60px 60px; z-index: 0; }
+      .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; z-index: 10; }
+      .badge-pill { display: inline-flex; align-items: center; gap: 10px; background: rgba(139, 92, 246, 0.15); border: 1.5px solid rgba(139, 92, 246, 0.5); padding: 8px 22px; border-radius: 999px; font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: ${accent1}; text-transform: uppercase; margin-bottom: 24px; }
+      .dot { width: 8px; height: 8px; border-radius: 50%; }
+      .cap-w { color: rgba(255,255,255,0.65); }
     </style>
   </head>
   <body>
-    <div
-      id="root"
-      data-composition-id="main"
-      data-start="0"
-      data-duration="${totalDurationS}"
-      data-width="${dim.width}"
-      data-height="${dim.height}"
-    >
+    <div id="root" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
       <div class="bg-fill" id="bg-glow"></div>
       <div class="bg-grid" id="bg-grid"></div>
-
-      <!-- AUDIO TRACKS -->
 ${audioTags}
 ${musicTag}
-
-      <!-- SCENES -->
 ${sectionTags}
     </div>
-
-    <!-- GSAP MASTER TIMELINE -->
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
-
-      // Ambient canvas breathing
       tl.to("#bg-glow", { opacity: 0.85, duration: ${Math.max(10, totalDurationS / 2)}, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0);
       tl.to("#bg-grid", { y: "+=60", duration: ${totalDurationS}, ease: "none" }, 0);
-
 ${gsapTweens}
-
       window.__timelines["main"] = tl;
       tl.seek(0);
     </script>
@@ -306,29 +507,19 @@ async function main() {
   const out = resolve(req.out_path);
   mkdirSync(dirname(out), { recursive: true });
 
-  // Check if project has a bespoke HyperFrames project already
   let hyperframesDir = null;
-  const candidateDirs = [
-    join(projDir, "hyperframes-promo"),
-    join(projDir, "hyperframes"),
-    projDir,
-  ];
-
-  for (const c of candidateDirs) {
+  for (const c of [join(projDir, "hyperframes-promo"), join(projDir, "hyperframes"), projDir]) {
     if (existsSync(join(c, "index.html")) && existsSync(join(c, "hyperframes.json"))) {
       hyperframesDir = c;
       break;
     }
   }
 
-  // If no bespoke hyperframes project exists, compile from manifest.json
   if (!hyperframesDir) {
     hyperframesDir = join(projDir, ".hyperframes-build");
     mkdirSync(hyperframesDir, { recursive: true });
-
     const htmlContent = generateHyperframesHtml(manifest, format, projDir, hyperframesDir);
     writeFileSync(join(hyperframesDir, "index.html"), htmlContent, "utf8");
-
     const hfJson = {
       name: basename(projDir),
       entry: "index.html",
@@ -343,20 +534,13 @@ async function main() {
     writeFileSync(join(hyperframesDir, "hyperframes.json"), JSON.stringify(hfJson, null, 2), "utf8");
   }
 
-  // Run pre-flight lint check
   process.stderr.write(`[hyperframes] Running pre-flight check on ${hyperframesDir}...\n`);
   try {
-    execFileSync("npx", ["hyperframes", "check"], {
-      cwd: hyperframesDir,
-      env: ENV,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    execFileSync("npx", ["hyperframes", "check"], { cwd: hyperframesDir, env: ENV, stdio: ["ignore", "pipe", "pipe"] });
   } catch (checkErr) {
     process.stderr.write(`[hyperframes] Pre-flight check warning:\n${checkErr.stderr || checkErr.stdout || checkErr.message}\n`);
-    // Non-fatal if warnings only
   }
 
-  // Preview mode: fast sampled snapshots tiled into a contact sheet
   if (req.preview) {
     const fps = manifest.fps || 30;
     const samples = [];
@@ -381,11 +565,8 @@ async function main() {
     const prevDir = mkdtempSync(join(tmpdir(), "vf-hf-prev-"));
     try {
       const snapArgs = ["hyperframes", "snapshot", ".", "-o", prevDir, "--describe", "false"];
-      if (samples.length) {
-        snapArgs.push("--at", samples.map((x) => x.time_s).join(","), "--no-end");
-      } else {
-        snapArgs.push("--frames", "8");
-      }
+      if (samples.length) snapArgs.push("--at", samples.map((x) => x.time_s).join(","), "--no-end");
+      else snapArgs.push("--frames", "8");
       const snapProc = spawnSync("npx", snapArgs, { cwd: hyperframesDir, env: ENV, encoding: "utf8" });
       if (snapProc.status !== 0) {
         process.stderr.write(`[hyperframes] Snapshot failed:\n${snapProc.stderr || snapProc.stdout}\n`);
@@ -419,38 +600,24 @@ async function main() {
     }
   }
 
-  // Render video
   process.stderr.write(`[hyperframes] Rendering ${format} (${quality}) to ${out}...\n`);
   const renderArgs = ["hyperframes", "render", "-o", out, "--quality", quality];
   if (req.fps) renderArgs.push("--fps", String(req.fps));
-
-  const renderProc = spawnSync("npx", renderArgs, {
-    cwd: hyperframesDir,
-    env: ENV,
-    encoding: "utf8",
-  });
-
+  const renderProc = spawnSync("npx", renderArgs, { cwd: hyperframesDir, env: ENV, encoding: "utf8" });
   if (renderProc.status !== 0) {
     process.stderr.write(`[hyperframes] Render failed:\n${renderProc.stderr || renderProc.stdout}\n`);
     process.exit(1);
   }
 
-  // Measure rendered duration via ffprobe
   let duration_ms = 0;
   try {
     const probe = JSON.parse(
-      execFileSync(
-        "ffprobe",
-        ["-v", "error", "-show_entries", "format=duration", "-of", "json", out],
-        { env: ENV, encoding: "utf8" },
-      ),
+      execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "json", out], { env: ENV, encoding: "utf8" }),
     );
     duration_ms = Math.round(parseFloat(probe.format.duration) * 1000);
   } catch {
-    // Fallback if ffprobe isn't present
     duration_ms = Math.round((manifest.scenes || []).reduce((acc, s) => acc + (s.duration_ms || 5000), 0));
   }
-
   process.stderr.write(`[hyperframes] Render complete: ${out} (${(duration_ms / 1000).toFixed(2)}s)\n`);
   process.stdout.write(JSON.stringify({ video_path: out, duration_ms }) + "\n");
 }

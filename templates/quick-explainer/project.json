@@ -1,0 +1,7 @@
+{
+  "template": "quick-explainer",
+  "status": "draft",
+  "created": null,
+  "scenes": {},
+  "_note": "60-75s zero-key explainer using HyperFrames motion engine + Kokoro local TTS."
+}

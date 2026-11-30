@@ -56,7 +56,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ planned · 🔭 deferred
 - ✅ Sourced list-price estimates (`est_usd`, `est_source`, `est_as_of`) in `providers.json`
   verified by automated test
 - ✅ `look_ref` and scene `continuity_refs` sent to image adapters as real reference images
-- ⬜ Graphics + through-line in the HyperFrames compositor (Remotion only today)
+- ✅ Graphics + through-line in the HyperFrames compositor (`compositor_style: "motion"`, plus `illustrated` and `3d` engines + `templates/quick-explainer/`)
 
 ## Phase 0.3: Song-led music videos, cinematography & telemetry *(current)*
 **Goal:** end-to-end production for music videos and narrative AI films, proven on full-length

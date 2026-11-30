@@ -343,12 +343,13 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
   }
   if (
     (manifest.compositor ?? "remotion") !== "remotion" &&
+    (manifest.compositor_style ?? "default") === "default" &&
     (tl || scenes.some((s) => s.graphics?.length))
   )
     warn(
       "graphics",
       null,
-      "graphics and the through-line render in the remotion compositor only",
+      "graphics and the through-line render in the remotion compositor (or hyperframes with compositor_style: 'motion') only",
     );
 
   // ── approval ───────────────────────────────────────────────────────────────────────
