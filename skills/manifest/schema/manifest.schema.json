@@ -298,6 +298,19 @@
               "type": "string",
               "description": "For source=image: CSS object-position (e.g. '68% 42%'). Biases the Ken-Burns crop so an off-centre subject survives a tighter aspect (e.g. keep a right-of-centre speaker in the 9:16 cut)."
             },
+            "attribution": {
+              "type": "object",
+              "description": "Source attribution metadata for licensed/editorial assets (written by scripts/media.mjs or scripts/capture.mjs).",
+              "additionalProperties": false,
+              "properties": {
+                "source_url": { "type": "string" },
+                "author": { "type": "string" },
+                "license": { "type": "string" },
+                "license_url": { "type": "string" },
+                "credit": { "type": "string" },
+                "fetched_at": { "type": "string" }
+              }
+            },
             "component": {
               "type": "string",
               "description": "For source=code: Remotion component name (e.g. 'TitleCard', 'StatCard', 'BeforeAfter')."

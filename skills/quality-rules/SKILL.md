@@ -99,7 +99,9 @@ quality bar is *fidelity*, not just craft. The `event-recap` template encodes th
   recap credits the team — never assign individual credit they explicitly disown. Getting this
   wrong is worse than any visual flaw.
 - **Real assets first.** Use the actual photos (cull underexposed shots, colour-correct, set
-  `objectPosition` so an off-centre subject survives 9:16) and the real slides (`pdftoppm` →
+  `objectPosition` so an off-centre subject survives 9:16), headless Chrome page captures
+  (`node scripts/capture.mjs <url> assets/<name>.png`), licensed Wikimedia/web pulls with
+  automatic attribution (`node scripts/media.mjs image|clip ...`), and the real slides (`pdftoppm` →
   `assets/slides/`) before reaching for generation. Generative b-roll here is **abstract, textless,
   motivated** texture only — never a stand-in for what really happened.
 
