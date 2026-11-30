@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-// compositor adapter — { manifest_path, format, out_path } -> { video_path, duration_ms }
+// compositor adapter — { manifest_path, format, out_path, preview?, ... } -> { video_path|preview_path, duration_ms }
 // Renders the manifest with Remotion. Zero-key: code-source scenes need no assets/keys.
-import { readFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+// When preview=true, uses renderStill() on representative frames and tiles a contact sheet via ffmpeg.
+import { readFileSync, mkdirSync, copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve, join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 
@@ -22,6 +25,92 @@ function stage(projDir, relPath) {
   const dst = join(PUBLIC, relPath);
   mkdirSync(dirname(dst), { recursive: true });
   copyFileSync(src, dst);
+}
+
+export function computePreviewSamples(manifest, { samples = 1, at = null } = {}) {
+  const fps = manifest.fps || 30;
+  const scenes = manifest.scenes ?? [];
+  const totalMs = scenes.reduce((acc, s) => {
+    const dur = Number.isFinite(s.duration_ms)
+      ? s.duration_ms
+      : Math.round((Number.isFinite(s.duration_estimate_s) ? s.duration_estimate_s : 4) * 1000);
+    return acc + dur;
+  }, 0);
+
+  if (Array.isArray(at) && at.length) {
+    return at.map((sec, idx) => ({
+      id: `t${idx + 1}`,
+      time_s: sec,
+      frame: Math.max(0, Math.round(sec * fps)),
+    }));
+  }
+
+  const fracs = samples >= 2 ? [0.25, 0.75] : [0.6];
+  let cursorMs = 0;
+  const out = [];
+  for (const s of scenes) {
+    const inMs = Number.isFinite(s.in_ms) ? s.in_ms : cursorMs;
+    const durMs = Number.isFinite(s.out_ms)
+      ? s.out_ms - inMs
+      : Number.isFinite(s.duration_ms)
+        ? s.duration_ms
+        : Math.round((Number.isFinite(s.duration_estimate_s) ? s.duration_estimate_s : 4) * 1000);
+    cursorMs = inMs + durMs;
+    for (const f of fracs) {
+      const tMs = Math.min(Math.max(0, inMs + durMs * f), Math.max(0, (totalMs || cursorMs) - 1000 / fps));
+      out.push({
+        id: s.id || `s${out.length + 1}`,
+        time_s: +(tMs / 1000).toFixed(3),
+        frame: Math.max(0, Math.round((tMs / 1000) * fps)),
+      });
+    }
+  }
+  return out;
+}
+
+function tileFramesWithFfmpeg(tileFiles, entries, outPath, { cols = 4, tileWidth = 480 } = {}) {
+  mkdirSync(dirname(outPath), { recursive: true });
+  const work = mkdtempSync(join(tmpdir(), "vf-tile-"));
+  try {
+    const scaled = [];
+    for (let i = 0; i < tileFiles.length; i++) {
+      const dst = join(work, `${String(i).padStart(4, "0")}.jpg`);
+      const label = `${entries[i]?.id || i} @${entries[i]?.time_s ?? ""}s`.replace(/[:'\\]/g, "");
+      try {
+        execFileSync(
+          "ffmpeg",
+          [
+            "-nostdin", "-v", "error", "-y", "-i", tileFiles[i],
+            "-vf", `scale=${tileWidth}:-2,drawtext=text='${label}':x=8:y=h-24:fontsize=16:fontcolor=yellow:box=1:boxcolor=black@0.65`,
+            "-q:v", "3", dst,
+          ],
+          { stdio: "ignore" },
+        );
+      } catch {
+        execFileSync(
+          "ffmpeg",
+          ["-nostdin", "-v", "error", "-y", "-i", tileFiles[i], "-vf", `scale=${tileWidth}:-2`, "-q:v", "3", dst],
+          { stdio: "ignore" },
+        );
+      }
+      scaled.push(dst);
+    }
+    const c = Math.max(1, Math.min(cols, scaled.length));
+    const rows = Math.max(1, Math.ceil(scaled.length / c));
+    execFileSync(
+      "ffmpeg",
+      [
+        "-nostdin", "-v", "error", "-y",
+        "-start_number", "0", "-i", join(work, "%04d.jpg"),
+        "-frames:v", "1", "-vf", `tile=${c}x${rows}`, "-q:v", "3", outPath,
+      ],
+      { stdio: "inherit" },
+    );
+    const indexLines = entries.map((e, i) => `${i} ${e.id} ${e.time_s} ${e.frame ?? ""}`.trim());
+    writeFileSync(`${outPath}.txt`, indexLines.join("\n") + "\n", "utf8");
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 async function main() {
@@ -58,6 +147,8 @@ async function main() {
     rendererMod.selectComposition ?? rendererMod.default?.selectComposition;
   const renderMedia =
     rendererMod.renderMedia ?? rendererMod.default?.renderMedia;
+  const renderStill =
+    rendererMod.renderStill ?? rendererMod.default?.renderStill;
 
   const serveUrl = await bundle({
     entryPoint: join(REMOTION, "src/index.ts"),
@@ -77,8 +168,49 @@ async function main() {
     browserExecutable,
   });
 
+  const duration_ms = Math.round(
+    (composition.durationInFrames / composition.fps) * 1000,
+  );
   const out = resolve(req.out_path);
   mkdirSync(dirname(out), { recursive: true });
+
+  if (req.preview) {
+    const samples = computePreviewSamples(manifest, {
+      samples: req.preview_samples || 1,
+      at: req.at || null,
+    });
+    const maxFrame = Math.max(0, composition.durationInFrames - 1);
+    const work = mkdtempSync(join(tmpdir(), "vf-rem-prev-"));
+    try {
+      const files = [];
+      for (let i = 0; i < samples.length; i++) {
+        const sample = samples[i];
+        const frame = Math.min(maxFrame, Math.max(0, sample.frame));
+        const stillPath = join(work, `still-${String(i).padStart(4, "0")}.png`);
+        await renderStill({
+          serveUrl,
+          composition,
+          frame,
+          output: stillPath,
+          inputProps,
+          browserExecutable,
+          scale: 0.5,
+        });
+        files.push(stillPath);
+      }
+      tileFramesWithFfmpeg(files, samples, out, {
+        cols: req.cols || 4,
+        tileWidth: req.tile_width || 480,
+      });
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+    process.stdout.write(
+      JSON.stringify({ preview_path: out, tiles: samples.length, duration_ms }) + "\n",
+    );
+    return;
+  }
+
   await renderMedia({
     serveUrl,
     composition,
@@ -90,13 +222,12 @@ async function main() {
     ...(req.concurrency ? { concurrency: req.concurrency } : {}),
   });
 
-  const duration_ms = Math.round(
-    (composition.durationInFrames / composition.fps) * 1000,
-  );
   process.stdout.write(JSON.stringify({ video_path: out, duration_ms }) + "\n");
 }
 
-main().catch((e) => {
-  process.stderr.write(String(e?.stack || e) + "\n");
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    process.stderr.write(String(e?.stack || e) + "\n");
+    process.exit(1);
+  });
+}

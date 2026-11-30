@@ -3,9 +3,11 @@
 // Renders the manifest with HyperFrames (HTML5 + GSAP).
 // 3.3x faster than Remotion, 47% lighter output, built-in pre-flight validation gates.
 
-import { readFileSync, mkdirSync, copyFileSync, existsSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync, copyFileSync, existsSync, writeFileSync, readdirSync, mkdtempSync, rmSync } from "node:fs";
 import { dirname, resolve, join, basename } from "node:path";
+import { tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 
 function readStdin() {
   return JSON.parse(readFileSync(0, "utf8"));
@@ -32,7 +34,7 @@ function stageAsset(srcPath, destDir, relPath) {
   return relPath;
 }
 
-function generateHyperframesHtml(manifest, format, projDir, buildDir) {
+export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
   const fps = manifest.fps || 30;
   const scenes = manifest.scenes || [];
@@ -108,10 +110,17 @@ function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       const isLast = i === sceneLayouts.length - 1;
 
       let innerVisual = "";
-      if (s.visual.source === "still" && s.stagedAsset) {
+      if ((s.visual.source === "image" || s.visual.source === "still") && s.stagedAsset) {
+        const fit = s.visual.fit === "contain" ? "contain" : "cover";
+        const objPos = s.visual.objectPosition || "center";
         innerVisual = `
           <div id="${s.id}-image-container" style="position: absolute; inset: 0; overflow: hidden; z-index: 1;">
-            <img id="${s.id}-img" src="${s.stagedAsset}" style="width: 100%; height: 100%; object-fit: cover;" alt="" />
+            <img id="${s.id}-img" src="${s.stagedAsset}" style="width: 100%; height: 100%; object-fit: ${fit}; object-position: ${objPos};" alt="" />
+          </div>`;
+      } else if ((s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset) {
+        innerVisual = `
+          <div id="${s.id}-video-container" style="position: absolute; inset: 0; overflow: hidden; z-index: 1;">
+            <video id="${s.id}-video" src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="width: 100%; height: 100%; object-fit: cover;" muted playsinline></video>
           </div>`;
       } else {
         // High-polish card/typography scene
@@ -347,6 +356,69 @@ async function main() {
     // Non-fatal if warnings only
   }
 
+  // Preview mode: fast sampled snapshots tiled into a contact sheet
+  if (req.preview) {
+    const fps = manifest.fps || 30;
+    const samples = [];
+    if (Array.isArray(req.at) && req.at.length) {
+      req.at.forEach((sec, idx) => samples.push({ id: `t${idx + 1}`, time_s: sec }));
+    } else {
+      const fracs = (req.preview_samples || 1) >= 2 ? [0.25, 0.75] : [0.6];
+      let cursorMs = 0;
+      for (const s of manifest.scenes ?? []) {
+        const inMs = Number.isFinite(s.in_ms) ? s.in_ms : cursorMs;
+        const durMs = Number.isFinite(s.out_ms)
+          ? s.out_ms - inMs
+          : Number.isFinite(s.duration_ms)
+            ? s.duration_ms
+            : Math.round((Number.isFinite(s.duration_estimate_s) ? s.duration_estimate_s : 4) * 1000);
+        cursorMs = inMs + durMs;
+        for (const f of fracs) {
+          samples.push({ id: s.id || `s${samples.length + 1}`, time_s: +((inMs + durMs * f) / 1000).toFixed(3) });
+        }
+      }
+    }
+    const prevDir = mkdtempSync(join(tmpdir(), "vf-hf-prev-"));
+    try {
+      const snapArgs = ["hyperframes", "snapshot", ".", "-o", prevDir, "--describe", "false"];
+      if (samples.length) {
+        snapArgs.push("--at", samples.map((x) => x.time_s).join(","), "--no-end");
+      } else {
+        snapArgs.push("--frames", "8");
+      }
+      const snapProc = spawnSync("npx", snapArgs, { cwd: hyperframesDir, env: ENV, encoding: "utf8" });
+      if (snapProc.status !== 0) {
+        process.stderr.write(`[hyperframes] Snapshot failed:\n${snapProc.stderr || snapProc.stdout}\n`);
+        process.exit(1);
+      }
+      const pngs = readdirSync(prevDir).filter((f) => f.endsWith(".png")).sort().map((f) => join(prevDir, f));
+      const tileWidth = req.tile_width || 480;
+      const cols = Math.max(1, Math.min(req.cols || 4, pngs.length || 1));
+      const rows = Math.max(1, Math.ceil((pngs.length || 1) / cols));
+      const tileWork = mkdtempSync(join(tmpdir(), "vf-hf-tile-"));
+      try {
+        for (let i = 0; i < pngs.length; i++) {
+          const dst = join(tileWork, `${String(i).padStart(4, "0")}.jpg`);
+          execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", pngs[i], "-vf", `scale=${tileWidth}:-2`, "-q:v", "3", dst]);
+        }
+        execFileSync("ffmpeg", [
+          "-nostdin", "-v", "error", "-y",
+          "-start_number", "0", "-i", join(tileWork, "%04d.jpg"),
+          "-frames:v", "1", "-vf", `tile=${cols}x${rows}`, "-q:v", "3", out,
+        ]);
+      } finally {
+        rmSync(tileWork, { recursive: true, force: true });
+      }
+      const idxLines = samples.map((e, i) => `${i} ${e.id} ${e.time_s} ${Math.round(e.time_s * fps)}`);
+      writeFileSync(`${out}.txt`, idxLines.join("\n") + "\n", "utf8");
+      const totalMs = (manifest.scenes || []).reduce((acc, s) => acc + (s.duration_ms || 4000), 0);
+      process.stdout.write(JSON.stringify({ preview_path: out, tiles: pngs.length, duration_ms: totalMs }) + "\n");
+      return;
+    } finally {
+      rmSync(prevDir, { recursive: true, force: true });
+    }
+  }
+
   // Render video
   process.stderr.write(`[hyperframes] Rendering ${format} (${quality}) to ${out}...\n`);
   const renderArgs = ["hyperframes", "render", "-o", out, "--quality", quality];
@@ -383,7 +455,9 @@ async function main() {
   process.stdout.write(JSON.stringify({ video_path: out, duration_ms }) + "\n");
 }
 
-main().catch((e) => {
-  process.stderr.write(String(e?.stack || e) + "\n");
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    process.stderr.write(String(e?.stack || e) + "\n");
+    process.exit(1);
+  });
+}

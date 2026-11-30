@@ -62,7 +62,10 @@ Run the **producer** agent. Per scene, in this order:
    against the beats and every generated still against the palette.
 
 ## Phase D — Compose
-9. `/video-factory:render` for each `format` → `output/`. Report paths + total cost.
+9. Run a fast pre-render preview contact sheet (`node scripts/render-manifest.mjs <project> --preview`)
+   and inspect `<project>/output/preview-contact.jpg` before committing to the full encode.
+10. `/video-factory:render` for each `format` → `output/`. Run `node scripts/review-video.mjs <mp4> --manifest <project>/manifest.json`
+   (including upper-canvas motion liveliness check). Report paths + total cost.
 
 Throughout: read provider choices from `providers.json` (per-scene overrides win). If a
 required tier isn't configured, say so and offer the core fallback (e.g. `say` TTS,

@@ -1,48 +1,92 @@
 #!/usr/bin/env node
-// Thin CLI to render a manifest.json to MP4 using the selected compositor adapter (default: remotion).
-// Usage: node scripts/render-manifest.mjs <manifest.json | project-dir> --out <out.mp4> [--format 16:9] [--concurrency 4]
+// Thin CLI to render a manifest.json to MP4 (or a sampled preview contact sheet with --preview)
+// using the selected compositor adapter (default: remotion).
+// Usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N] [--preview] [--samples 1|2] [--cols 4] [--width 480] [--at t1,t2,...]
 import { existsSync, statSync, readFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const args = process.argv.slice(2);
-const opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const target = args.find((x, i) => !x.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
 
-if (!target) {
-  process.stderr.write("usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N]\n");
-  process.exit(2);
+export function buildRenderPayload(argv = process.argv.slice(2)) {
+  const opt = (k, d = null) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
+  const has = (k) => argv.includes(k);
+  const target = argv.find((x, i) => !x.startsWith("--") && !(argv[i - 1] ?? "").startsWith("--"));
+
+  if (!target) {
+    throw new Error(
+      "usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N] [--preview] [--samples 1|2] [--cols 4] [--width 480] [--at t1,t2,...]",
+    );
+  }
+
+  let manifestPath = resolve(target);
+  if (existsSync(manifestPath) && statSync(manifestPath).isDirectory()) {
+    manifestPath = join(manifestPath, "manifest.json");
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const format = opt("--format", manifest.format?.[0] || "16:9");
+  const preview = has("--preview");
+  const defaultOut = preview
+    ? join(dirname(manifestPath), "output", "preview-contact.jpg")
+    : join(dirname(manifestPath), "output", `${manifest.title || "video"}-${format.replace(":", "x")}.mp4`);
+  const outPath = resolve(opt("--out", defaultOut));
+  const concurrency = opt("--concurrency", null);
+  const samples = opt("--samples", null);
+  const cols = opt("--cols", null);
+  const tileWidth = opt("--width", null);
+  const atRaw = opt("--at", null);
+  const at = atRaw
+    ? atRaw
+        .split(",")
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isFinite(n) && n >= 0)
+    : null;
+
+  const compositorName = manifest.compositor || "remotion";
+  const payload = {
+    manifest_path: manifestPath,
+    format,
+    out_path: outPath,
+    ...(concurrency ? { concurrency: Number(concurrency) } : {}),
+    ...(preview
+      ? {
+          preview: true,
+          preview_samples: samples ? Number(samples) : 1,
+          cols: cols ? Number(cols) : 4,
+          tile_width: tileWidth ? Number(tileWidth) : 480,
+          ...(at?.length ? { at } : {}),
+        }
+      : {}),
+  };
+  return { ...payload, compositorName };
 }
 
-let manifestPath = resolve(target);
-if (existsSync(manifestPath) && statSync(manifestPath).isDirectory()) {
-  manifestPath = join(manifestPath, "manifest.json");
+function main() {
+  let parsed;
+  try {
+    parsed = buildRenderPayload(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`${err.message}\n`);
+    process.exit(2);
+  }
+
+  const { compositorName, ...payload } = parsed;
+  const reg = JSON.parse(readFileSync(join(ROOT, "providers/providers.json"), "utf8"));
+  const adapterRel = reg.capabilities?.compositor?.adapters?.[compositorName]?.path;
+  if (!adapterRel) {
+    process.stderr.write(`Unknown compositor: ${compositorName}\n`);
+    process.exit(2);
+  }
+
+  const out = execFileSync("node", [join(ROOT, adapterRel)], {
+    input: JSON.stringify(payload),
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  process.stdout.write(out);
 }
-const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const format = opt("--format", manifest.format?.[0] || "16:9");
-const outPath = resolve(opt("--out", join(dirname(manifestPath), "output", `${manifest.title || "video"}-${format.replace(":", "x")}.mp4`)));
-const concurrency = opt("--concurrency", null);
 
-const compositorName = manifest.compositor || "remotion";
-const reg = JSON.parse(readFileSync(join(ROOT, "providers/providers.json"), "utf8"));
-const adapterRel = reg.capabilities?.compositor?.adapters?.[compositorName]?.path;
-if (!adapterRel) {
-  process.stderr.write(`Unknown compositor: ${compositorName}\n`);
-  process.exit(2);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
 }
-
-const payload = {
-  manifest_path: manifestPath,
-  format,
-  out_path: outPath,
-  ...(concurrency ? { concurrency: Number(concurrency) } : {}),
-};
-
-const out = execFileSync("node", [join(ROOT, adapterRel)], {
-  input: JSON.stringify(payload),
-  encoding: "utf8",
-  stdio: ["pipe", "pipe", "inherit"],
-});
-process.stdout.write(out);

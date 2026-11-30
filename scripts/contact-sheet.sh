@@ -45,11 +45,21 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 node -e '
 const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
 const at = Number(process.argv[2]);
+let cursorMs = 0;
 for (const s of m.scenes || []) {
-  if (!Number.isFinite(s.in_ms) || !Number.isFinite(s.out_ms)) continue;
-  console.log(s.id + " " + ((s.in_ms + (s.out_ms - s.in_ms) * at) / 1000).toFixed(3));
+  let inMs = s.in_ms;
+  let outMs = s.out_ms;
+  if (!Number.isFinite(inMs) || !Number.isFinite(outMs)) {
+    const durMs = Number.isFinite(s.duration_ms)
+      ? s.duration_ms
+      : Math.round((Number.isFinite(s.duration_estimate_s) ? s.duration_estimate_s : 4) * 1000);
+    inMs = cursorMs;
+    outMs = cursorMs + durMs;
+    cursorMs = outMs;
+  }
+  console.log((s.id || "s") + " " + ((inMs + (outMs - inMs) * at) / 1000).toFixed(3));
 }' "$manifest" "$at" > "$work/frames.txt"
-[ -s "$work/frames.txt" ] || { echo "no scenes with in_ms/out_ms in $manifest" >&2; exit 1; }
+[ -s "$work/frames.txt" ] || { echo "no scenes in $manifest" >&2; exit 1; }
 
 : > "$out.txt"; n=0
 while read -r id t; do

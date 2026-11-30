@@ -14,6 +14,12 @@ picks it: `remotion` is the default (`providers/providers.json`, `scripts/render
 ## Steps
 1. Resolve the project dir and the format(s) (from `$ARGUMENTS`, else every entry in the
    manifest's `format`).
+1b. **Pre-render preview (recommended):** before burning a full 30/60 fps encode, run a
+   token-light sampled contact sheet to catch layout collisions, bad crops, or contrast bugs:
+   ```bash
+   node scripts/render-manifest.mjs <proj> --preview --samples 1 --out <proj>/output/preview-contact.jpg
+   ```
+   (Both `remotion` and `hyperframes` compositors support `preview: true`.)
 2. For each format, render with the manifest's compositor (default: Remotion):
    ```bash
    node scripts/render-manifest.mjs <proj> --format 16:9 --out <proj>/output/video-16x9.mp4
