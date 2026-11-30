@@ -49,6 +49,9 @@ All paths are absolute or relative to the **project dir** (the folder created by
 // out
 { "word_timings": [ { "word": "Most", "start_ms": 0, "end_ms": 180 }, ... ] }
 ```
+Local zero-key core alternatives: `providers/tts/kokoro.mjs` (Kokoro-82M with dead-air trim)
+and `providers/stt/parakeet.mjs` (Parakeet forced word alignment), bootstrapped via
+`scripts/setup-local-voice.sh`.
 
 ### `image` — brief → still
 ```jsonc

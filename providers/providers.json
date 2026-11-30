@@ -20,12 +20,24 @@
           "tier": "core",
           "needs": [],
           "note": "macOS built-in `say`; no word timings (captions fall back to estimated)."
+        },
+        "kokoro": {
+          "path": "providers/tts/kokoro.mjs",
+          "tier": "core",
+          "needs": [],
+          "note": "Zero-key local Kokoro-82M TTS + dead-air trim + Parakeet word timings (setup via scripts/setup-local-voice.sh)."
         }
       }
     },
     "stt": {
       "default": "elevenlabs-scribe",
       "adapters": {
+        "parakeet": {
+          "path": "providers/stt/parakeet.mjs",
+          "tier": "core",
+          "needs": [],
+          "note": "Zero-key local Parakeet word-level forced alignment via HyperFrames CLI (setup via scripts/setup-local-voice.sh)."
+        },
         "elevenlabs-scribe": {
           "path": "providers/stt/elevenlabs-scribe.mjs",
           "tier": "plugin",

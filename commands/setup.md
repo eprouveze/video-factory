@@ -20,6 +20,8 @@ repo**.
 
 1. **Probe the core.** Check `node --version` and that `remotion/` deps install. Report the
    zero-key core as ✅ ready or list what's missing (Node ≥ 18).
+   Optionally offer local zero-key neural voice (`bash scripts/setup-local-voice.sh` — installs
+   Kokoro-82M TTS + Parakeet word-level alignment in an isolated venv, no API keys needed).
 
 2. **Read current state.** Load `.video-factory/config.json` if present and `providers.json`.
    Build a table of each capability → chosen adapter → configured? (✅/❌).

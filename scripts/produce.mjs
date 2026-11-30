@@ -14,6 +14,7 @@ import { lookOf } from "./palette-score.mjs";
 import { beatMap } from "./beat-map.mjs";
 import { snapToGrid } from "./snap-grid.mjs";
 import { buildClipPrompt } from "./lib/camera-moves.mjs";
+import { runAdapter, resolveTtsFallbackChain } from "./lib/run-adapter.mjs";
 
 function alignDisplayWords(displayScript, phoneticTimings) {
   const displayWords = (displayScript || "").trim().split(/\s+/).filter(Boolean);
@@ -135,12 +136,7 @@ const tts = (req) => {
   const primaryAdapter = adapterPath("tts", prov);
   try {
     const res = spend("tts", prov, { scene: req.scene, seconds: req.est_seconds ?? 0 }, () =>
-      JSON.parse(
-        execFileSync("node", [primaryAdapter], {
-          input: JSON.stringify(req),
-          encoding: "utf8",
-        }),
-      ),
+      runAdapter(primaryAdapter, req),
     );
     if (!res.word_timings || res.word_timings.length === 0) {
       res.word_timings = synthesizeWordTimings(req.text, res.duration_ms);
@@ -148,24 +144,25 @@ const tts = (req) => {
     return res;
   } catch (err) {
     if (err instanceof SpendRefused) throw err;
-    const fallback = reg.capabilities?.tts?.fallback || "say";
-    process.stderr.write(`  TTS ${prov} failed (${String(err).slice(0, 60)}); falling back to ${fallback}...\n`);
-    const fbPath = adapterPath("tts", fallback);
-    const isSh = fbPath.endsWith(".sh");
-    const cmd = isSh ? fbPath : "node";
-    const args = isSh ? [] : [fbPath];
-    const res = spend("tts", fallback, { scene: req.scene, seconds: req.est_seconds ?? 0 }, () =>
-      JSON.parse(
-        execFileSync(cmd, args, {
-          input: JSON.stringify(req),
-          encoding: "utf8",
-        }),
-      ),
-    );
-    if (!res.word_timings || res.word_timings.length === 0) {
-      res.word_timings = synthesizeWordTimings(req.text, res.duration_ms);
+    const fallbacks = resolveTtsFallbackChain(reg, { primary: prov });
+    let lastErr = err;
+    for (const fallback of fallbacks) {
+      process.stderr.write(`  TTS ${prov} failed (${String(lastErr).slice(0, 60)}); trying fallback ${fallback}...\n`);
+      try {
+        const fbPath = adapterPath("tts", fallback);
+        const res = spend("tts", fallback, { scene: req.scene, seconds: req.est_seconds ?? 0 }, () =>
+          runAdapter(fbPath, req),
+        );
+        if (!res.word_timings || res.word_timings.length === 0) {
+          res.word_timings = synthesizeWordTimings(req.text, res.duration_ms);
+        }
+        return res;
+      } catch (fbErr) {
+        if (fbErr instanceof SpendRefused) throw fbErr;
+        lastErr = fbErr;
+      }
     }
-    return res;
+    throw lastErr;
   }
 };
 
@@ -194,21 +191,23 @@ for (let i = 0; i < scenes.length; i++) {
     );
     if (!s.word_timings && s.captions !== "none") {
       try {
-        const r = JSON.parse(
-          execFileSync(
-            "node",
-            [adapterPath("stt", reg.capabilities.stt.default)],
-            {
-              input: JSON.stringify({ audio_path: vp }),
-              encoding: "utf8",
-            },
-          ),
-        );
-        s.word_timings = (r.words || []).map((w) => ({
-          word: w.word.trim(),
-          start_ms: Math.round(w.start * 1000),
-          end_ms: Math.round(w.end * 1000),
-        }));
+        let r;
+        try {
+          r = runAdapter(adapterPath("stt", reg.capabilities.stt.default), { audio_path: vp });
+        } catch (primarySttErr) {
+          if (reg.capabilities.stt.adapters?.parakeet) {
+            r = runAdapter(adapterPath("stt", "parakeet"), { audio_path: vp });
+          } else {
+            throw primarySttErr;
+          }
+        }
+        s.word_timings = r.word_timings?.length
+          ? r.word_timings
+          : (r.words || []).map((w) => ({
+              word: w.word.trim(),
+              start_ms: Math.round(w.start * 1000),
+              end_ms: Math.round(w.end * 1000),
+            }));
       } catch (e) {
         process.stderr.write(
           `  ${s.id}: voiceover stt skipped: ${String(e).slice(0, 80)}\n`,
