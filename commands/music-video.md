@@ -99,7 +99,7 @@ with no picture at all.
 8. Audit: `node scripts/validate-manifest.mjs $P`. Render:
    `node scripts/render-manifest.mjs $P --out $P/output/animatic.mp4`, then QA it as in Phase 11.
    The animatic exposes the shots that return again and again, and builds the missing-asset queue.
-- **GATE 4:** the owner has watched the animatic.
+- **GATE 4:** the owner has watched the animatic (optionally via `node scripts/review-server.mjs $P --video $P/output/animatic.mp4 --gate "Gate 4"` with `--poll` / `--ack`).
 
 ## Phase 5 — Start stills  (paid if generated; one gate per batch)
 9. One start still per shot, plus a guide still per recurring character or object state, so
@@ -210,7 +210,7 @@ with no picture at all.
 23. Continuity: `node scripts/take-record.mjs list --dir $P/takes`, read the `continuity`
     line of each chosen take in film order, and compare with the contact sheet. Every change
     of clothing or object must be explained by the shot before it.
-- **GATE 8:** the owner watches the film and the table. Each note they give is recorded
+- **GATE 8:** the owner watches the film and the table (optionally via `node scripts/review-server.mjs $P --video $P/output/film.mp4 --gate "Gate 8"` with `--poll` / `--ack`). Each note they give is recorded
   verbatim and numbered, and answered DONE / PARTIAL / OPEN in the next report.
 
 ## Phase 12 — Subtitles  (free)

@@ -75,6 +75,8 @@ music-video episodes.
   detection (`scripts/stray_frame_check.py`), rough-cut review & align tools, chunked resumable
   render, bit-identical audio mux, YouTube private-first upload & captions
 - ✅ Deterministic per-project telemetry (`scripts/telemetry.mjs`, `docs/telemetry.md`)
+- ✅ Local frame-pinned browser review server (`scripts/review-server.mjs`) with Range scrubbing, `--poll`/`--ack`, and telemetry integration
+- ✅ Pre-render `--preview` contact sheet (`scripts/render-manifest.mjs --preview`) and upper-canvas motion liveliness gate (`scripts/review-video.mjs`)
 
 ## Phase 0.35: Avatar + reframe
 **Goal:** your-own-avatar talking head where wanted; clean multi-aspect.

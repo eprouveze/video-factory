@@ -24,7 +24,8 @@ gate come BEFORE any expensive generation call.**
 
 ## Phase B — HUMAN GATE (the reversibility checkpoint)
 3. Show the user the manifest as a readable storyboard (scene list: narration + visual brief
-   + which provider each scene will use + a rough cost estimate from `providers.json` tiers).
+   + which provider each scene will use + a rough cost estimate from `providers.json` tiers),
+   and optionally serve it locally for frame/timeline review (`node scripts/review-server.mjs <project>`).
    **Ask for approval. Make no paid call until they approve.** They can edit any scene first.
    When they say yes, record it: `node scripts/approve.mjs <project> --by "<their name>"`.
    The producer checks that approval against a hash of the plan and refuses to spend if the
@@ -65,7 +66,11 @@ Run the **producer** agent. Per scene, in this order:
 9. Run a fast pre-render preview contact sheet (`node scripts/render-manifest.mjs <project> --preview`)
    and inspect `<project>/output/preview-contact.jpg` before committing to the full encode.
 10. `/video-factory:render` for each `format` → `output/`. Run `node scripts/review-video.mjs <mp4> --manifest <project>/manifest.json`
-   (including upper-canvas motion liveliness check). Report paths + total cost.
+   (including upper-canvas motion liveliness check).
+11. For interactive frame-pinned human review, start `node scripts/review-server.mjs <project> --gate "Final Review"`
+    and poll/ack batches via `--poll <project>` / `--ack <project> <batch_id>` (automatically emits
+    `review`, `quality`, and `approval`/`correction` telemetry events when `telemetry/rules.json` exists).
+    Report paths + total cost.
 
 Throughout: read provider choices from `providers.json` (per-scene overrides win). If a
 required tier isn't configured, say so and offer the core fallback (e.g. `say` TTS,
