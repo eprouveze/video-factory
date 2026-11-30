@@ -277,10 +277,15 @@ function serveFileWithRange(req, res, filePath) {
   }
   const size = statSync(filePath).size;
   const ctype = guessContentType(filePath);
+  const isHead = req.method === "HEAD";
   const rng = req.headers.range;
   if (!rng) {
     res.writeHead(200, { "Content-Type": ctype, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" });
-    createReadStream(filePath).pipe(res);
+    if (isHead) { res.end(); return; }
+    const stream = createReadStream(filePath);
+    stream.on("error", () => { if (!res.headersSent) res.writeHead(500); res.destroy(); });
+    res.on("close", () => stream.destroy());
+    stream.pipe(res);
     return;
   }
   const m = /^bytes=(\d*)-(\d*)$/.exec(rng.trim());
@@ -309,7 +314,11 @@ function serveFileWithRange(req, res, filePath) {
     "Content-Length": end - start + 1,
     "Cache-Control": "no-cache",
   });
-  createReadStream(filePath, { start, end }).pipe(res);
+  if (isHead) { res.end(); return; }
+  const stream = createReadStream(filePath, { start, end });
+  stream.on("error", () => { if (!res.headersSent) res.writeHead(500); res.destroy(); });
+  res.on("close", () => stream.destroy());
+  stream.pipe(res);
 }
 
 export async function createReviewServer({ projDir, videoPath = null, gate = null, port = 8791 } = {}) {
@@ -335,41 +344,42 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
     writeFileSync(posterPath, readFileSync(previewContact));
   }
 
+  const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
   const uiHtml = readFileSync(UI_TEMPLATE_PATH, "utf8")
-    .replace("__VIDEO_SRC__", hasVideo ? `/video?v=${Date.now()}` : "")
-    .replace("__POSTER_SRC__", existsSync(posterPath) ? `/poster?v=${Date.now()}` : "")
-    .replace("__SCENES_JSON__", JSON.stringify(scenes))
-    .replace("__DUR__", String(dur))
-    .replace("__FPS__", String(fps))
-    .replace("__HAS_VIDEO__", hasVideo ? "true" : "false")
-    .replace("__GATE_JSON__", JSON.stringify(gate || null));
+    .replace("__VIDEO_SRC__", () => (hasVideo ? `/video?v=${Date.now()}` : ""))
+    .replace("__POSTER_SRC__", () => (existsSync(posterPath) ? `/poster?v=${Date.now()}` : ""))
+    .replace("__SCENES_JSON__", () => safeJson(scenes))
+    .replace("__DUR__", () => String(dur))
+    .replace("__FPS__", () => String(fps))
+    .replace("__HAS_VIDEO__", () => (hasVideo ? "true" : "false"))
+    .replace("__GATE_JSON__", () => safeJson(gate || null));
 
   const versionStamp = Date.now();
   const artifactName = resolvedVideo ? basename(resolvedVideo) : "preview-storyboard";
 
   const server = http.createServer((req, res) => {
     const reqPath = (req.url || "/").split("?")[0];
-    if (req.method === "GET") {
+    if (req.method === "GET" || req.method === "HEAD") {
       if (reqPath === "/" || reqPath === "/index.html") {
         const body = Buffer.from(uiHtml, "utf8");
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length, "Cache-Control": "no-cache" });
-        res.end(body);
+        res.end(req.method === "HEAD" ? undefined : body);
         return;
       }
       if (reqPath === "/api/health") {
         const body = JSON.stringify({ ok: true, reviewDir, projDir: root });
         res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
-        res.end(body);
+        res.end(req.method === "HEAD" ? undefined : body);
         return;
       }
       if (reqPath === "/api/status") {
         res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
-        res.end(JSON.stringify(agentStatus(reviewDir)));
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify(agentStatus(reviewDir)));
         return;
       }
       if (reqPath === "/api/version") {
         res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
-        res.end(JSON.stringify({ version: versionStamp }));
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify({ version: versionStamp }));
         return;
       }
       if (reqPath === "/video") {
@@ -387,6 +397,12 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
 
     if (req.method === "POST" && reqPath === "/api/feedback") {
       const origin = req.headers.origin;
+      const fetchSite = req.headers["sec-fetch-site"];
+      if (fetchSite && !["same-origin", "none"].includes(String(fetchSite))) {
+        res.writeHead(403);
+        res.end("Forbidden cross-site request");
+        return;
+      }
       if (origin) {
         try {
           if (new URL(origin).host !== req.headers.host) {
@@ -405,6 +421,7 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
       let totalBytes = 0;
       let aborted = false;
       req.on("data", (chunk) => {
+        if (aborted) return;
         totalBytes += chunk.length;
         if (totalBytes > MAX_PAYLOAD_BYTES) {
           aborted = true;
@@ -533,7 +550,9 @@ async function main() {
     return;
   }
 
-  const projDir = resolve(args.find((x, i) => !x.startsWith("--") && !(args[i - 1] ?? "").startsWith("--")) || ".");
+  const VALUE_FLAGS = new Set(["--video", "--port", "--gate", "--timeout", "--poll", "--status", "--resolution"]);
+  const projArg = args.find((x, i) => !x.startsWith("--") && !VALUE_FLAGS.has(args[i - 1] ?? ""));
+  const projDir = resolve(projArg || ".");
   let videoPath = opt("--video", null);
   if (!videoPath && existsSync(join(projDir, "output"))) {
     const mp4s = readdirSync(join(projDir, "output"))

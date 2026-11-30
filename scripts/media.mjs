@@ -111,16 +111,21 @@ export function recordAttribution(outPath, entry) {
 }
 
 export function probeMedia(filePath) {
-  const raw = execFileSync(
-    "ffprobe",
-    [
-      "-v", "error",
-      "-show_entries", "format=duration:stream=codec_type,width,height,pix_fmt",
-      "-of", "json",
-      filePath,
-    ],
-    { encoding: "utf8" },
-  );
+  let raw;
+  try {
+    raw = execFileSync(
+      "ffprobe",
+      [
+        "-v", "error",
+        "-show_entries", "format=duration:stream=codec_type,width,height,pix_fmt",
+        "-of", "json",
+        filePath,
+      ],
+      { encoding: "utf8" },
+    );
+  } catch (err) {
+    throw new Error(`ffprobe failed on ${filePath}: ${err.message}`);
+  }
   const info = JSON.parse(raw);
   const v = (info.streams || []).find((s) => s.codec_type === "video") || {};
   return {
@@ -136,10 +141,12 @@ function hasAlpha(pixFmt) {
 }
 
 async function fetchJson(url) {
-  const r = await fetch(url, { headers: { "User-Agent": PUBLIC_UA } });
+  const r = await fetch(url, { headers: { "User-Agent": PUBLIC_UA }, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
   return r.json();
 }
+
+const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
 
 async function downloadFile(url, destPath) {
   const isWiki = /wikimedia\.org|wikipedia\.org/i.test(url);
@@ -152,10 +159,19 @@ async function downloadFile(url, destPath) {
           "User-Agent": ua,
           Accept: "image/avif,image/webp,image/*,video/*,*/*;q=0.8",
         },
+        signal: AbortSignal.timeout(30000),
       });
       const ctype = (r.headers.get("content-type") || "").toLowerCase();
+      const lenHdr = Number(r.headers.get("content-length") || 0);
+      if (lenHdr > MAX_DOWNLOAD_BYTES) {
+        throw new Error(`remote asset exceeds 150 MB limit (${lenHdr} bytes) at ${url}`);
+      }
       const buf = Buffer.from(await r.arrayBuffer());
-      if (!r.ok || ctype.includes("text/html")) {
+      if (buf.length > MAX_DOWNLOAD_BYTES) {
+        throw new Error(`remote asset exceeds 150 MB limit (${buf.length} bytes) at ${url}`);
+      }
+      const isMediaMime = ctype.startsWith("image/") || ctype.startsWith("video/") || ctype === "application/octet-stream";
+      if (!r.ok || !isMediaMime) {
         const sample = buf.subarray(0, 8192).toString("utf8");
         if (detectChallengeHtml(sample)) {
           throw new Error(`anti-bot/CAPTCHA challenge detected at ${url}; use an open asset instead`);
@@ -164,13 +180,15 @@ async function downloadFile(url, destPath) {
           lastErr = `HTTP ${r.status} for ${url}`;
           continue;
         }
-        lastErr = `URL returned text/html instead of media (${url})`;
-        continue;
+        if (ctype.includes("text/html") || ctype.includes("xhtml")) {
+          lastErr = `URL returned ${ctype} instead of media (${url})`;
+          continue;
+        }
       }
       writeFileSync(destPath, buf);
       return;
     } catch (err) {
-      if (/anti-bot|CAPTCHA/i.test(err.message)) throw err;
+      if (/anti-bot|CAPTCHA|exceeds 150 MB/i.test(err.message)) throw err;
       lastErr = err.message;
     }
   }
@@ -361,14 +379,26 @@ async function runCli() {
     } else if (/^https?:\/\//i.test(source)) {
       localInput = join(tmp, sub === "image" ? "dl.img" : "dl.mp4");
       await downloadFile(source, localInput);
+    } else {
+      localInput = source.startsWith("file://") ? source.slice(7) : source;
+      if (!existsSync(localInput)) throw new Error(`source not found: ${source}`);
+    }
+
+    const startVal = Number(opt("--start", "0"));
+    const durVal = Number(opt("--duration", "6"));
+    const fpsVal = Number(opt("--fps", "30"));
+    if (sub === "clip") {
+      if (!Number.isFinite(startVal) || startVal < 0) throw new Error(`invalid --start: ${opt("--start", "0")}`);
+      if (!Number.isFinite(durVal) || durVal <= 0) throw new Error(`invalid --duration: ${opt("--duration", "6")}`);
+      if (!Number.isFinite(fpsVal) || fpsVal <= 0) throw new Error(`invalid --fps: ${opt("--fps", "30")}`);
     }
 
     const res = sub === "image"
       ? normalizeImageFile(localInput, outPath)
       : normalizeClipFile(localInput, outPath, {
-          start: Number(opt("--start", "0")),
-          duration: Number(opt("--duration", "6")),
-          fps: Number(opt("--fps", "30")),
+          start: startVal,
+          duration: durVal,
+          fps: fpsVal,
           keepAudio: has("--keep-audio"),
         });
 

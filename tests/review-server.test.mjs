@@ -25,7 +25,7 @@ function makeTestProject() {
     format: ["16:9"],
     fps: 30,
     scenes: [
-      { id: "s1", tts_script: "Opening line.", duration_ms: 2000, visual: { source: "code", component: "TitleCard" } },
+      { id: "s1", tts_script: "Opening line $& $$ </script>.", duration_ms: 2000, visual: { source: "code", component: "TitleCard" } },
       { id: "s2", tts_script: "Closing line.", duration_ms: 2000, visual: { source: "code", component: "CTA" } },
     ],
   };
@@ -50,8 +50,13 @@ test("review-server.mjs serves UI, HTTP Range video, validates security guards, 
     assert.match(html, /"id":"s1"/);
     assert.match(html, /"id":"s2"/);
     assert.match(html, /FPS = 30/);
+    assert.ok(!html.includes("</script>."), "raw </script> in narration must be escaped");
+    assert.ok(html.includes("$& $$"), "$& and $$ in narration must not be corrupted by String.replace");
 
-    // 2. HTTP Range 206 + invalid Range 416
+    // 2. HTTP Range 206 + HEAD /video + invalid Range 416
+    const rHead = await fetch(base + "/video", { method: "HEAD" });
+    assert.equal(rHead.status, 200);
+    assert.equal(rHead.headers.get("accept-ranges"), "bytes");
     const r206 = await fetch(base + "/video", { headers: { Range: "bytes=0-1023" } });
     assert.equal(r206.status, 206);
     assert.equal(r206.headers.get("accept-ranges"), "bytes");

@@ -74,6 +74,13 @@ test("kokoro.mjs splits long narration (>510 phoneme guard), trims dead air, and
   });
   assert.notEqual(res.status, 0);
   assert.match(res.stderr, /setup-local-voice\.sh/);
+
+  // Whitespace-only text must fail cleanly with exit 2
+  const wsRes = spawnSync("node", [join(ROOT, "providers/tts/kokoro.mjs")], {
+    input: JSON.stringify({ text: "   \n ", out_path: join(tmpdir(), "never-written.mp3") }),
+    encoding: "utf8",
+  });
+  assert.equal(wsRes.status, 2);
 });
 
 test("parakeet.mjs normalizes word timings to both CONTRACTS word_timings and Scribe words formats", async () => {

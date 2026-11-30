@@ -76,8 +76,8 @@ export function trimDeadAir(inPath, outPath, { padStartMs = 80, padEndMs = 260 }
 
 function main() {
   const req = JSON.parse(readFileSync(0, "utf8"));
-  if (!req.text || !req.out_path) {
-    process.stderr.write("kokoro: request requires {text, out_path}\n");
+  if (!String(req.text || "").trim() || !req.out_path) {
+    process.stderr.write("kokoro: request requires non-empty {text, out_path}\n");
     process.exit(2);
   }
   const outPath = resolve(req.out_path);
@@ -85,7 +85,8 @@ function main() {
   const speed = Number(req.speed || 1.0);
 
   if (existsSync(outPath)) {
-    const dur = probeDurationMs(outPath);
+    let dur = 0;
+    try { dur = probeDurationMs(outPath); } catch {}
     if (dur > 0) {
       let word_timings = [];
       if (existsSync(PARAKEET_MJS)) {

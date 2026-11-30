@@ -308,11 +308,16 @@
               "description": "Source attribution metadata for licensed/editorial assets (written by scripts/media.mjs or scripts/capture.mjs).",
               "additionalProperties": false,
               "properties": {
+                "kind": { "type": "string" },
+                "asset": { "type": "string" },
                 "source_url": { "type": "string" },
                 "author": { "type": "string" },
                 "license": { "type": "string" },
                 "license_url": { "type": "string" },
                 "credit": { "type": "string" },
+                "width": { "type": "integer" },
+                "height": { "type": "integer" },
+                "duration": { "type": "number" },
                 "fetched_at": { "type": "string" }
               }
             },

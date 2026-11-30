@@ -53,7 +53,8 @@ function main() {
   const args = process.argv.slice(2);
   const opt = (k, d = null) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
   const has = (k) => args.includes(k);
-  const positional = args.filter((x, i) => !x.startsWith("--") && !(args[i - 1] ?? "").startsWith("--"));
+  const VALUE_FLAGS = new Set(["--width", "--height", "--wait-ms"]);
+  const positional = args.filter((x, i) => !x.startsWith("--") && !VALUE_FLAGS.has(args[i - 1] ?? ""));
 
   if (positional.length < 2 || has("--help") || has("-h")) {
     process.stderr.write("Usage: node scripts/capture.mjs <url> <out.png> [--width 960] [--height 4000] [--mobile] [--wait-ms 8000]\n");
@@ -62,6 +63,13 @@ function main() {
 
   const [url, outArg] = positional;
   const out = resolve(outArg);
+  const width = Number(opt("--width", "960"));
+  const height = Number(opt("--height", "4000"));
+  const waitMs = Number(opt("--wait-ms", "8000"));
+  if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0 || !Number.isFinite(waitMs) || waitMs < 0) {
+    process.stderr.write("capture: --width, --height must be > 0 and --wait-ms >= 0\n");
+    process.exit(2);
+  }
   const chrome = findChromeBinary();
   if (!chrome) {
     process.stderr.write("capture: no Chrome/Chromium binary found (set VIDEO_FACTORY_CHROME or run `npx hyperframes browser ensure`).\n");
@@ -72,18 +80,24 @@ function main() {
   const chromeArgs = buildChromeCaptureArgs({
     url,
     out,
-    width: Number(opt("--width", "960")),
-    height: Number(opt("--height", "4000")),
+    width,
+    height,
     mobile: has("--mobile"),
-    waitMs: Number(opt("--wait-ms", "8000")),
+    waitMs,
   });
 
-  const res = spawnSync(chrome, chromeArgs, { encoding: "utf8" });
-  if (!existsSync(out)) {
-    process.stderr.write(`capture: Chrome failed to capture ${url} (${res.stderr || "no output"})\n`);
+  const res = spawnSync(chrome, chromeArgs, { encoding: "utf8", timeout: Math.max(20000, waitMs + 15000) });
+  if (res.error || res.status !== 0 || !existsSync(out)) {
+    process.stderr.write(`capture: Chrome failed to capture ${url} (status=${res.status}, ${res.error?.message || res.stderr || "no output"})\n`);
     process.exit(1);
   }
-  const meta = probeMedia(out);
+  let meta;
+  try {
+    meta = probeMedia(out);
+  } catch (err) {
+    process.stderr.write(`capture: invalid screenshot output at ${out}: ${err.message}\n`);
+    process.exit(1);
+  }
   const captured_at = new Date().toISOString();
   const attribution = recordAttribution(out, {
     kind: "capture",

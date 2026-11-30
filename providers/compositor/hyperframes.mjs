@@ -273,6 +273,7 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body, #root { width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; background: ${primaryBg}; color: ${textColor}; font-family: Inter, system-ui, sans-serif; position: relative; }
+      .vf-cam-viewport { position: absolute; left: -${Math.round(dim.width * 0.5)}px; top: -${Math.round(dim.height * 0.46)}px; width: ${dim.width}px; height: ${dim.height}px; }
       .vf-scene { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: ${Math.round(dim.height * 0.14)}px; opacity: 0; visibility: hidden; }
       .vf-card-center { max-width: ${Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
       .vf-card-center h1 { font-size: ${dim.width > 1200 ? 60 : 40}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
@@ -305,10 +306,11 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
   <body>
     <div id="root" class="st-stage" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
       ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;"></canvas>` : ""}
-      <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"></div></div></div>
+      <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"><div class="vf-cam-viewport">
+${sceneEls}
+      </div></div></div></div>
 ${audioTags}
 ${musicTag}
-${sceneEls}
       <div id="vf-hud" class="st-hud"></div>
       <div id="vf-through-line" class="vf-through-line"></div>
       <div id="word-captions"></div>
@@ -331,15 +333,20 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
 
   let currentTimeMs = 0;
   const sceneLayouts = scenes.map((s, idx) => {
-    const durMs = s.duration_ms || (s.duration_estimate_s || 5) * 1000;
-    const startS = (currentTimeMs / 1000).toFixed(2);
+    const hasInOut = Number.isFinite(s.in_ms) && Number.isFinite(s.out_ms);
+    const startMs = hasInOut ? s.in_ms : currentTimeMs;
+    const durMs = hasInOut
+      ? Math.max(1, s.out_ms - s.in_ms)
+      : (s.duration_ms || (s.duration_estimate_s || 5) * 1000);
+    const startS = (startMs / 1000).toFixed(2);
     const durS = (durMs / 1000).toFixed(2);
-    currentTimeMs += durMs;
+    currentTimeMs = Math.max(currentTimeMs + durMs, startMs + durMs);
 
     let stagedAudio = null;
     if (s._audio) {
       const audioSrc = resolve(projDir, s._audio);
-      stagedAudio = stageAsset(audioSrc, buildDir, `audio/${s.id}.mp3`);
+      const aExt = s._audio.split(".").pop() || "mp3";
+      stagedAudio = stageAsset(audioSrc, buildDir, `audio/${s.id}.${aExt}`);
     }
 
     let stagedAsset = null;
@@ -355,7 +362,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       script: s.tts_script || s.script || "",
       startS,
       durS,
-      startMs: currentTimeMs - durMs,
+      startMs,
       durMs,
       stagedAudio,
       stagedAsset,
@@ -364,11 +371,15 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     };
   });
 
-  const totalDurationS = (currentTimeMs / 1000).toFixed(2);
+  const totalDurationS = (
+    (Number.isFinite(manifest.audio_master_duration_ms) ? manifest.audio_master_duration_ms : currentTimeMs) / 1000
+  ).toFixed(2);
   let stagedMusic = null;
-  if (manifest.music) {
-    const musicSrc = resolve(projDir, manifest.music);
-    stagedMusic = stageAsset(musicSrc, buildDir, "audio/music.mp3");
+  const masterBed = manifest.audio_master_path || manifest.music;
+  if (masterBed) {
+    const musicSrc = resolve(projDir, masterBed);
+    const mExt = masterBed.split(".").pop() || "mp3";
+    stagedMusic = stageAsset(musicSrc, buildDir, `audio/music.${mExt}`);
   }
 
   const audioTags = sceneLayouts
