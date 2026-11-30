@@ -21,6 +21,7 @@ Whether invoked in Claude Code (`/video-factory:video`, `/video-factory:music-vi
 | Workflow | Command Spec | Temporal Spine | Primary Use |
 |---|---|---|---|
 | **Explainer / Launch / Event Recap / Narrative** | [`commands/video.md`](../../commands/video.md) | **TTS-first** (`mode: "narration"`): real measured audio duration drives scene timing | Product films, explainers, keynote recaps, social cuts (`16:9`, `9:16`, `1:1`) |
+| **Quick 60–75s Explainer (Zero-Key)** | `templates/quick-explainer/` + `compositor_style` | **TTS-first** (`kokoro` local or paid TTS) | Topic, URL, or codebase turned into a 60–75s HyperFrames `motion` / `illustrated` / `3d` explainer |
 | **Song-Led Music Video** | [`commands/music-video.md`](../../commands/music-video.md) | **Master-audio-first** (`mode: "music"`): shots tile `[0, audio_master_duration_ms]` on the beat map | Full music videos with lyrics, auditions, stems, animatic, i2v takes, and lip-sync QC |
 
 Companion skills in this plugin:
@@ -46,6 +47,18 @@ During **storyboard and cut-list creation** (Phase A of `/video`, Phase 3 of `/m
    - **Raw human tension or vertigo:** `handheld-shot` (`23`) or `snorricam` (`24`).
    - **Surreal or scale transitions:** `fpv` (`S1`), `tilt-shift` (`S2`), `infinite-zoom` (`S3`), `earth-zoom-out` (`S4`), `time-lapse` (`S5`), or `pass-through` (`S6`).
 4. **Separate start-still composition from clip camera motion.** When using reference-frame lock (`ref_lock: true` or Phase 5 start stills), keep the image generation prompt static and clean; apply the 5-slot camera prompt (`visual.shot.move` / `node scripts/camera-move.mjs build`) only to the video clip generation call.
+
+---
+
+## 2b. Quick Narrated Explainer (5-Question Scope Hardening) & Post-Gate Parallel Prep
+
+1. **5-question scope-hardening gate (before authoring `manifest.json`):** For fast topic/URL/codebase explainers (`templates/quick-explainer/`), lock scope in 5 concise questions before spending tokens:
+   - Audience (`general`, `eli5`, or `technical`)
+   - Target runtime (`60–75s` default, 2-minute cap)
+   - Visual style (`compositor_style`: `motion`, `illustrated`, `3d`, or live/generative clips)
+   - Voice tier (`kokoro` zero-key local via `scripts/setup-local-voice.sh`, paid TTS, or `none`)
+   - Single concrete example traced end-to-end (opening tension -> step-by-step trace -> payoff)
+2. **Post-gate parallel asset prep:** After human approval is recorded (`scripts/approve.mjs`), independent per-scene asset prep tasks (`scripts/capture.mjs`, `scripts/media.mjs`, start stills, SFX) may fan out in parallel workers writing to the resumable project directory — never pre-gate, and never bypassing `budget.cap_usd`.
 
 ---
 
@@ -79,4 +92,13 @@ node scripts/beat-map.mjs <audio-master.wav> --out <project-dir>/timing/beats.js
 node scripts/music-manifest.mjs <project-dir>/edl.json --out <project-dir>/manifest.json
 node scripts/take-record.mjs list --dir <project-dir>/takes
 node scripts/review-video.mjs <project-dir>/output/film.mp4 --manifest <project-dir>/manifest.json
+
+# 6. Zero-key explainer helpers (capture, Wikimedia/URL media, local voice, preview & browser review)
+bash scripts/setup-local-voice.sh
+node scripts/capture.mjs <url> <project-dir>/assets/page.png
+node scripts/media.mjs image "wikimedia:<query>" <project-dir>/assets/photo.jpg
+node scripts/render-manifest.mjs <project-dir> --preview --samples 1 --out <project-dir>/output/preview-contact.jpg
+node scripts/review-server.mjs <project-dir> --video <project-dir>/output/film.mp4 --gate "Final Review"
+node scripts/review-server.mjs --poll <project-dir>
+node scripts/review-server.mjs --ack <project-dir> <batch_id>
 ```
