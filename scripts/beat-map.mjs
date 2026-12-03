@@ -160,7 +160,10 @@ export function beatMapFromSamples(
     sums[i % 4] += at(energy, f + 2);
   });
   const down = sums.indexOf(Math.max(...sums));
-  const ms = (f) => Math.round((f / fps) * 1000 + (WIN / 2 / SR) * 1000);
+  // env[f] is the energy gained by window f over window f-1, i.e. by the newest hop entering
+  // the window's end: stamp it at that hop's centre (WIN - HOP/2), not at the window's centre,
+  // which put every beat ~15 ms early (EP01 master vs its ear-checked grid: -13 ms).
+  const ms = (f) => Math.round(((f * HOP + WIN - HOP / 2) / SR) * 1000);
   const beats_ms = beats.map(ms);
   return {
     duration_ms,
