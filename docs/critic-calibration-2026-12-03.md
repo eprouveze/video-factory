@@ -77,3 +77,47 @@ and were not conclusive.
 - One render, one producer, one run. No repeat to measure run-to-run variance.
 - The brief was neutral on purpose. A brief carrying his standing rules would likely score higher and is the sensible production setup.
 - Notes were matched by me by hand within a time window; borderline calls (#14, #21) are labelled partial instead of counted.
+
+## Final published cut: false-alarm test (precision)
+
+Question (producer, 2026-12-03): "why not on the final published version?" The v3.1 run measured recall; this run measures
+precision on a cut that shipped.
+
+**File used:** `final-2k24/EP01 - Lex - Ninety-Nine Percent - 2K 24fps - Rock-B - CANDIDATE.mp4` in
+`/mnt/r2/archive/worker-h/2026-11-27/ep01-scratch-2026-11-17/` (2560x1440, 314.000 s, 852 MB, md5 `caa5d8da...`). Why I believe it is the
+published film, and how sure: the runtime 314 s equals the 5:14 on the series site's `api/index.json` (YouTube `c0tUA3hTKII`, published
+2026-11-20); the assembly script comments name this Rock-B audio as "producer pick 2026-11-20 00:43 JST", and the file was built and uploaded
+to Drive minutes later (2026-11-19 16:03 UTC = 01:03 JST on the 20th); no later 314 s render exists in either archive. What I could NOT find is a
+record tying this file's checksum to the YouTube video, so this is strong circumstantial evidence, not proof. The file is still named
+"CANDIDATE". Not downloaded from YouTube.
+
+**Run:** same settings (720p proxy, 30 MB, `gemini-4-neon-medium`, one pass). One flaw in my setup: I reused the v3.1 brief, which calls the film a
+"rough cut (candidate, not approved)", and the critic's summary repeats "rough cut". Raw output: `docs/critic-calibration-2026-12-03.final.critique.json`.
+
+**Classification** (frames pulled from the original 2K file at each issue's timestamps):
+
+| # | Window | Sev | Critic said | Verdict | What the frames show |
+|---|---|---|---|---|---|
+| 1 | 82-85.5 | med | "METER RED" callout while the bottom-right WEEKLY USAGE bar "stays steady orange at 70.0%-70.4% and never flashes red" | **real** | Bar is orange at 70.0, 70.2, 70.3% across the callout. Lyric and HUD disagree. |
+| 2 | 108-110.5 | med | Subtitle "Hey Lex... Let's make a crazy video song." in italic gold serif clashes with the sans UI and overlaps the human's hair | **taste** | Serif is a deliberate human-world look; the text does sit over his hair, with fair contrast. |
+| 3 | 137-139.5 and 154-155.5 | med | Bottom HUD (CONTEXT, WEEKLY USAGE) "drops out abruptly" during Lex close-ups | **real** | Frame at 138 s has no HUD; 136.5 s and 140.5 s do. (154-155.5 not checked.) Whether it is a bug or a close-up choice is unknown. |
+| 4 | 149-153.5 | med | Council members "sit rigidly holding cards without visibly speaking or lip-syncing" | **taste** | They are static, and the speech is carried by on-screen bubbles by design. |
+| 5 | 199-203.5 | high | "A row of seven glowing volume knobs spontaneously morphs onto the previously smooth glass console", then Lex's mouth frozen wide open | **real** | Console is smooth at 199.5 s; a row of glowing knobs is there at 201.5 s and 203 s. Mouth is wide open at both later frames. |
+| 6 | 199-236 | high | Lex's amber eyes "abruptly disappear and turn dark/normal" in the guitar shots at 199-203.5, 213-215.5, 233-236 | **false** | Eye crops at 202, 214 and 234 s all show amber glow (dimmer in wide shots, present). Same wrong claim as in the v3.1 run. |
+| 7 | 223-227.5 | med | Banner "I BROUGHT THE WHOLE EMPIRE." washed out by a spotlight beam | **taste** | Beam crosses "I BROUGHT" and lowers contrast; the words stay readable. |
+| 8 | 228-236 | med | Fretting and picking hand movement "sluggish and out of sync with the rapid notes" | **taste** | Not decidable from stills. Left unverified; treated as taste. |
+| 9 | 291-314 | high | Stinger after the "Weekly limit reached" punchline (underground robot scene, black, "// TODO: implement later...") "reads like an unfinished placeholder" | **taste** | Everything it describes is present, and it is the designed end card (the assembly script builds it). Whether it undercuts the finale is an editorial opinion. |
+
+**Counts: flagged 9, real 3, false 1, taste 5.** Precision as "real defect that is visible in the final": 3 of 9 (33%). Hard false alarm
+rate: 1 of 9 (11%). The five taste items are mostly correct descriptions of things the producer chose, so on a finished film a good share of
+the output is review noise.
+
+**Most useful real catches** (all would have been invisible to the 18-frame contact sheet):
+1. #5, the glowing knobs that pop onto the console at about 200 s, a generative continuity glitch that survived into the published cut.
+2. #3, the bottom HUD vanishing for a Lex close-up at about 138 s.
+3. #1, the "meter flashes red" lyric and callout while the HUD meter stays orange.
+
+**Reading it with the v3.1 result:** on the rough cut it found 5 of 34 notes; on the finished cut its high-severity list is a third real,
+a third false, a third a design opinion (#5 real, #6 false, #9 taste). `high` should not be trusted as a gate by itself. The one claim it
+repeated in both runs (#6, eyes dropping out) was wrong both times at the resolution it sees, so a repeated finding is not evidence of truth.
+Single run, single film, my own frame review.
