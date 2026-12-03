@@ -22,6 +22,11 @@ gate come BEFORE any expensive generation call.**
    audit: `node scripts/validate-manifest.mjs <project>`. Fix every error (hook, a graphic per
    sentence, the through-line, pacing, budget) before going on.
 
+2b. **Plan and measure before spend:** complete [the measured sample-frame gate](sample-frame-gate.md)
+   using existing local assets or clearly labelled placeholders. Restate the plan and show
+   the measured sample, runtime and cost estimate with the storyboard. Do not generate paid
+   assets just to obtain a sample. Missing prerequisites leave the gate blocked.
+
 ## Phase B — HUMAN GATE (the reversibility checkpoint)
 3. Show the user the manifest as a readable storyboard (scene list: narration + visual brief
    + which provider each scene will use + a rough cost estimate from `providers.json` tiers),
@@ -63,7 +68,9 @@ Run the **producer** agent. Per scene, in this order:
    against the beats and every generated still against the palette.
 
 ## Phase D — Compose
-9. Run a fast pre-render preview contact sheet (`node scripts/render-manifest.mjs <project> --preview`)
+9. Revalidate the [measured sample-frame gate](sample-frame-gate.md) against the final manifest,
+   assets and render settings; rerun the one-frame sample if they changed since planning.
+   Then run a fast pre-render preview contact sheet (`node scripts/render-manifest.mjs <project> --preview`)
    and inspect `<project>/output/preview-contact.jpg` before committing to the full encode.
 10. `/video-factory:render` for each `format` → `output/`. Run `node scripts/review-video.mjs <mp4> --manifest <project>/manifest.json`
    (including upper-canvas motion liveliness check).
