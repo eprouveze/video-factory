@@ -224,6 +224,9 @@ test("the nano-banana-pro wrapper runs main: a bad request exits 2 instead of si
   const r = spawnSync("node", [join(import.meta.dirname ?? ".", "..", "providers/image/nano-banana-pro.mjs")], {
     input: "{}",
     encoding: "utf8",
+    // a dummy key gets main() past its key check to the request check, so the test does not
+    // depend on a local .video-factory/config.json; the bad request exits before any call
+    env: { ...process.env, GEMINI_API_KEY: "test-dummy-key" },
   });
   assert.equal(r.status, 2, "the wrapper must reach main(), not exit 0 on a no-op import");
   assert.match(r.stderr, /request needs \{brief, out_path\}/);
