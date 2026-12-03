@@ -322,13 +322,18 @@ test("beat map: finds tempo, beats and bar phase of a known click track", () => 
   assert.ok(Math.abs(r.bpm - 128) < 0.5, `bpm ${r.bpm}`);
   assert.equal(r.reliable, true);
   const period = 60000 / 128;
+  const errs = [];
   for (const t of r.beats_ms.slice(0, 30)) {
     const k = Math.round((t - 250) / period);
+    errs.push(t - (250 + k * period));
     assert.ok(
       Math.abs(t - (250 + k * period)) <= 30,
       `beat at ${t} ms is off the grid`,
     );
   }
+  // no systematic lead or lag: the old window-centre stamp put every beat ~10-15 ms early
+  const bias = errs.reduce((a, b) => a + b, 0) / errs.length;
+  assert.ok(Math.abs(bias) <= 8, `beats are biased by ${bias.toFixed(1)} ms`);
   const k0 = Math.round((r.downbeats_ms[0] - 250) / period);
   assert.equal(Math.abs(k0 % 4), 0, "downbeats must be the accented beat");
 });
@@ -437,7 +442,10 @@ test("look gate: low palette score, small plate and near-duplicate all fail", ()
 
 test("registry: every list-price estimate names its source and the date it was read", () => {
   const reg = JSON.parse(
-    readFileSync(new URL("../providers/providers.json", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../providers/providers.json", import.meta.url),
+      "utf8",
+    ),
   );
   for (const [cap, c] of Object.entries(reg.capabilities))
     for (const [name, a] of Object.entries(c.adapters)) {
