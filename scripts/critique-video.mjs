@@ -12,7 +12,7 @@
 //          severity,category,issue,suggested_fix}], counts, high_remaining}
 // Exit: 0 ok, 2 critique has `high` issues (so a loop can branch on it), 1 error.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, copyFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, copyFileSync, rmSync, renameSync } from "node:fs";
 import { resolve, join, basename, extname } from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
@@ -116,8 +116,14 @@ function makeProxy(src, dst) {
   if (r.status !== 0) throw new Error(`proxy encode failed: ${r.stderr}`);
 }
 
+function agyBin() {
+  if (process.env.AGY_BIN) return process.env.AGY_BIN;
+  const home = join(process.env.HOME || "", ".local", "bin", "agy");
+  return existsSync(home) ? home : "agy"; // non-interactive shells (nohup, cron) have a short PATH
+}
+
 function runAgy({ cwd, model, prompt, timeoutS }) {
-  const r = spawnSync("agy", ["--model", model, "-p", prompt], { cwd, encoding: "utf8", timeout: timeoutS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  const r = spawnSync(agyBin(), ["--model", model, "-p", prompt], { cwd, encoding: "utf8", timeout: timeoutS * 1000, maxBuffer: 64 * 1024 * 1024 });
   if (r.error) throw new Error(`agy failed: ${r.error.message}`);
   if (r.status !== 0) throw new Error(`agy exit ${r.status}: ${(r.stderr || r.stdout || "").slice(0, 500)}`);
   return r.stdout;
@@ -167,8 +173,11 @@ export async function main(argv) {
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
   const name = "video.mp4";
-  if (needProxy) { console.error(`proxy: ${sizeMb.toFixed(0)} MB ${info.width}x${info.height} -> 720p`); makeProxy(video, join(work, name)); }
-  else copyFileSync(video, join(work, name));
+  if (needProxy) {
+    const cached = join(out, "proxy-720p.mp4"); // kept so a retry or re-run does not re-encode
+    if (!existsSync(cached)) { console.error(`proxy: ${sizeMb.toFixed(0)} MB ${info.width}x${info.height} -> 720p`); makeProxy(video, cached + ".part.mp4"); renameSync(cached + ".part.mp4", cached); }
+    copyFileSync(cached, join(work, name));
+  } else copyFileSync(video, join(work, name));
   const brief = loadBrief(a);
   const prompt = buildPrompt({ file: name, durationS: info.durationS, brief });
   if (a.dry) { console.log(prompt); return 0; }
