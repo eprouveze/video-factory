@@ -42,8 +42,9 @@ node scripts/critique-video.mjs <video.mp4> [--brief <file-or-text>] [--manifest
 - The model is told to watch the file itself and not to use shell tools or ffprobe.
 
 Treat it as a second reviewer, not an oracle: it is strong on whole-film sync, pacing and audio
-problems, and weak on fine generative artifacts (see `docs/critic-calibration-2026-12-03.md` for hit
-rates). A human still signs off. Timestamps are approximate (about 0.5 s).
+problems, and weak on fine generative artifacts. Calibration on the EP01 rough cut v3.1 found 5 of the
+producer's 34 notes (15%), below the 50% kill bar (see `docs/critic-calibration-2026-12-03.md`), so "no
+`high` left" means "the whole-film defects it can see are fixed", never "approved". A human still signs off. Timestamps are approximate (about 0.5 s).
 
 ### Loop: critique, edit, re-render, re-critique (max 3 rounds)
 

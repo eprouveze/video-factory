@@ -1,0 +1,130 @@
+{
+  "schema": "video-factory/critique@1",
+  "video": "/mnt/r2/archive/worker-h/2026-11-27/ep01-scratch-2026-11-17/roughcut/out/EP01-rough-cut-v3.1-CANDIDATE-not-approved.mp4",
+  "analysed": "720p proxy",
+  "duration_s": 291.83,
+  "model": "gemini-4-neon-medium",
+  "created_at": "2026-12-03T06:53:13.684Z",
+  "summary": "This rough cut has a strong concept, a great monitor push-in hook, punchy motion-graphics beats (PRD, compact meter, tambourine callback), and a clever closing gag, with solid overall music-to-lyric timing. The biggest problems holding it back are continuity breaks (Lex's amber eyes dropping out across concert shots and a guitar vanishing on a jump cut), uncomposited blank orange wall screens that stall pacing, and two moments where Lex's mouth moves during instrumental-only bars. Fixing those sync/continuity breaks, populating the wall screen, and lifting a few low text overlays out of the caption-safe zone will make this cut feel cohesive and polished.",
+  "issues": [
+    {
+      "start_s": 15,
+      "end_s": 19,
+      "severity": "medium",
+      "category": "continuity",
+      "issue": "The extreme close-up of Lex's eye at 15 s shows a glowing amber/orange iris, but the immediate face reveal at 18-19 s has pale icy-blue/white eyes (amber eyes are only triggered later at 111 s after E's prompt).",
+      "suggested_fix": "Color-grade the iris glow in the 15 s eye close-up from amber to pale cyan/white so it matches Lex's cold-boot eyes at 19 s."
+    },
+    {
+      "start_s": 72,
+      "end_s": 78.5,
+      "severity": "medium",
+      "category": "text_overlay",
+      "issue": "The escalating agent-count overlay ('1 AGENT' through '100 AGENTS') sits in the bottom-center caption-safe zone and crowds the bottom edge of the frame.",
+      "suggested_fix": "Move the agent-count text layer up by ~15-20% of frame height so it sits clear of the bottom-center caption-safe zone."
+    },
+    {
+      "start_s": 94,
+      "end_s": 96.5,
+      "severity": "low",
+      "category": "text_overlay",
+      "issue": "In the wide rear shot of Lex, the 'COUNT THE TOKENS / NOT THE TIME' title sits behind Lex's head, partially obscuring the word 'THE'.",
+      "suggested_fix": "Shift both lines of the title upward by ~10-12% of frame height so the second line clears the top of Lex's head."
+    },
+    {
+      "start_s": 100.5,
+      "end_s": 102,
+      "severity": "high",
+      "category": "av_sync",
+      "issue": "After the vocal line 'I'll give you back the world' finishes around 100.0 s and the track switches to a purely instrumental synth arpeggio, the cut back to Lex at 101 s shows Lex's mouth still open and moving as if singing.",
+      "suggested_fix": "Extend the preceding factory B-roll through 102.0 s or replace the 100.5-102.0 s shot with a closed-mouth reaction clip so no singing mouth movement appears during the instrumental bar."
+    },
+    {
+      "start_s": 104,
+      "end_s": 118.5,
+      "severity": "high",
+      "category": "visual_glitch",
+      "issue": "The giant wall monitor on the left in the wide shots at 104-107 s and 115-118 s is a completely flat, blank orange rectangle, looking like an uncomposited placeholder while Lex stares directly at it.",
+      "suggested_fix": "Composite E's video call feed or the incoming prompt UI onto the orange wall screen with matching perspective and glow in both the 104-107 s and 115-118 s shots."
+    },
+    {
+      "start_s": 107.5,
+      "end_s": 110.5,
+      "severity": "medium",
+      "category": "text_overlay",
+      "issue": "E's subtitle ('Hey Lex... Let's make a crazy video song.') uses a yellow italic serif font in the bottom-center caption-safe zone, clashing with the clean futuristic sans-serif typography of the rest of the video.",
+      "suggested_fix": "Restyle the line to match the video's sans-serif graphic system (or remove the burnt-in subtitle if captions are delivered separately) and raise it above the bottom-center safe margin."
+    },
+    {
+      "start_s": 151.5,
+      "end_s": 155.5,
+      "severity": "medium",
+      "category": "text_overlay",
+      "issue": "At 152-153 s, 'CREDITS: PROBABLY.' sits low in the caption-safe zone with 'CREDITS:' losing contrast against the bright cyan desk glow; at 154.5-155.5 s, the 'E' stamp lands directly on top of the 'L?' in 'APPROVAL?', muddying both.",
+      "suggested_fix": "Move 'CREDITS: PROBABLY.' up into a darker mid-frame area (or add a subtle dark backing) and offset the 'E' stamp to the right of or below 'APPROVAL?' so it does not collide with the letters."
+    },
+    {
+      "start_s": 172.5,
+      "end_s": 178.5,
+      "severity": "high",
+      "category": "pacing",
+      "issue": "The edit holds for 6 full seconds on the same near-static wide shot of Lex staring at the blank orange wall screen during a driving guitar riff, repeating the exact framing from 104 s and 115 s and stalling momentum.",
+      "suggested_fix": "Trim this wide hold to ~2.0 s and cut away for the remaining ~4.0 s to dynamic B-roll (robots mobilizing, lighting rigs waking up, or console close-ups) cut to the guitar hits, and populate the orange screen."
+    },
+    {
+      "start_s": 199,
+      "end_s": 236.5,
+      "severity": "high",
+      "category": "continuity",
+      "issue": "Lex's glowing amber eyes abruptly revert to normal dark eyes in several concert shots (199-203 s, 213-215 s, and 233-236 s) while remaining bright amber in the adjacent shots (197-198 s, 216-219 s, and 245-248 s).",
+      "suggested_fix": "Track and composite the amber eye glow onto Lex's irises in the 199-203 s, 213-215 s, and 233-236 s shots (or regenerate those clips with the amber-eye reference) for consistent character continuity."
+    },
+    {
+      "start_s": 241,
+      "end_s": 244.5,
+      "severity": "medium",
+      "category": "av_sync",
+      "issue": "When the song drops into the quiet, stripped-back vocal bridge ('Tomorrow boots another me'), the picture cuts to a reused close-up of electric guitar solo playing from 228 s that does not match the soft arrangement or lyric.",
+      "suggested_fix": "Replace the 241.0-244.5 s guitar-hands close-up with a quiet shot of Lex singing or a calm empty-factory/console shot that matches the subdued vocal bridge."
+    },
+    {
+      "start_s": 245,
+      "end_s": 248,
+      "severity": "high",
+      "category": "text_overlay",
+      "issue": "The large bottom-center overlay 'CONTEXT 0 / 1,000,000' sits in the caption-safe zone and directly contradicts the bottom-left HUD counter, which still displays 'CONTEXT 764,727 / 1,000,000' on screen at the same time.",
+      "suggested_fix": "Move 'CONTEXT 0 / 1,000,000' up out of the bottom-center safe zone (or use a full-frame graphic card like at 79 s) and temporarily hide or visually reset the bottom-left HUD so the two numbers do not contradict each other."
+    },
+    {
+      "start_s": 274.5,
+      "end_s": 275.5,
+      "severity": "high",
+      "category": "cut",
+      "issue": "In the wide console shot (272-277 s), a jarring jump cut at ~275 s makes the black electric guitar instantaneously vanish from Lex's hands while the camera angle, pose, and background stay identical (and the wall screen remains blank orange).",
+      "suggested_fix": "Insert a close-up or crowd cutaway across 274.5-275.5 s to bridge the prop change (or hold on a single continuous take without the guitar disappearing) and composite visuals onto the blank orange screen."
+    },
+    {
+      "start_s": 278,
+      "end_s": 280,
+      "severity": "high",
+      "category": "av_sync",
+      "issue": "During the purely instrumental outro with no vocals in the audio, Lex's close-up at 278.0-279.5 s shows Lex's mouth opening and moving as if singing.",
+      "suggested_fix": "Trim the first ~1.8 s of the Lex close-up so it begins on the silent closed-mouth stare at 280.0 s, or cover 278.0-280.0 s with factory/concert B-roll."
+    },
+    {
+      "start_s": 289,
+      "end_s": 291.5,
+      "severity": "medium",
+      "category": "ending",
+      "issue": "The closing 'Weekly limit reached' modal punchline is only readable for ~1.5-2.0 s before cutting to black, which is slightly rushed for reading the body text ('You have used all of this week's allowance. Your limit resets in 6 days.').",
+      "suggested_fix": "Extend the final monitor shot by ~1.5-2.0 s while letting the final chord decay before cutting to black so viewers can read the entire modal comfortably."
+    }
+  ],
+  "counts": {
+    "high": 7,
+    "medium": 6,
+    "low": 1
+  },
+  "high_remaining": 7,
+  "warnings": []
+}
