@@ -55,6 +55,25 @@ with no picture at all.
   `node scripts/song-style-lint.mjs $P/song/styles/*.txt --max 1000 --must-lead "<voice term>"`.
   A reference track is inspiration: describe it by measured tempo and instrumentation, never
   by artist or title, and do not copy its key and tempo together.
+- **Music style reference (optional: offer it, never a step).** Offer when the owner is not
+  sold on the style or none is set yet. Skip it when they already know the sound.
+  - **Taste import.** Have the owner dump their YouTube Music Liked list (`LM`) and the year's
+    Recap playlist. YouTube rejects cookie files sent over SSH, so they run this in the
+    machine's own Terminal: `cd ~ && for l in LM <RECAP_ID>; do yt-dlp --cookies-from-browser chrome:Default --flat-playlist --print "%(id)s|%(title)s|%(channel)s|%(duration)s" "https://www.youtube.com/playlist?list=$l" > ~/<slug>-$l.tsv 2>/dev/null; echo "$l: $(wc -l < ~/<slug>-$l.tsv)"; done`.
+    Copy the TSVs over (scp), cluster them by genre, era, vocal type and call-and-response,
+    and weight the Recap most.
+  - **Clusters to styles.** Turn them into 4 or 5 style strings. Never name artists: the
+    generator rejects them (Suno even flagged the word "skank"); describe the sound instead.
+  - **Chorus-only bake-off.** One generator call per style, the same lyric in every call
+    (about 10 credits each), all in one playlist. The owner picks by ear (GATE 0a applies).
+  - **Voice change on a liked take.** Use audio-create in simple mode with `reference_audio_ids`
+    set to that clip and a description that names the song by title ("keep the music exactly,
+    change only the voices..."). It is suno.com's Remix > Edit vocals and keeps length and
+    key; audio-covers-create at audio_influence 0.9 drifted.
+  - **Gotchas.** Chained edits drift from the genre: always edit from the liked original. Edit
+    clips show "[Instrumental]" in the lyrics field: fix it with audio-edit (lyrics only). A
+    soul-diva voice adds long runs a later edit cannot trim: ask for tight phrasing in the
+    same call.
 - **Audition plan.** Fewest runs that answer the question: all styles with one voice, then the
   voices on the style that won. Show the number of runs and their cost.
 - **GATE 0a (per run):** the owner approves each generation run. Read the balance first.
