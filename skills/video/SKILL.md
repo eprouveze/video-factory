@@ -92,6 +92,7 @@ node scripts/beat-map.mjs <audio-master.wav> --out <project-dir>/timing/beats.js
 node scripts/music-manifest.mjs <project-dir>/edl.json --out <project-dir>/manifest.json
 node scripts/take-record.mjs list --dir <project-dir>/takes
 node scripts/review-video.mjs <project-dir>/output/film.mp4 --manifest <project-dir>/manifest.json
+node scripts/critique-video.mjs <project-dir>/output/film.mp4 --brief <project-dir>/brief.md --out <project-dir>/critique   # whole-video critic (agy/Gemini sees + hears); loop in commands/review.md
 
 # 6. Zero-key explainer helpers (capture, Wikimedia/URL media, local voice, preview & browser review)
 bash scripts/setup-local-voice.sh
