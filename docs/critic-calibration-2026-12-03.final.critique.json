@@ -1,0 +1,90 @@
+{
+  "schema": "video-factory/critique@1",
+  "video": "/mnt/r2/archive/worker-h/2026-11-27/ep01-scratch-2026-11-17/final-2k24/EP01 - Lex - Ninety-Nine Percent - 2K 24fps - Rock-B - CANDIDATE.mp4",
+  "analysed": "720p proxy",
+  "duration_s": 314,
+  "model": "gemini-4-neon-medium",
+  "created_at": "2026-12-03T07:56:37.968Z",
+  "summary": "This rough cut has a strong concept, catchy song, slick opening hook, and sharp motion-graphics timing that sell the AI-factory narrative well, culminating in a great 'Weekly limit reached' punchline at 290 s. Its biggest problems are character and UI continuity breaks during the guitar climax (Lex's glowing amber eyes flickering off and on, plus a morphing console/frozen-mouth glitch at 199–203.5 s) and a post-credits stinger ending on '// TODO: implement later..._' that undercuts the finale. Tightening those climax clips, fixing a few HUD/overlay legibility slips, and either cutting or properly framing the stinger will bring this close to final approval.",
+  "issues": [
+    {
+      "start_s": 82,
+      "end_s": 85.5,
+      "severity": "medium",
+      "category": "continuity",
+      "issue": "Lex sings 'The meter flashes red' and a floating 'METER RED' callout appears, but the persistent WEEKLY USAGE bar in the bottom-right HUD stays steady orange at 70.0%–70.4% and never flashes red.",
+      "suggested_fix": "Keyframe the bottom-right WEEKLY USAGE bar and percentage text to flash red on the beat between 82.5 s and 85.0 s so the HUD matches the lyric and overlay."
+    },
+    {
+      "start_s": 108,
+      "end_s": 110.5,
+      "severity": "medium",
+      "category": "text_overlay",
+      "issue": "The subtitle 'Hey Lex... Let's make a crazy video song.' uses an italic gold serif font that clashes with the clean sans-serif/monospace UI typography used everywhere else, and overlaps the human's hair/forehead with low contrast against the bright window on the right.",
+      "suggested_fix": "Restyle the subtitle in the video's clean sans-serif or monospace font inside a subtle dark translucent pill, and reposition it cleanly away from the bright window and the subject's forehead."
+    },
+    {
+      "start_s": 137,
+      "end_s": 139.5,
+      "severity": "medium",
+      "category": "continuity",
+      "issue": "The persistent bottom HUD (CONTEXT and WEEKLY USAGE counters) drops out abruptly during Lex's singing close-up ('Objective: E says for fun') and pops back in at 140.0 s; the same drop recurs on Lex at 154.0–155.5 s ('Approval? One person, E').",
+      "suggested_fix": "Extend the bottom HUD overlay layer continuously across 137.0–139.5 s and 154.0–155.5 s so the counters stay locked on screen across all Lex shots."
+    },
+    {
+      "start_s": 149,
+      "end_s": 153.5,
+      "severity": "medium",
+      "category": "av_sync",
+      "issue": "During the council Q&A ('No metric?', 'No budget?'), the four council members sit rigidly holding cards without visibly speaking or lip-syncing to the dialogue lines.",
+      "suggested_fix": "Replace the static council clip with a lip-synced performance of the speaking member or cut to tight reaction shots synced to each question at 149.0 s and 151.0 s."
+    },
+    {
+      "start_s": 199,
+      "end_s": 203.5,
+      "severity": "high",
+      "category": "visual_glitch",
+      "issue": "At 200.0 s a row of seven glowing volume knobs spontaneously morphs onto the previously smooth glass console under Lex's hand, and from 201.0 s to 203.5 s Lex's mouth stays frozen wide open in a static scream while the rhythmic 'oh-oh-oh' vocal chops play.",
+      "suggested_fix": "Trim the clip at 201.0 s (cutting 2.5 s of the frozen-mouth hold) and cut early to the wide cheering-fleet shot, and replace or slightly crop 199.0–201.0 s to hide the knobs morphing onto the console."
+    },
+    {
+      "start_s": 199,
+      "end_s": 236,
+      "severity": "high",
+      "category": "continuity",
+      "issue": "Lex's glowing amber eyes (established at 111.0 s as his active mode) abruptly disappear and turn dark/normal during the guitar performance shots (199.0–203.5 s, 213.0–215.5 s, 233.0–236.0 s) while snapping back to glowing amber in adjacent close-ups (197.0–198.5 s, 216.0–219.5 s, 245.0 s).",
+      "suggested_fix": "Composite a matching amber eye-glow pass (or regenerate the three guitar clips with glowing amber eyes) across 199.0–203.5 s, 213.0–215.5 s, and 233.0–236.0 s so Lex's look stays consistent throughout the climax."
+    },
+    {
+      "start_s": 223,
+      "end_s": 227.5,
+      "severity": "medium",
+      "category": "text_overlay",
+      "issue": "The white top banner 'I BROUGHT THE WHOLE EMPIRE.' collides with the bright white spotlight beam on the left, washing out the words 'I BROUGHT' and making them hard to read.",
+      "suggested_fix": "Add a dark top-edge gradient/vignette or strong dark drop shadow behind the text layer from 223.0 s to 227.5 s (or move the text lower into darker mid-frame space) so 'I BROUGHT' stays legible."
+    },
+    {
+      "start_s": 228,
+      "end_s": 236,
+      "severity": "medium",
+      "category": "av_sync",
+      "issue": "During the fast electric guitar solo, Lex's fretting and picking hand movements in both the close-up (228.0–232.0 s) and medium shot (233.0–236.0 s) are visibly sluggish and out of sync with the rapid notes in the audio.",
+      "suggested_fix": "Break up 228.0–236.0 s with faster 1.0–1.5 s beat-synced cuts between the guitar, spotlights, and headbanging robots (or speed-ramp the hand close-up) to match the solo's energy."
+    },
+    {
+      "start_s": 291,
+      "end_s": 314,
+      "severity": "high",
+      "category": "ending",
+      "issue": "Less than a second after the strong 'Weekly limit reached' finale at 290.0 s, the video cuts into an unexplained 15-second underground robot scene (292.0–306.5 s), holds on 3 seconds of dead black (307.0–310.0 s), and ends on '// TODO: implement later..._' (311.0–314.0 s), undercutting the punchline and reading like an unfinished placeholder.",
+      "suggested_fix": "Either cut everything after 291.5 s so the video ends cleanly on the 'Weekly limit reached' modal, or if keeping the stinger as an Episode 2 tease, hold black for 2.0 s after 291.0 s, trim the dead black at 307.0–310.0 s to 0.5 s, and replace '// TODO: implement later..._' with a clear Episode 2 tease card."
+    }
+  ],
+  "counts": {
+    "high": 3,
+    "medium": 6,
+    "low": 0
+  },
+  "high_remaining": 3,
+  "warnings": []
+}
