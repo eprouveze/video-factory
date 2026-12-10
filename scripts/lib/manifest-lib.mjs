@@ -43,7 +43,7 @@ function creativeView(manifest) {
       }
       if (k === "visual") {
         // a SUPPLIED asset is a creative choice; a generated one is a product
-        const { asset, _generated, ...v } = s.visual ?? {};
+        const { asset, _generated, _last_frame, ...v } = s.visual ?? {};
         o.visual = _generated ? v : { ...v, asset };
       } else o[k] = s[k];
     }
@@ -139,7 +139,15 @@ export function estimateCost(manifest, registry) {
       add("tts", pa.tts, s.id, sec);
     const v = s.visual ?? {};
     if (v.source === "clip" && !v.asset) {
+      const usesRefMode = Boolean(
+        v.ref_images?.length ||
+          v.ref_audio?.length ||
+          v.ref_videos?.length ||
+          v.ref_packs?.length ||
+          manifest.ref_packs?.length,
+      );
       if (
+        !usesRefMode &&
         (v.ref_lock ?? manifest.brand?.ref_lock ?? true) &&
         !s.continuity_refs?.length
       )

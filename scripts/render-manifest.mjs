@@ -6,8 +6,19 @@ import { existsSync, statSync, readFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { muxOriginalAudio } from "./lib/mux-audio.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+export function shouldMuxOriginalAudio(manifest, argv = []) {
+  if (argv.includes("--preview") || argv.includes("--no-mux-original-audio")) {
+    return false;
+  }
+  if (argv.includes("--mux-original-audio")) {
+    return Boolean(manifest?.audio_master_path || manifest?.music);
+  }
+  return manifest?.mode === "music" && Boolean(manifest?.audio_master_path);
+}
 
 export function buildRenderPayload(argv = process.argv.slice(2)) {
   const opt = (k, d = null) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -84,6 +95,28 @@ function main() {
     encoding: "utf8",
     stdio: ["pipe", "pipe", "inherit"],
   });
+
+  const manifest = JSON.parse(readFileSync(payload.manifest_path, "utf8"));
+  if (shouldMuxOriginalAudio(manifest, process.argv.slice(2))) {
+    const masterRel = manifest.audio_master_path || manifest.music;
+    const masterAbs = resolve(dirname(payload.manifest_path), masterRel);
+    let parsedOut;
+    try {
+      parsedOut = JSON.parse(out);
+    } catch {
+      parsedOut = { video_path: payload.out_path };
+    }
+    const videoPath = parsedOut.video_path || payload.out_path;
+    const mux = muxOriginalAudio({
+      videoPath,
+      audioPath: masterAbs,
+      outPath: videoPath,
+    });
+    parsedOut.audio_mux = mux;
+    process.stdout.write(JSON.stringify(parsedOut) + "\n");
+    return;
+  }
+
   process.stdout.write(out);
 }
 

@@ -112,6 +112,10 @@
       "minimum": 1,
       "description": "Exact duration of audio_master_path measured by ffprobe."
     },
+    "vocal_stem_path": {
+      "type": "string",
+      "description": "Optional path to isolated lead-vocal WAV stem used for automated lip-sync verification on requires_lipsync shots."
+    },
     "sections_path": {
       "type": "string",
       "description": "Optional path to sections.json defining manual/reviewable song section boundaries."
@@ -464,9 +468,32 @@
               "type": "boolean",
               "description": "Produced: true when the pipeline generated `asset` (a supplied asset is a creative choice and is part of the approval hash; a generated one is not)."
             },
+            "_last_frame": {
+              "type": "string",
+              "description": "Produced: path to the extracted final frame PNG of a generated clip, used to seed downstream continuity_refs."
+            },
             "ref_lock": {
               "type": "boolean",
               "description": "Whether to lock generative video with an image still frame."
+            },
+            "last_frame": {
+              "type": "string",
+              "description": "Optional end-frame image path for first+last frame clip transitions (not mixable with reference mode)."
+            },
+            "ref_images": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional reference image paths for identity/look-locked clip generation (reference mode)."
+            },
+            "ref_audio": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional .wav vocal-stem reference audio paths for audio-conditioned lip-sync clip generation (reference mode)."
+            },
+            "ref_videos": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional reference video paths (.mp4/.mov) for motion-blueprint clip generation (reference mode)."
             },
             "ref_packs": {
               "type": "array",

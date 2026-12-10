@@ -29,6 +29,10 @@ def parse_args(argv=None):
     ap.add_argument("--audio-offset", type=float, default=0.0, help="skip this many seconds at the start of the WAV")
     ap.add_argument("--model", default=os.environ.get("FACE_MODEL"),
                     help="path of face_landmarker.task (or set FACE_MODEL)")
+    ap.add_argument("--min-corr", type=float, default=None,
+                    help="optional gate threshold: exit 1 if corr < min-corr")
+    ap.add_argument("--max-abs-lag", type=float, default=None,
+                    help="optional gate threshold: exit 1 if |lag_s| > max-abs-lag")
     return ap.parse_args(argv)
 
 
@@ -128,7 +132,19 @@ def main():
     best, c_best, c0 = best_lag(m, env, fps, a.max_lag, np)
     out.update(corr=round(c_best, 3), lag_s=round(best / fps, 3), corr0=round(c0, 3),
                open_range=round(float(m.max() - m.min()), 4), seconds=round(k / fps, 2))
+    failed = False
+    if a.min_corr is not None or a.max_abs_lag is not None:
+        reasons = []
+        if a.min_corr is not None and out["corr"] < a.min_corr:
+            reasons.append(f"corr {out['corr']} < {a.min_corr}")
+        if a.max_abs_lag is not None and abs(out["lag_s"]) > a.max_abs_lag:
+            reasons.append(f"|lag_s| {abs(out['lag_s'])} > {a.max_abs_lag}")
+        out["passed"] = len(reasons) == 0
+        out["reasons"] = reasons
+        failed = not out["passed"]
     print(json.dumps(out))
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

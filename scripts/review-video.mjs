@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { resolve, dirname, join, basename } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { checkClipLipSync } from "./lib/lipsync-gate.mjs";
 
 const MOTION_FPS = 2.0;
 const MOTION_W = 80;
@@ -120,9 +121,15 @@ function main() {
   const strict = args.includes("--strict");
   const manifestIdx = args.indexOf("--manifest");
   const manifestPath = manifestIdx >= 0 ? resolve(args[manifestIdx + 1]) : null;
+  const vocalIdx = args.indexOf("--vocal-stem");
+  const vocalStemArg = vocalIdx >= 0 ? resolve(args[vocalIdx + 1]) : null;
 
   // Find first non-flag argument as video path
-  const videoArg = args.find((a, i) => !a.startsWith("-") && (i === 0 || args[i - 1] !== "--manifest"));
+  const videoArg = args.find(
+    (a, i) =>
+      !a.startsWith("-") &&
+      (i === 0 || (args[i - 1] !== "--manifest" && args[i - 1] !== "--vocal-stem")),
+  );
   if (!videoArg) {
     process.stderr.write("Error: Missing video-path\n");
     process.exit(2);
@@ -164,6 +171,7 @@ function main() {
   const height = parseInt(videoStream.height || "0", 10);
 
   const issues = [];
+  const lipsyncChecks = [];
   let hookScore = 9.0;
   let readabilityScore = 9.0;
   let motionScore = 9.5;
@@ -220,6 +228,45 @@ function main() {
             message: `Scene ${s.id}: caption end (${lastWord.end_ms}ms) overflows scene duration (${s.duration_ms}ms).`,
           });
           readabilityScore -= 1.0;
+        }
+      }
+
+      // Lip-sync verification for music-mode shots marked requires_lipsync
+      const manifestDir = dirname(manifestPath);
+      const vocalStemPath =
+        vocalStemArg ||
+        (manifestData.vocal_stem_path ? resolve(manifestDir, manifestData.vocal_stem_path) : null);
+      if (isMusic && vocalStemPath && existsSync(vocalStemPath)) {
+        for (const s of scenes) {
+          if (!s.requires_lipsync || s.visual?.source !== "clip" || !s.visual?.asset) continue;
+          const clipAbs = resolve(manifestDir, s.visual.asset);
+          if (!existsSync(clipAbs)) continue;
+          try {
+            const ls = checkClipLipSync({
+              clipPath: clipAbs,
+              audioPath: vocalStemPath,
+              offsetS: Number.isFinite(s.in_ms) ? s.in_ms / 1000 : 0,
+            });
+            lipsyncChecks.push({ scene: s.id, ...ls });
+            if (!ls.passed) {
+              const sec = Math.floor((s.in_ms || 0) / 1000);
+              const ts = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+              issues.push({
+                timestamp: ts,
+                category: "lipsync",
+                severity: "warning",
+                message: `Scene ${s.id}: lip-sync gate failed (${ls.reasons.join("; ")})`,
+              });
+              motionScore = Math.max(3.0, motionScore - 1.0);
+            }
+          } catch (lsErr) {
+            issues.push({
+              timestamp: "00:00",
+              category: "lipsync",
+              severity: "warning",
+              message: `Scene ${s.id}: lip-sync check error (${lsErr.message})`,
+            });
+          }
         }
       }
     } catch (err) {
@@ -378,6 +425,7 @@ function main() {
     review_dir: reviewDir,
     contact_sheet: existsSync(contactSheetPath) ? contactSheetPath : null,
     liveliness,
+    ...(lipsyncChecks.length ? { lipsync_checks: lipsyncChecks } : {}),
     scores: {
       hook: parseFloat(hookScore.toFixed(1)),
       readability: parseFloat(readabilityScore.toFixed(1)),

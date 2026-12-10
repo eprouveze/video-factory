@@ -34,7 +34,127 @@ function inferVisualSource(shot) {
   const ext = extname(p).toLowerCase();
   if (VIDEO_EXTS.has(ext)) return "clip";
   if (IMAGE_EXTS.has(ext)) return "image";
+  if (shot.visual_brief) return "clip";
   throw new Error(`Shot ${shot.shot_id}: cannot infer visual source from "${p}"`);
+}
+
+export function snapCutToBeat(targetMs, beats, { toleranceMs = 350, preferDownbeat = true } = {}) {
+  if (!beats || (!beats.beats_ms?.length && !beats.downbeats_ms?.length)) return targetMs;
+  const nearest = (arr) => {
+    if (!Array.isArray(arr) || !arr.length) return null;
+    let best = arr[0];
+    let bestDiff = Math.abs(arr[0] - targetMs);
+    for (let i = 1; i < arr.length; i++) {
+      const d = Math.abs(arr[i] - targetMs);
+      if (d < bestDiff) {
+        best = arr[i];
+        bestDiff = d;
+      }
+    }
+    return bestDiff <= toleranceMs ? Math.round(best) : null;
+  };
+  if (preferDownbeat) {
+    const db = nearest(beats.downbeats_ms);
+    if (db !== null) return db;
+  }
+  const b = nearest(beats.beats_ms);
+  return b !== null ? b : targetMs;
+}
+
+/**
+ * Derive contiguous [0, audioDurationMs] shot boundaries from bar/beat counts,
+ * lyric timing spans, or explicit in_ms/out_ms with optional beat snapping.
+ */
+export function resolveSongSpineShots(
+  rawShots,
+  { audioDurationMs, beats = null, beatsPerBar = 4, snapToBeats = false, snapToleranceMs = 350 } = {},
+) {
+  if (!Array.isArray(rawShots) || !rawShots.length) {
+    throw new Error("EDL requires non-empty shots[]");
+  }
+  const allExplicit = rawShots.every((s) => s.in_ms != null && s.out_ms != null);
+  const beatMs = beats?.bpm && beats.bpm > 0 ? 60000 / beats.bpm : null;
+  const beatsArr = Array.isArray(beats?.beats_ms) ? beats.beats_ms : [];
+  const downbeatsArr = Array.isArray(beats?.downbeats_ms) ? beats.downbeats_ms : [];
+
+  let resolved;
+  if (allExplicit) {
+    resolved = [...rawShots]
+      .sort((a, b) => a.in_ms - b.in_ms)
+      .map((s) => ({ ...s, in_ms: Math.round(s.in_ms), out_ms: Math.round(s.out_ms) }));
+  } else {
+    // Song-spine timing: derive boundaries sequentially from bars, beats, lyrics spans, or duration_ms
+    const indexAtOrAfter = (arr, ms) => {
+      if (!arr.length) return -1;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] >= ms - 25) return i;
+      }
+      return -1;
+    };
+    let cursor = 0;
+    resolved = rawShots.map((shot, idx) => {
+      const isLast = idx === rawShots.length - 1;
+      const inMs = shot.in_ms != null ? Math.round(shot.in_ms) : cursor;
+      let outMs;
+
+      if (shot.out_ms != null) {
+        outMs = Math.round(shot.out_ms);
+      } else if (shot.lyrics_end_ms != null) {
+        outMs = Math.round(shot.lyrics_end_ms);
+      } else if (Number.isFinite(shot.bars) && shot.bars > 0) {
+        const startBar = indexAtOrAfter(downbeatsArr, inMs);
+        const startBeat = indexAtOrAfter(beatsArr, inMs);
+        if (startBar >= 0 && downbeatsArr.length > startBar + shot.bars) {
+          outMs = Math.round(downbeatsArr[startBar + shot.bars]);
+        } else if (startBeat >= 0 && beatsArr.length > startBeat + shot.bars * beatsPerBar) {
+          outMs = Math.round(beatsArr[startBeat + shot.bars * beatsPerBar]);
+        } else if (beatMs) {
+          outMs = Math.round(inMs + shot.bars * beatsPerBar * beatMs);
+        } else {
+          throw new Error(`Shot ${shot.shot_id}: bars=${shot.bars} requires beats_ms, downbeats_ms, or bpm`);
+        }
+      } else if (Number.isFinite(shot.beats) && shot.beats > 0) {
+        const startBeat = indexAtOrAfter(beatsArr, inMs);
+        if (startBeat >= 0 && beatsArr.length > startBeat + shot.beats) {
+          outMs = Math.round(beatsArr[startBeat + shot.beats]);
+        } else if (beatMs) {
+          outMs = Math.round(inMs + shot.beats * beatMs);
+        } else {
+          throw new Error(`Shot ${shot.shot_id}: beats=${shot.beats} requires beats_ms or bpm`);
+        }
+      } else if (Number.isFinite(shot.duration_ms) && shot.duration_ms > 0) {
+        outMs = Math.round(inMs + shot.duration_ms);
+      } else if (isLast) {
+        outMs = audioDurationMs;
+      } else {
+        throw new Error(`Shot ${shot.shot_id}: must specify in_ms/out_ms, bars, beats, lyrics_end_ms, or duration_ms`);
+      }
+
+      if (isLast) {
+        outMs = audioDurationMs;
+      } else {
+        outMs = Math.min(outMs, audioDurationMs);
+      }
+      cursor = outMs;
+      return { ...shot, in_ms: inMs, out_ms: outMs };
+    });
+  }
+
+  let snappedCount = 0;
+  if (snapToBeats && beats && (beatsArr.length || downbeatsArr.length)) {
+    for (let i = 0; i < resolved.length - 1; i++) {
+      const cur = resolved[i];
+      const next = resolved[i + 1];
+      const snapped = snapCutToBeat(cur.out_ms, beats, { toleranceMs: snapToleranceMs });
+      if (snapped > cur.in_ms + 400 && snapped < next.out_ms - 400) {
+        if (snapped !== cur.out_ms) snappedCount++;
+        cur.out_ms = snapped;
+        next.in_ms = snapped;
+      }
+    }
+  }
+
+  return { shots: resolved, snapped: snapToBeats && Boolean(beatsArr.length || downbeatsArr.length), snappedCount };
 }
 
 export function validateSections(sections, durationMs) {
@@ -56,14 +176,22 @@ export function validateSections(sections, durationMs) {
   return sorted;
 }
 
-export function buildMusicManifest({ edl, audioDurationMs, beats = null, sections = [], baseDir = "." }) {
+export function buildMusicManifest({ edl, audioDurationMs, beats = null, sections = [], baseDir = ".", snapToBeats = false }) {
   if (!edl?.audio_master_path) throw new Error("EDL requires audio_master_path");
   if (!Array.isArray(edl.shots) || !edl.shots.length) throw new Error("EDL requires non-empty shots[]");
 
   const fps = edl.fps ?? 30;
   const format = edl.format ?? ["16:9"];
   const validSections = validateSections(sections, audioDurationMs);
-  const shots = [...edl.shots].sort((a, b) => a.in_ms - b.in_ms);
+  const doSnap = Boolean(snapToBeats || edl.snap_to_beats);
+  const spine = resolveSongSpineShots(edl.shots, {
+    audioDurationMs,
+    beats,
+    beatsPerBar: edl.beats_per_bar ?? 4,
+    snapToBeats: doSnap,
+    snapToleranceMs: edl.snap_tolerance_ms ?? 350,
+  });
+  const shots = spine.shots;
 
   // Check exact partition [0, audioDurationMs]
   let cursor = 0;
@@ -85,7 +213,7 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
 
     const source = inferVisualSource(shot);
     const asset = shot.video_or_image_source_path || undefined;
-    if (source !== "placeholder" && !asset) {
+    if (source !== "placeholder" && !asset && !shot.visual_brief) {
       throw new Error(`Shot ${shot.shot_id}: missing video_or_image_source_path`);
     }
     if (asset && !existsSync(resolve(baseDir, asset))) {
@@ -102,7 +230,16 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
         ? { source: "placeholder" }
         : {
             source,
-            asset,
+            ...(asset ? { asset } : {}),
+            ...(shot.visual_brief ? { visual_brief: shot.visual_brief } : {}),
+            ...(shot.ref_lock != null ? { ref_lock: !!shot.ref_lock } : {}),
+            ...(shot.last_frame ? { last_frame: shot.last_frame } : {}),
+            ...(Array.isArray(shot.ref_images) && shot.ref_images.length ? { ref_images: shot.ref_images } : {}),
+            ...(Array.isArray(shot.ref_audio) && shot.ref_audio.length ? { ref_audio: shot.ref_audio } : {}),
+            ...(Array.isArray(shot.ref_videos) && shot.ref_videos.length ? { ref_videos: shot.ref_videos } : {}),
+            ...(Array.isArray(shot.ref_packs) && shot.ref_packs.length ? { ref_packs: shot.ref_packs } : {}),
+            ...(shot.auto_outfit != null ? { auto_outfit: !!shot.auto_outfit } : {}),
+            ...(shot.allow_raw_prompt != null ? { allow_raw_prompt: !!shot.allow_raw_prompt } : {}),
             ...(Object.keys(shotMeta).length ? { shot: shotMeta } : {}),
           };
 
@@ -117,6 +254,7 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
       ...(shot.eye_state ? { eye_state: shot.eye_state } : {}),
       ...(shot.requires_lipsync != null ? { requires_lipsync: !!shot.requires_lipsync } : {}),
       ...(shot.lyrics_line ? { lyrics_line: shot.lyrics_line } : {}),
+      ...(Array.isArray(shot.continuity_refs) && shot.continuity_refs.length ? { continuity_refs: shot.continuity_refs } : {}),
       ...(shot.tech_test_placeholder ? { tech_test_placeholder: true } : {}),
       ...(shot.placeholder_label ? { placeholder_label: shot.placeholder_label } : {}),
       ...(shot.keep_clip_audio ? { keep_clip_audio: true } : {}),
@@ -139,7 +277,9 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
     audio_master_path: edl.audio_master_path,
     audio_master_duration_ms: audioDurationMs,
     music: edl.audio_master_path,
+    ...(edl.vocal_stem_path ? { vocal_stem_path: edl.vocal_stem_path } : {}),
     ...(edl.sections_path ? { sections_path: edl.sections_path } : {}),
+    ...(Array.isArray(edl.ref_packs) && edl.ref_packs.length ? { ref_packs: edl.ref_packs } : {}),
     brand: {
       palette: edl.palette || ["#060b12", "#38bdf8", "#f59e0b"],
       music_volume: 1.0,
@@ -153,8 +293,10 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
     ...(beats
       ? {
           grid: {
-            snapped: false,
-            reason: "music-first EDL uses explicit shot boundaries",
+            snapped: spine.snapped,
+            reason: spine.snapped
+              ? `song-spine cuts aligned to beat grid (${spine.snappedCount} cut(s) adjusted)`
+              : "music-first EDL uses explicit shot boundaries",
             bpm: beats.bpm ?? null,
             confidence: beats.confidence ?? 0,
             beats_ms: beats.beats_ms ?? [],
@@ -166,6 +308,8 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
   };
   return manifest;
 }
+
+export const buildSongSpine = buildMusicManifest;
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
@@ -191,7 +335,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     ? JSON.parse(readFileSync(resolve(sectionsArg), "utf8"))
     : [];
 
-  const manifest = buildMusicManifest({ edl, audioDurationMs, beats, sections, baseDir });
+  const snapToBeats = args.includes("--snap-beats");
+  const manifest = buildMusicManifest({ edl, audioDurationMs, beats, sections, baseDir, snapToBeats });
   const outPath = resolve(opt("--out", join(baseDir, "manifest.json")));
   writeFileSync(outPath, JSON.stringify(manifest, null, 2) + "\n");
   process.stdout.write(`wrote ${outPath} (${manifest.scenes.length} shots, ${audioDurationMs} ms, ${beats?.bpm ?? "no"} BPM)\n`);

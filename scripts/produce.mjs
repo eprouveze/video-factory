@@ -20,6 +20,8 @@ import {
   produceDialogueScene,
   estimateTurnMs,
 } from "./lib/dialogue.mjs";
+import { resolveContinuityRef, recordClipLastFrame } from "./lib/continuity.mjs";
+import { buildProducerClipRequest, shouldGenerateRefLock } from "./lib/clip-request.mjs";
 
 function alignDisplayWords(displayScript, phoneticTimings) {
   const displayWords = (displayScript || "").trim().split(/\s+/).filter(Boolean);
@@ -323,12 +325,16 @@ for (let i = 0; i < scenes.length; i++) {
     const imageBrief = rawBrief + styleSuffix;
     const aspect = manifest.format?.[0] || "16:9";
 
-    // reference-frame locking: generate a still and seed the clip with it (i2v).
-    // Keep imageBrief free of camera-motion instructions so the start frame is a clean static composition.
-    // Locks composition/look before paying for video — ~40%→80% first-try. Opt out via ref_lock:false.
-    let refFrame = s.continuity_refs?.[0];
-    const lock = s.visual.ref_lock ?? manifest.brand?.ref_lock ?? true;
-    if (!refFrame && lock) {
+    // reference-frame locking & shot-to-shot continuity:
+    // If continuity_refs[0] is set (image path, video clip path, "prev", or scene ID),
+    // resolve it (auto-extracting the prior clip's last frame if needed).
+    // If reference mode (ref_images/ref_audio/ref_videos/ref_packs) is active, skip ref_lock
+    // because H3 forbids mixing first/last frame with reference inputs.
+    const cont = s.continuity_refs?.[0]
+      ? resolveContinuityRef(s.continuity_refs[0], { scenes, sceneIndex: i, projDir })
+      : { refFramePath: null, extracted: false, sourceSceneId: null };
+    let refFrame = cont.refFramePath;
+    if (shouldGenerateRefLock(s, manifest, refFrame)) {
       const iprov =
         s.provider_assignments?.image || reg.capabilities.image.default;
       const fr = imageRefs(s, manifest.brand, projDir, { continuity: false });
@@ -363,22 +369,31 @@ for (let i = 0; i < scenes.length; i++) {
       : imageBrief;
     const prov = s.provider_assignments?.clip || reg.capabilities.clip.default;
     const clipS = s.duration_ms ? Math.round(s.duration_ms / 1000) : 6;
+    const clipPayload = buildProducerClipRequest({
+      scene: s,
+      manifest,
+      projDir,
+      refFrame,
+      clipBrief,
+      aspect,
+      durationS: clipS,
+      outPath: join(projDir, "clips", `${s.id}.mp4`),
+    });
     const r = spend("clip", prov, { scene: s.id, seconds: clipS }, () =>
       JSON.parse(
         execFileSync("node", [adapterPath("clip", prov)], {
-          input: JSON.stringify({
-            brief: clipBrief,
-            aspect,
-            duration_s: clipS,
-            ref_frame: refFrame,
-            out_path: join(projDir, "clips", `${s.id}.mp4`),
-          }),
+          input: JSON.stringify(clipPayload),
           encoding: "utf8",
         }),
       ),
     );
     s.visual.asset = `clips/${s.id}.mp4`;
     s.visual._generated = true;
+    try {
+      recordClipLastFrame(s, projDir);
+    } catch (e) {
+      process.stderr.write(`  ${s.id}: last-frame extraction skipped: ${String(e).slice(0, 80)}\n`);
+    }
     save();
     if (!s.duration_ms) s.duration_ms = r.duration_ms;
     process.stderr.write(
