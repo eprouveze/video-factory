@@ -9,7 +9,9 @@ import {
   PAPER_SHADERS_CDN_URL,
   SHADER_PRESET_NAMES,
   buildShaderFallbackCss,
+  isValidShaderColor,
   resolveShaderConfig,
+  safeInlineJson,
   stagePaperShadersModule,
   validateShaderBackground,
 } from "../providers/compositor/paper-shaders.mjs";
@@ -303,5 +305,116 @@ test("mountPaperShader binds seek-safe speed=0 WebGL ShaderMount and falls back 
   } finally {
     if (prevDoc === undefined) delete globalThis.document;
     else globalThis.document = prevDoc;
+  }
+});
+
+test("validateShaderBackground and safeInlineJson block script-breakout colorTint injection", () => {
+  assert.equal(isValidShaderColor("#38bdf8"), true);
+  assert.equal(isValidShaderColor("#fff"), true);
+  assert.equal(isValidShaderColor("rgba(56, 189, 248, 0.5)"), true);
+  assert.equal(isValidShaderColor("</script><script>alert(1)</script>"), false);
+  assert.equal(isValidShaderColor("red; background:url(javascript:alert(1))"), false);
+
+  const injection = "</script><script>alert(1)</script>";
+  const tintIssues = validateShaderBackground({ preset: "liquid-metal", colorTint: injection });
+  assert.ok(tintIssues.some((m) => /colorTint/.test(m)), "invalid colorTint must fail validation");
+  const backIssues = validateShaderBackground({ preset: "liquid-metal", colorBack: injection });
+  assert.ok(backIssues.some((m) => /colorBack/.test(m)), "invalid colorBack must fail validation");
+  const colorsIssues = validateShaderBackground({ preset: "mesh-gradient", colors: ["#090d16", injection] });
+  assert.ok(colorsIssues.some((m) => /colors/.test(m)), "invalid colors entry must fail validation");
+
+  // Valid hex & rgba pass validation
+  assert.deepEqual(
+    validateShaderBackground({
+      preset: "liquid-metal",
+      colorBack: "#090d16",
+      colorTint: "rgba(56, 189, 248, 0.85)",
+    }),
+    [],
+  );
+
+  // safeInlineJson escapes HTML/script-breaking characters and Unicode line separators
+  const serialized = safeInlineJson({ s: `</script>&\u2028\u2029` });
+  assert.ok(!serialized.includes("</script>"));
+  assert.ok(serialized.includes("\\u003c/script\\u003e"));
+  assert.ok(serialized.includes("\\u0026"));
+  assert.ok(serialized.includes("\\u2028"));
+  assert.ok(serialized.includes("\\u2029"));
+
+  // Even bypassing validate-manifest, resolveShaderConfig + generateHyperframesHtml sanitize colorTint
+  const dir = mkdtempSync(join(tmpdir(), "vf-paper-xss-"));
+  try {
+    const html = generateHyperframesHtml(
+      {
+        version: "1",
+        title: "xss-guard",
+        format: ["16:9"],
+        fps: 30,
+        compositor: "hyperframes",
+        compositor_style: "motion",
+        brand: { palette: ["#090d16", "#38bdf8", "#f8fafc"] },
+        shader_background: { preset: "liquid-metal", colorTint: injection },
+        scenes: [{ id: "s1", tts_script: "Safe.", duration_ms: 2000, visual: { source: "code", component: "TitleCard" } }],
+      },
+      "16:9",
+      dir,
+      dir,
+    );
+    assert.ok(!html.includes("alert(1)"), "malicious colorTint must never reach generated HTML");
+    assert.ok(html.includes('"#38bdf8"'), "invalid colorTint falls back to safe brand accent");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("illustrated and 3d styles use transparent foreground canvases when shader_background is active and stay opaque otherwise", () => {
+  const base = {
+    version: "1",
+    title: "alpha-test",
+    format: ["16:9"],
+    fps: 30,
+    compositor: "hyperframes",
+    brand: { palette: ["#090d16", "#38bdf8", "#f8fafc", "#10b981", "#f59e0b"] },
+    scenes: [
+      { id: "s1", tts_script: "Test.", duration_ms: 2000, visual: { source: "code", component: "TitleCard", props: { headline: "Hi" } } },
+    ],
+  };
+
+  const dir = mkdtempSync(join(tmpdir(), "vf-paper-alpha-"));
+  try {
+    // Illustrated WITHOUT shader: opaque paper fill preserved
+    const illOpaque = generateHyperframesHtml({ ...base, compositor_style: "illustrated" }, "16:9", dir, join(dir, "ill-opaque"));
+    assert.match(illOpaque, /StoryBrush\.drawPaper/);
+    assert.ok(!illOpaque.includes("ctx.clearRect(0, 0, frame.W, frame.H)"));
+
+    // Illustrated WITH shader: transparent clearRect so shader shows through
+    const illShader = generateHyperframesHtml(
+      { ...base, compositor_style: "illustrated", shader_background: "mesh-gradient" },
+      "16:9",
+      dir,
+      join(dir, "ill-shader"),
+    );
+    assert.match(illShader, /ctx\.clearRect\(0, 0, frame\.W, frame\.H\)/);
+    assert.ok(!illShader.includes("StoryBrush.drawPaper"));
+    assert.match(illShader, /id="vf-canvas"[^>]*z-index:1;background:transparent;/);
+
+    // 3D WITHOUT shader: opaque scene.background preserved
+    const d3Opaque = generateHyperframesHtml({ ...base, compositor_style: "3d" }, "16:9", dir, join(dir, "3d-opaque"));
+    assert.match(d3Opaque, /scene3d\.background = new THREE\.Color/);
+    assert.ok(!d3Opaque.includes("alpha: true"));
+
+    // 3D WITH shader: alpha renderer + null scene.background so shader shows through
+    const d3Shader = generateHyperframesHtml(
+      { ...base, compositor_style: "3d", shader_background: "liquid-metal" },
+      "16:9",
+      dir,
+      join(dir, "3d-shader"),
+    );
+    assert.match(d3Shader, /alpha: true/);
+    assert.match(d3Shader, /renderer3d\.setClearColor\(0x000000, 0\)/);
+    assert.match(d3Shader, /scene3d\.background = null;/);
+    assert.match(d3Shader, /id="vf-canvas"[^>]*z-index:1;background:transparent;/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -10,7 +10,7 @@ import { homedir, tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { anchorMs } from "../../scripts/lib/manifest-lib.mjs";
-import { resolveShaderConfig, buildShaderFallbackCss, stagePaperShadersModule } from "./paper-shaders.mjs";
+import { resolveShaderConfig, buildShaderFallbackCss, stagePaperShadersModule, safeInlineJson } from "./paper-shaders.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINES_DIR = join(HERE, "engines");
@@ -150,15 +150,15 @@ function buildShaderBootstrap({ shaderConfig, buildDir, dim }) {
   const engineJs = copyEngineFile("paper-shaders.js", buildDir);
   const staged = stagePaperShadersModule(buildDir);
   const fallbackCss = buildShaderFallbackCss(shaderConfig);
-  const containerHtml = `      <div id="vf-shader-bg" class="vf-shader-bg" data-shader-preset="${escHtml(shaderConfig.preset)}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:${shaderConfig.opacity};pointer-events:none;background:${fallbackCss};"></div>\n      <div class="vf-shader-scrim" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%, rgba(9,13,22,0.42) 0%, rgba(9,13,22,0.68) 100%);"></div>\n`;
-  const configJson = JSON.stringify(shaderConfig);
+  const containerHtml = `      <div id="vf-shader-bg" class="vf-shader-bg" data-shader-preset="${escHtml(shaderConfig.preset)}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:${shaderConfig.opacity};pointer-events:none;background:${escHtml(fallbackCss)};"></div>\n      <div class="vf-shader-scrim" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%, rgba(9,13,22,0.42) 0%, rgba(9,13,22,0.68) 100%);"></div>\n`;
+  const configJson = safeInlineJson(shaderConfig);
   const moduleScript = `    <script type="module">
       import { mountPaperShader } from "./${engineJs}";
       const shaderConfig = ${configJson};
       const shaderCtrl = mountPaperShader("#vf-shader-bg", shaderConfig, {
         width: ${dim.width},
         height: ${dim.height},
-        moduleUrl: ${JSON.stringify(staged.moduleUrl)},
+        moduleUrl: ${safeInlineJson(staged.moduleUrl)},
       });
       window.__vfShader = shaderCtrl;
       window.__vfShaderReady = shaderCtrl.ready;
@@ -216,7 +216,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       window.__timelines["main"] = stage.tl;
       ill.onDraw((frame) => {
         const ctx = frame.ctx;
-        window.StoryBrush.drawPaper(ctx, frame.W, frame.H, "${primaryBg}", 0.14, 17);
+        ${shaderConfig ? "ctx.clearRect(0, 0, frame.W, frame.H);" : `window.StoryBrush.drawPaper(ctx, frame.W, frame.H, "${primaryBg}", 0.14, 17);`}
         const cx = frame.W * (0.22 + 0.56 * ((frame.t / Math.max(1, ${totalDurationS})) % 1));
         const cy = frame.H * (0.42 + 0.07 * Math.sin(frame.t * 2.1));
         ctx.fillStyle = "${accent1}";
@@ -254,10 +254,10 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       let renderer3d = null, scene3d = null, cam3d = null;
       if (window.THREE && c3d) {
         try {
-          renderer3d = new THREE.WebGLRenderer({ canvas: c3d, antialias: true, preserveDrawingBuffer: true });
-          renderer3d.setSize(${dim.width}, ${dim.height}, false);
+          renderer3d = new THREE.WebGLRenderer({ canvas: c3d, antialias: true, preserveDrawingBuffer: true${shaderConfig ? ", alpha: true" : ""} });
+          renderer3d.setSize(${dim.width}, ${dim.height}, false);${shaderConfig ? "\n          renderer3d.setClearColor(0x000000, 0);" : ""}
           scene3d = new THREE.Scene();
-          scene3d.background = new THREE.Color("${primaryBg}");
+          ${shaderConfig ? "scene3d.background = null;" : `scene3d.background = new THREE.Color("${primaryBg}");`}
           cam3d = new THREE.PerspectiveCamera(42, ${dim.width}/${dim.height}, 0.1, 100);
           const geo = new THREE.TorusKnotGeometry(1.4, 0.42, 96, 20);
           const mat = new THREE.MeshStandardMaterial({ color: "${accent1}", metalness: 0.65, roughness: 0.25 });
@@ -358,7 +358,7 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
   </head>
   <body>
     <div id="root" class="st-stage" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
-${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;"></canvas>` : ""}
+${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;${shaderConfig ? "z-index:1;background:transparent;" : ""}"></canvas>` : ""}
       <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"><div class="vf-cam-viewport">
 ${sceneEls}
       </div></div></div></div>

@@ -15,6 +15,29 @@ export const PAPER_SHADERS_CDN_URL = `https://cdn.jsdelivr.net/npm/@paper-design
 
 const DEFAULT_PALETTE = ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
 
+const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const RGBA_COLOR_RE =
+  /^rgba?\(\s*(?:\d{1,3}%?)\s*,\s*(?:\d{1,3}%?)\s*,\s*(?:\d{1,3}%?)(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i;
+
+export function isValidShaderColor(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return HEX_COLOR_RE.test(trimmed) || RGBA_COLOR_RE.test(trimmed);
+}
+
+/**
+ * Safely serialize JSON for embedding inside an inline HTML `<script>` block.
+ * Escapes `<`, `>`, `&`, and Unicode line separators so values cannot break out of `<script>`.
+ */
+export function safeInlineJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function normalizePresetName(raw) {
   return String(raw ?? "")
     .trim()
@@ -33,22 +56,27 @@ function finiteOr(val, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function sanitizeColor(value, fallback) {
+  if (isValidShaderColor(value)) return value.trim();
+  return fallback;
+}
+
 function sanitizeColors(list, fallback) {
   if (!Array.isArray(list)) return [...fallback];
   const cleaned = list
-    .map((c) => (typeof c === "string" ? c.trim() : ""))
-    .filter(Boolean)
+    .filter((c) => isValidShaderColor(c))
+    .map((c) => c.trim())
     .slice(0, 10);
   return cleaned.length ? cleaned : [...fallback];
 }
 
 function extractBrandColors(brand = {}) {
   const raw = Array.isArray(brand?.palette) && brand.palette.length ? brand.palette : DEFAULT_PALETTE;
-  const bg = raw[0] || DEFAULT_PALETTE[0];
-  const accent = raw[1] || DEFAULT_PALETTE[1];
-  const text = raw[2] || DEFAULT_PALETTE[2];
-  const secondary = raw[3] || DEFAULT_PALETTE[3];
-  const highlight = raw[4] || DEFAULT_PALETTE[4];
+  const bg = sanitizeColor(raw[0], DEFAULT_PALETTE[0]);
+  const accent = sanitizeColor(raw[1], DEFAULT_PALETTE[1]);
+  const text = sanitizeColor(raw[2], DEFAULT_PALETTE[2]);
+  const secondary = sanitizeColor(raw[3], DEFAULT_PALETTE[3]);
+  const highlight = sanitizeColor(raw[4], DEFAULT_PALETTE[4]);
   return { bg, accent, text, secondary, highlight, raw };
 }
 
@@ -62,8 +90,8 @@ export const SHADER_PRESETS = Object.freeze({
     buildParams(brand, overrides = {}) {
       const { bg, accent } = extractBrandColors(brand);
       return {
-        colorBack: overrides.colorBack || bg,
-        colorTint: overrides.colorTint || accent,
+        colorBack: sanitizeColor(overrides.colorBack, bg),
+        colorTint: sanitizeColor(overrides.colorTint, accent),
         repetition: clamp(overrides.repetition, 0.5, 10, 2.2),
         softness: clamp(overrides.softness, 0, 1, 0.22),
         shiftRed: clamp(overrides.shiftRed, -1, 1, 0.25),
@@ -115,7 +143,7 @@ export const SHADER_PRESETS = Object.freeze({
       const { bg, accent, secondary, highlight } = extractBrandColors(brand);
       const defaultColors = [accent, secondary, highlight];
       return {
-        colorBack: overrides.colorBack || bg,
+        colorBack: sanitizeColor(overrides.colorBack, bg),
         colors: sanitizeColors(overrides.colors, defaultColors),
         size: clamp(overrides.size, 0.05, 1, 0.38),
         sizeRange: clamp(overrides.sizeRange, 0, 1, 0.25),
@@ -140,7 +168,7 @@ export const SHADER_PRESETS = Object.freeze({
       const defaultColors = [accent, secondary, highlight];
       const validShapes = ["wave", "dots", "truchet", "corners", "ripple", "blob", "sphere"];
       return {
-        colorBack: overrides.colorBack || bg,
+        colorBack: sanitizeColor(overrides.colorBack, bg),
         colors: sanitizeColors(overrides.colors, defaultColors),
         softness: clamp(overrides.softness, 0, 1, 0.55),
         intensity: clamp(overrides.intensity, 0, 1, 0.45),
@@ -199,6 +227,17 @@ export function validateShaderBackground(input) {
   }
   if (input.fallback !== undefined && !["canvas2d", "css"].includes(input.fallback)) {
     issues.push('shader_background.fallback must be "canvas2d" or "css"');
+  }
+  if (input.colorBack !== undefined && !isValidShaderColor(input.colorBack)) {
+    issues.push("shader_background.colorBack must be a valid hex or rgb/rgba color");
+  }
+  if (input.colorTint !== undefined && !isValidShaderColor(input.colorTint)) {
+    issues.push("shader_background.colorTint must be a valid hex or rgb/rgba color");
+  }
+  if (input.colors !== undefined) {
+    if (!Array.isArray(input.colors) || input.colors.some((c) => !isValidShaderColor(c))) {
+      issues.push("shader_background.colors must be an array of valid hex or rgb/rgba colors");
+    }
   }
   return issues;
 }
