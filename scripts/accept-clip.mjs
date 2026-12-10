@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkClipLipSync, evaluateLipSync } from "./lib/lipsync-gate.mjs";
 
 const ASPECT_MAP = {
   "16:9": 16 / 9,
@@ -57,6 +58,7 @@ export function evaluateClipAcceptance({
   probe,
   refAudioProbe = null,
   provenance = null,
+  lipsync = null,
   expect = {},
 }) {
   const failures = [];
@@ -223,6 +225,24 @@ export function evaluateClipAcceptance({
     }
   }
 
+  if (lipsync !== null) {
+    const verdict =
+      typeof lipsync.passed === "boolean"
+        ? lipsync
+        : evaluateLipSync(lipsync, expect.lipsyncThresholds || {});
+    checks.push({
+      name: "lipsync_gate",
+      pass: verdict.passed,
+      corr: lipsync.corr ?? null,
+      lag_s: lipsync.lag_s ?? null,
+      motion_range: lipsync.motion_range ?? lipsync.open_range ?? null,
+      reasons: verdict.reasons || [],
+    });
+    if (!verdict.passed) {
+      failures.push(`lipsync gate failed: ${(verdict.reasons || []).join("; ")}`);
+    }
+  }
+
   return {
     mechanical_pass: failures.length === 0,
     failures,
@@ -240,6 +260,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === "--strict-fps") args.strictFps = true;
+    else if (k === "--lipsync-check") args.lipsyncCheck = true;
     else if (k === "--json") args.json = true;
     else if (k.startsWith("--") && i + 1 < argv.length) {
       args[k.slice(2)] = argv[++i];
@@ -268,11 +289,23 @@ if (
   const provenance = args.provenance
     ? JSON.parse(readFileSync(resolve(args.provenance), "utf8"))
     : null;
+  const lipsync =
+    args.lipsyncCheck && args["ref-audio"]
+      ? checkClipLipSync({
+          clipPath: args.clip,
+          audioPath: args["ref-audio"],
+          thresholds: {
+            ...(args["min-corr"] ? { minCorr: Number(args["min-corr"]) } : {}),
+            ...(args["max-abs-lag"] ? { maxAbsLagS: Number(args["max-abs-lag"]) } : {}),
+          },
+        })
+      : null;
 
   const report = evaluateClipAcceptance({
     probe,
     refAudioProbe,
     provenance,
+    lipsync,
     expect: {
       durationS: args["duration-s"] ?? 4,
       fps: args.fps ?? 30,
