@@ -43,9 +43,28 @@ export function anchorIndex(script, anchor, occurrence = 1) {
   return -1;
 }
 
-export const sceneMs = (s) =>
-  s.duration_ms ??
-  (s.in_ms != null && s.out_ms != null ? s.out_ms - s.in_ms : Math.round((s.duration_estimate_s ?? 4) * 1000));
+export const sceneMs = (s) => {
+  if (s.duration_ms != null) return s.duration_ms;
+  if (s.in_ms != null && s.out_ms != null) return s.out_ms - s.in_ms;
+  if (s.duration_estimate_s != null) return Math.round(s.duration_estimate_s * 1000);
+  if (Array.isArray(s.dialogue) && s.dialogue.length) {
+    let total = 0;
+    for (let i = 0; i < s.dialogue.length; i++) {
+      const t = s.dialogue[i];
+      const w = String(t?.text || "").trim().split(/\s+/).filter(Boolean).length;
+      total += Math.max(800, Math.round((w / 150) * 60000));
+      const pause =
+        t?.pause_ms != null
+          ? Math.max(0, Math.round(Number(t.pause_ms) || 0))
+          : i < s.dialogue.length - 1
+            ? 300
+            : 0;
+      total += pause;
+    }
+    return total;
+  }
+  return 4000;
+};
 
 // Frame bounds for a scene: in music mode (in_ms/out_ms), cumulative rounding prevents drift.
 export function sceneFrameRange(s, accFrames, fps = 30) {

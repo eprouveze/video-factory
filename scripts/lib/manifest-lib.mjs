@@ -3,6 +3,7 @@
 
 import { createHash } from "node:crypto";
 import { sceneMs } from "./anchors.mjs";
+import { isDialogueScene, resolveSpeaker, estimateTurnMs } from "./dialogue.mjs";
 
 export * from "./anchors.mjs";
 
@@ -15,6 +16,8 @@ const PRODUCED_SCENE = new Set([
   "_sfx",
   "_look",
   "word_timings",
+  "_dialogue_timings",
+  "_shot_switches",
 ]);
 
 function creativeView(manifest) {
@@ -34,7 +37,7 @@ function creativeView(manifest) {
       // audio_ms, so hashing that keeps the approval stable through production.
       if (k === "duration_ms") {
         const measured =
-          s.tts_script || s.tts_phonetic || s.voiceover || s.visual?.source === "clip";
+          s.tts_script || s.tts_phonetic || s.voiceover || isDialogueScene(s) || s.visual?.source === "clip";
         if (!measured) o.duration_authored = s.audio_ms ?? s.duration_ms;
         continue;
       }
@@ -125,7 +128,14 @@ export function estimateCost(manifest, registry) {
     const sec = sceneMs(s) / 1000;
     total_s += sec;
     const pa = s.provider_assignments ?? {};
-    if ((s.tts_script || s.tts_phonetic) && !s.voiceover && !s._audio)
+    if (isDialogueScene(s) && !s._audio) {
+      for (const turn of s.dialogue ?? []) {
+        if (turn?.voiceover) continue;
+        const res = resolveSpeaker(turn, manifest.characters, s, manifest.brand?.tone || "");
+        const turnProv = res.resolved?.tts_provider || pa.tts;
+        add("tts", turnProv, s.id, estimateTurnMs(turn) / 1000);
+      }
+    } else if ((s.tts_script || s.tts_phonetic) && !s.voiceover && !s._audio)
       add("tts", pa.tts, s.id, sec);
     const v = s.visual ?? {};
     if (v.source === "clip" && !v.asset) {
