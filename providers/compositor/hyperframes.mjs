@@ -10,6 +10,7 @@ import { homedir, tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { anchorMs } from "../../scripts/lib/manifest-lib.mjs";
+import { resolveShaderConfig, buildShaderFallbackCss, stagePaperShadersModule } from "./paper-shaders.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENGINES_DIR = join(HERE, "engines");
@@ -138,7 +139,52 @@ function buildExplainerData(manifest, format, sceneLayouts, totalDurationS) {
   };
 }
 
-function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style }) {
+function buildShaderBootstrap({ shaderConfig, buildDir, dim }) {
+  if (!shaderConfig) {
+    return {
+      containerHtml: "",
+      moduleScript: "",
+      staged: null,
+    };
+  }
+  const engineJs = copyEngineFile("paper-shaders.js", buildDir);
+  const staged = stagePaperShadersModule(buildDir);
+  const fallbackCss = buildShaderFallbackCss(shaderConfig);
+  const containerHtml = `      <div id="vf-shader-bg" class="vf-shader-bg" data-shader-preset="${escHtml(shaderConfig.preset)}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;opacity:${shaderConfig.opacity};pointer-events:none;background:${fallbackCss};"></div>\n      <div class="vf-shader-scrim" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%, rgba(9,13,22,0.42) 0%, rgba(9,13,22,0.68) 100%);"></div>\n`;
+  const configJson = JSON.stringify(shaderConfig);
+  const moduleScript = `    <script type="module">
+      import { mountPaperShader } from "./${engineJs}";
+      const shaderConfig = ${configJson};
+      const shaderCtrl = mountPaperShader("#vf-shader-bg", shaderConfig, {
+        width: ${dim.width},
+        height: ${dim.height},
+        moduleUrl: ${JSON.stringify(staged.moduleUrl)},
+      });
+      window.__vfShader = shaderCtrl;
+      window.__vfShaderReady = shaderCtrl.ready;
+      if (window.__vfStage && typeof window.__vfStage.onTick === "function") {
+        window.__vfStage.onTick((t) => shaderCtrl.setTime(t));
+      } else if (window.__timelines && window.__timelines["main"]) {
+        const mainTl = window.__timelines["main"];
+        const prevUpdate = mainTl.eventCallback("onUpdate");
+        mainTl.eventCallback("onUpdate", function () {
+          if (typeof prevUpdate === "function") prevUpdate.apply(this, arguments);
+          shaderCtrl.setTime(mainTl.time());
+        });
+      }
+      window.addEventListener("hf-seek", (ev) => {
+        const t = ev && ev.detail && typeof ev.detail.time === "number"
+          ? ev.detail.time
+          : (window.__timelines && window.__timelines["main"] ? window.__timelines["main"].time() : 0);
+        shaderCtrl.setTime(t);
+      });
+      const initialT = window.__timelines && window.__timelines["main"] ? window.__timelines["main"].time() : 0;
+      shaderCtrl.setTime(initialT);
+    </script>`;
+  return { containerHtml, moduleScript, staged };
+}
+
+function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style, shaderConfig }) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
   const palette = manifest.brand?.palette || ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
   const primaryBg = palette[0] || "#090d16";
@@ -148,10 +194,14 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
   const stageCss = copyEngineFile("stage.css", buildDir);
   const stageJs = copyEngineFile("stage.js", buildDir);
   const vfGraphicsJs = copyEngineFile("vf-graphics.js", buildDir);
+  const shader = buildShaderBootstrap({ shaderConfig, buildDir, dim });
   let extraScripts = "";
   let stageInitScript = "";
 
   const explainerData = buildExplainerData(manifest, format, sceneLayouts, totalDurationS);
+  if (shaderConfig) {
+    explainerData.shader_background = shaderConfig;
+  }
   mkdirSync(buildDir, { recursive: true });
   writeFileSync(join(buildDir, "explainer-data.js"), `window.__EXPLAINER_DATA__ = ${JSON.stringify(explainerData, null, 2)};\n`, "utf8");
 
@@ -161,6 +211,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
     stageInitScript = `
       const ill = window.IllustratedStage.create("main", "#vf-canvas", { width: ${dim.width}, height: ${dim.height}, duration: ${totalDurationS} });
       const stage = ill.stage;
+      window.__vfStage = stage;
       window.__timelines = window.__timelines || {};
       window.__timelines["main"] = stage.tl;
       ill.onDraw((frame) => {
@@ -189,6 +240,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
     }));
     stageInitScript = `
       const stage = window.ExplainerStage.create("main", { duration: ${totalDurationS}, width: ${dim.width}, height: ${dim.height} });
+      window.__vfStage = stage;
       window.__timelines = window.__timelines || {};
       window.__timelines["main"] = stage.tl;
       (window.__EXPLAINER_DATA__.scenes || []).forEach((sc) => {
@@ -230,6 +282,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
   } else {
     stageInitScript = `
       const stage = window.ExplainerStage.create("main", { duration: ${totalDurationS}, width: ${dim.width}, height: ${dim.height} });
+      window.__vfStage = stage;
       window.__timelines = window.__timelines || {};
       window.__timelines["main"] = stage.tl;
       stage.camInit({ x: 0, y: 0, scale: 1, rot: 0 });
@@ -278,7 +331,7 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
       .vf-card-center { max-width: ${Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
       .vf-card-center h1 { font-size: ${dim.width > 1200 ? 60 : 40}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
       .vf-card-center p { font-size: ${dim.width > 1200 ? 26 : 18}px; color: #94a3b8; margin-top: 14px; }
-      .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(56,189,248,0.14); border: 1px solid ${accent1}; color: ${accent1}; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
+      .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(9,13,22,0.78); border: 1px solid ${accent1}; color: ${accent1}; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
       .vf-graphic { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 14px; padding: 14px 18px; min-width: 220px; max-width: 360px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
       .vf-graphic.no-panel { background: transparent; border: none; box-shadow: none; }
       .vf-g-title { font: 700 12px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: ${accent1}; margin-bottom: 6px; }
@@ -305,7 +358,7 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
   </head>
   <body>
     <div id="root" class="st-stage" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
-      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;"></canvas>` : ""}
+${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;"></canvas>` : ""}
       <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"><div class="vf-cam-viewport">
 ${sceneEls}
       </div></div></div></div>
@@ -317,7 +370,7 @@ ${musicTag}
     </div>
     <script>
 ${stageInitScript}
-    </script>
+    </script>${shader.moduleScript ? `\n${shader.moduleScript}` : ""}
   </body>
 </html>`;
 }
@@ -326,6 +379,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
   const scenes = manifest.scenes || [];
   const style = manifest.compositor_style || "default";
+  const shaderConfig = resolveShaderConfig(manifest.shader_background, manifest.brand);
   const palette = manifest.brand?.palette || ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
   const primaryBg = palette[0] || "#090d16";
   const accent1 = palette[1] || "#8b5cf6";
@@ -392,8 +446,10 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     : "";
 
   if (style !== "default") {
-    return generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style });
+    return generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style, shaderConfig });
   }
+
+  const defaultShader = buildShaderBootstrap({ shaderConfig, buildDir, dim });
 
   // Default simple card/still HyperFrames compositor (with word-level captions upgrade)
   const sectionTags = sceneLayouts
@@ -489,21 +545,19 @@ ${wordTweens}`;
   </head>
   <body>
     <div id="root" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
-      <div class="bg-fill" id="bg-glow"></div>
-      <div class="bg-grid" id="bg-grid"></div>
-${audioTags}
+${defaultShader.containerHtml || `      <div class="bg-fill" id="bg-glow"></div>\n      <div class="bg-grid" id="bg-grid"></div>\n`}${audioTags}
 ${musicTag}
 ${sectionTags}
     </div>
     <script>
       window.__timelines = window.__timelines || {};
       const tl = gsap.timeline({ paused: true });
-      tl.to("#bg-glow", { opacity: 0.85, duration: ${Math.max(10, totalDurationS / 2)}, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0);
-      tl.to("#bg-grid", { y: "+=60", duration: ${totalDurationS}, ease: "none" }, 0);
+      if (document.getElementById("bg-glow")) tl.to("#bg-glow", { opacity: 0.85, duration: ${Math.max(10, totalDurationS / 2)}, ease: "sine.inOut", yoyo: true, repeat: 1 }, 0);
+      if (document.getElementById("bg-grid")) tl.to("#bg-grid", { y: "+=60", duration: ${totalDurationS}, ease: "none" }, 0);
 ${gsapTweens}
       window.__timelines["main"] = tl;
       tl.seek(0);
-    </script>
+    </script>${defaultShader.moduleScript ? `\n${defaultShader.moduleScript}` : ""}
   </body>
 </html>`;
 }

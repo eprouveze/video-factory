@@ -32,6 +32,7 @@ import {
   approvalHash,
   estimateCost,
 } from "./lib/manifest-lib.mjs";
+import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
 
 export const GRAPHIC_KINDS = [
   "counter",
@@ -71,6 +72,9 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     warnings.push({ gate, scene, message });
 
   const scenes = manifest.scenes ?? [];
+  for (const msg of validateShaderBackground(manifest.shader_background)) {
+    err("shader_background", null, msg);
+  }
   const isMusic = manifest.mode === "music";
   const rules = {
     min_shot_ms: isMusic ? 400 : 1000,

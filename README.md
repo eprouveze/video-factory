@@ -154,8 +154,11 @@ sets total duration, and every shot tiles `[0, duration]` on the beat map.
 
 The manifest's `compositor` field picks the renderer (`remotion`, the default, or `hyperframes`).
 `providers/compositor/hyperframes.mjs` supports `compositor_style` (`default`, `motion`,
-`illustrated`, `3d`) and renders all 12 graphic kinds, `through_line`, and word-highlighted
-captions when `compositor_style: "motion"` is selected (see `templates/quick-explainer/`).
+`illustrated`, `3d`), optional procedural WebGL shader backgrounds via `shader_background`
+(`liquid-metal`, `mesh-gradient`, `dot-orbit`, `grain-gradient` powered by `@paper-design/shaders`
+with seek-safe frame binding and Canvas 2D fallback), and renders all 12 graphic kinds,
+`through_line`, and word-highlighted captions when `compositor_style: "motion"` is selected
+(see `templates/quick-explainer/`).
 
 Secrets live only in the gitignored `.video-factory/config.json` or your shell env, never in the
 repo.

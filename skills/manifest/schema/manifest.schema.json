@@ -33,6 +33,55 @@
       "default": "default",
       "description": "Visual engine used by the HyperFrames compositor."
     },
+    "shader_background": {
+      "description": "Optional procedural WebGL shader backdrop (@paper-design/shaders) with deterministic seek-safe frame binding and Canvas 2D fallback. Pass a preset name string or a configuration object.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["none", "liquid-metal", "mesh-gradient", "dot-orbit", "grain-gradient"]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preset": {
+              "type": "string",
+              "enum": ["none", "liquid-metal", "mesh-gradient", "dot-orbit", "grain-gradient"],
+              "default": "mesh-gradient"
+            },
+            "speed": { "type": "number", "description": "Deterministic time multiplier applied to timeline seconds." },
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "frameOffsetMs": { "type": "number", "description": "Deterministic starting frame offset in milliseconds." },
+            "fallback": { "type": "string", "enum": ["canvas2d", "css"], "default": "canvas2d" },
+            "colors": { "type": "array", "items": { "type": "string" }, "maxItems": 10 },
+            "colorBack": { "type": "string" },
+            "colorTint": { "type": "string" },
+            "distortion": { "type": "number" },
+            "swirl": { "type": "number" },
+            "grainMixer": { "type": "number" },
+            "grainOverlay": { "type": "number" },
+            "softness": { "type": "number" },
+            "intensity": { "type": "number" },
+            "noise": { "type": "number" },
+            "repetition": { "type": "number" },
+            "shiftRed": { "type": "number" },
+            "shiftBlue": { "type": "number" },
+            "contour": { "type": "number" },
+            "angle": { "type": "number" },
+            "shape": { "type": "string" },
+            "size": { "type": "number" },
+            "sizeRange": { "type": "number" },
+            "spreading": { "type": "number" },
+            "stepsPerColor": { "type": "integer", "minimum": 1, "maximum": 4 },
+            "fit": { "type": "string", "enum": ["none", "contain", "cover"] },
+            "scale": { "type": "number" },
+            "rotation": { "type": "number" },
+            "offsetX": { "type": "number" },
+            "offsetY": { "type": "number" }
+          }
+        }
+      ]
+    },
     "mode": {
       "enum": ["narration", "music"],
       "default": "narration",
