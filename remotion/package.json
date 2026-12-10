@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Zero-key Remotion compositor for Video Factory — renders a manifest into MP4s.",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "studio": "remotion studio",
     "upgrade": "remotion upgrade"
