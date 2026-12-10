@@ -332,6 +332,23 @@ test("minimax.mjs compiles ref_packs into reference_image/video/audio blocks and
         }),
       /brief references <Location 1>, but no location pack is attached/,
     );
+
+    // Unresolved role alias also fails when ref_packs is omitted or null
+    assert.throws(
+      () => buildMinimaxRequest({ brief: "<Character 1> enters the courtyard." }),
+      /brief references <Character 1>, but no character pack is attached/,
+    );
+    assert.throws(
+      () => buildMinimaxRequest({ brief: "Follow <Motion 1>.", ref_packs: null }),
+      /brief references <Motion 1>, but no motion pack is attached/,
+    );
+
+    // allow_raw_prompt: true permits passing raw angle-bracket text without ref_packs
+    const rawNoPacks = buildMinimaxRequest({
+      brief: "<Character 1> literal tag",
+      allow_raw_prompt: true,
+    });
+    assert.equal(rawNoPacks.body.content[0].text, "<Character 1> literal tag");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -321,6 +321,8 @@ export function buildMinimaxRequest(req, cfg = {}) {
     refImages.push(...compiled.ref_images);
     refVideos.push(...compiled.ref_videos);
     refAudio.push(...compiled.ref_audio);
+  } else if (!req.allow_raw_prompt) {
+    compileRefPacks([], brief, { allow_raw_prompt: false });
   }
 
   checkPlaceholders(brief);
