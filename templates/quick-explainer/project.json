@@ -3,5 +3,5 @@
   "status": "draft",
   "created": null,
   "scenes": {},
-  "_note": "60-75s zero-key explainer using HyperFrames motion engine + Kokoro local TTS."
+  "_note": "60-75s zero-key explainer using HyperFrames motion engine, procedural @paper-design/shaders backdrop, and Kokoro local TTS."
 }

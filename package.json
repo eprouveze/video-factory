@@ -6,5 +6,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "audit": "node scripts/validate-manifest.mjs"
+  },
+  "dependencies": {
+    "@paper-design/shaders": "^0.0.84"
   }
 }
