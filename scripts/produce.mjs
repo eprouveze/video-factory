@@ -15,6 +15,11 @@ import { beatMap } from "./beat-map.mjs";
 import { snapToGrid } from "./snap-grid.mjs";
 import { buildClipPrompt } from "./lib/camera-moves.mjs";
 import { runAdapter, resolveTtsFallbackChain } from "./lib/run-adapter.mjs";
+import {
+  isDialogueScene,
+  produceDialogueScene,
+  estimateTurnMs,
+} from "./lib/dialogue.mjs";
 
 function alignDisplayWords(displayScript, phoneticTimings) {
   const displayWords = (displayScript || "").trim().split(/\s+/).filter(Boolean);
@@ -132,7 +137,11 @@ const lookCheck = (s, rel) => {
 };
 
 const tts = (req) => {
-  const prov = manifest.provider_assignments?.tts || reg.capabilities?.tts?.default || "elevenlabs";
+  const prov =
+    req.provider ||
+    manifest.provider_assignments?.tts ||
+    reg.capabilities?.tts?.default ||
+    "elevenlabs";
   const primaryAdapter = adapterPath("tts", prov);
   try {
     const res = spend("tts", prov, { scene: req.scene, seconds: req.est_seconds ?? 0 }, () =>
@@ -219,9 +228,60 @@ for (let i = 0; i < scenes.length; i++) {
     );
   }
 
-  // narration — skip silent / clip-only scenes (idempotent: skip if already produced)
+  // multi-character dialogue scene — route each turn to its character's voice, concatenate
+  // with natural beat pauses, and write turn-level timings + shot switches back to manifest.
+  if (isDialogueScene(s) && !s._audio) {
+    const res = produceDialogueScene({
+      scene: s,
+      manifest,
+      projDir,
+      synthesizeTurn: ({ turn, resolved, prevTurn, nextTurn, outPath, outRel }) => {
+        if (turn.voiceover) {
+          const vp = join(projDir, turn.voiceover);
+          const duration_ms = Math.round(
+            parseFloat(
+              execFileSync("ffprobe", [
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "csv=p=0",
+                vp,
+              ]).toString(),
+            ) * 1000,
+          );
+          return { audio_path: vp, audio_rel: turn.voiceover, duration_ms, word_timings: [] };
+        }
+        const spokenText = (turn.phonetic || turn.text || "").trim();
+        const r = tts({
+          text: spokenText,
+          voice: resolved.voice_id,
+          tone: resolved.tone || tone,
+          provider: resolved.tts_provider || s.provider_assignments?.tts,
+          prev_text: prevTurn ? (prevTurn.phonetic || prevTurn.text) : undefined,
+          next_text: nextTurn ? (nextTurn.phonetic || nextTurn.text) : undefined,
+          out_path: outPath,
+          scene: s.id,
+          est_seconds: estimateTurnMs(turn) / 1000,
+        });
+        return {
+          audio_path: r.audio_path || outPath,
+          audio_rel: outRel,
+          duration_ms: r.duration_ms,
+          word_timings: r.word_timings || [],
+        };
+      },
+    });
+    process.stderr.write(
+      `  ${s.id}: dialogue ${res.duration_ms}ms · ${res.dialogue_timings.length} turns · ${res.word_timings.length} words\n`,
+    );
+    save();
+  }
+
+  // narration — skip silent / clip-only / dialogue scenes (idempotent: skip if already produced)
   // Ear vs eye decoupling: use s.tts_phonetic for spoken audio if provided, keeping s.tts_script for captions
-  if ((s.tts_script || s.tts_phonetic) && !s._audio) {
+  if (!isDialogueScene(s) && (s.tts_script || s.tts_phonetic) && !s._audio) {
     const spokenText = (s.tts_phonetic || s.tts_script || "").trim();
     if (spokenText) {
       const r = tts({

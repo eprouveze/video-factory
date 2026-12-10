@@ -33,6 +33,7 @@ import {
   estimateCost,
 } from "./lib/manifest-lib.mjs";
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
+import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
 
 export const GRAPHIC_KINDS = [
   "counter",
@@ -76,14 +77,20 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     err("shader_background", null, msg);
   }
   const isMusic = manifest.mode === "music";
+  const isDialogue = manifest.mode === "dialogue";
   const rules = {
     min_shot_ms: isMusic ? 400 : 1000,
     max_static_ms: 4000,
     min_graphic_kinds: 6,
-    through_line: !isMusic,
-    graphic_per_sentence: !isMusic,
+    through_line: !isMusic && !isDialogue,
+    graphic_per_sentence: !isMusic && !isDialogue,
     ...(manifest.rules ?? {}),
   };
+
+  // ── dialogue-mode & dialogue-scene spine ───────────────────────────────────────────
+  const dlgAudit = validateDialogueManifest(manifest);
+  errors.push(...dlgAudit.errors);
+  warnings.push(...dlgAudit.warnings);
 
   // ── music-mode spine ───────────────────────────────────────────────────────────────
   if (isMusic) {
@@ -153,7 +160,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
 
   // ── hook ───────────────────────────────────────────────────────────────────────────
   const first = scenes[0];
-  if (!isMusic) {
+  if (!isMusic && !isDialogue) {
     if (!manifest.hook?.text) err("hook", null, "hook.text is missing");
     else if (tokens(manifest.hook.text).length > 12)
       err(
@@ -231,7 +238,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       sceneMs(s),
     ].sort((a, b) => a - b);
     const gap = Math.max(...marks.slice(1).map((t, i) => t - marks[i]));
-    if (gap > rules.max_static_ms && !s.stillness && v.source !== "clip")
+    if (gap > rules.max_static_ms && !s.stillness && v.source !== "clip" && !isDialogueScene(s))
       warn(
         "pacing",
         s.id,

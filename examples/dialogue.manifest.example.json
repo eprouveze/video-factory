@@ -1,0 +1,167 @@
+{
+  "version": "1",
+  "title": "the-unsigned-seal",
+  "intent": "Example multi-character dialogue film demonstrating per-character voices, character_ref continuity, beat pauses, shot switches, and EN/FR bilingual subtitles.",
+  "mode": "dialogue",
+  "format": ["16:9"],
+  "fps": 30,
+  "compositor": "hyperframes",
+  "brand": {
+    "palette": ["#12141a", "#d9a441", "#f4f1ea", "#6d2e46"],
+    "font": "Georgia, serif",
+    "tone": "cinematic, restrained, theatrical",
+    "music_style": "sparse chamber strings and muted cello, tense and measured"
+  },
+  "subtitles": {
+    "speaker_labels": true,
+    "bilingual": true,
+    "secondary_lang": "fr",
+    "label_style": "colon"
+  },
+  "characters": {
+    "envoy": {
+      "name": "The Envoy",
+      "voice_id": "pNInz6obpgDQGcFmaJgB",
+      "tone": "measured, dry diplomatic baritone",
+      "character_ref": "refs/envoy-portrait.png",
+      "color": "#d9a441",
+      "description": "Grey-haired diplomat in a dark wool coat with a brass lapel pin."
+    },
+    "clerk": {
+      "name": "Chief Clerk",
+      "voice_id": "21m00Tcm4TlvDq8ikWAM",
+      "tone": "brisk, anxious, clipped cadence",
+      "character_ref": "refs/clerk-portrait.png",
+      "color": "#f4f1ea",
+      "description": "Sharp-eyed archivist holding a leather ledger under harsh desk light."
+    },
+    "minister": {
+      "name": "The Minister",
+      "voice_id": "ErXwobaYiN019PkySvjV",
+      "tone": "commanding, unhurried alto",
+      "character_ref": "refs/minister-portrait.png",
+      "color": "#c97b63",
+      "description": "Composed senior official seated across a long oak table."
+    }
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "type": "dialogue",
+      "title": "The Antechamber",
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": {
+          "eyebrow": "ACT I",
+          "headline": "The Unsigned Seal"
+        },
+        "shot": {
+          "size": "wide",
+          "angle": "eye",
+          "motion": "static"
+        }
+      },
+      "dialogue": [
+        {
+          "speaker": "envoy",
+          "text": "You are certain no one saw the seal leave the archive?",
+          "text_fr": "Vous êtes certain que personne n'a vu le sceau quitter les archives ?",
+          "emotion": "guarded, low voice",
+          "pause_ms": 350,
+          "shot": {
+            "size": "medium",
+            "angle": "eye",
+            "motion": "push",
+            "move": "dolly-in",
+            "visual_brief": "Medium shot on the Envoy leaning forward beside a tall shuttered window"
+          }
+        },
+        {
+          "speaker": "clerk",
+          "text": "Only the courier, Excellency. And he never reads what he carries.",
+          "text_fr": "Seulement le coursier, Excellence. Et il ne lit jamais ce qu'il transporte.",
+          "emotion": "nervous, rushed",
+          "pause_ms": 400,
+          "shot": {
+            "size": "close",
+            "angle": "eye",
+            "motion": "static",
+            "visual_brief": "Close-up on the Chief Clerk clutching the leather ledger"
+          }
+        },
+        {
+          "speaker": "envoy",
+          "text": "Everyone reads what they are told not to open.",
+          "text_fr": "Tout le monde lit ce qu'on lui interdit d'ouvrir.",
+          "emotion": "dry irony",
+          "pause_ms": 250,
+          "shot": {
+            "size": "close",
+            "angle": "low",
+            "motion": "push",
+            "visual_brief": "Tight close-up on the Envoy's calm expression"
+          }
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "type": "dialogue",
+      "title": "The Council Table",
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": {
+          "eyebrow": "SCENE II",
+          "headline": "The Council Table"
+        },
+        "shot": {
+          "size": "medium",
+          "angle": "eye",
+          "motion": "static"
+        }
+      },
+      "dialogue": [
+        {
+          "speaker": "minister",
+          "text": "Then we sign the second copy before the bells strike nine.",
+          "text_fr": "Alors nous signons le second exemplaire avant que neuf heures ne sonnent.",
+          "emotion": "decisive, calm",
+          "pause_ms": 300,
+          "shot": {
+            "size": "medium",
+            "angle": "eye",
+            "motion": "static",
+            "visual_brief": "Medium shot on the Minister resting a fountain pen over parchment"
+          }
+        },
+        {
+          "speaker": "clerk",
+          "text": "And if the first copy arrives at the palace first?",
+          "text_fr": "Et si le premier exemplaire arrive au palais avant nous ?",
+          "emotion": "tense whisper",
+          "pause_ms": 350,
+          "shot": {
+            "size": "close",
+            "angle": "high",
+            "motion": "handheld",
+            "visual_brief": "Close-up on the Chief Clerk glancing toward the double doors"
+          }
+        },
+        {
+          "speaker": "minister",
+          "text": "Then His Excellency Nobody will have a very short evening.",
+          "text_fr": "Alors Son Excellence Personne passera une très courte soirée.",
+          "emotion": "cool amusement",
+          "shot": {
+            "size": "close",
+            "angle": "eye",
+            "motion": "push",
+            "visual_brief": "Close-up on the Minister closing the wax seal box"
+          }
+        }
+      ]
+    }
+  ]
+}

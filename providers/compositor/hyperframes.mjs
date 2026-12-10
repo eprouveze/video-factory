@@ -9,7 +9,8 @@ import { dirname, resolve, join, basename } from "node:path";
 import { homedir, tmpdir } from "node:os";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { anchorMs } from "../../scripts/lib/manifest-lib.mjs";
+import { anchorMs, sceneMs } from "../../scripts/lib/manifest-lib.mjs";
+import { dialogueCombinedScript, isDialogueScene } from "../../scripts/lib/dialogue.mjs";
 import { resolveShaderConfig, buildShaderFallbackCss, stagePaperShadersModule, safeInlineJson } from "./paper-shaders.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -391,7 +392,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     const startMs = hasInOut ? s.in_ms : currentTimeMs;
     const durMs = hasInOut
       ? Math.max(1, s.out_ms - s.in_ms)
-      : (s.duration_ms || (s.duration_estimate_s || 5) * 1000);
+      : sceneMs(s);
     const startS = (startMs / 1000).toFixed(2);
     const durS = (durMs / 1000).toFixed(2);
     currentTimeMs = Math.max(currentTimeMs + durMs, startMs + durMs);
@@ -413,7 +414,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     return {
       id: s.id || `s${idx + 1}`,
       title: s.title || `Scene ${idx + 1}`,
-      script: s.tts_script || s.script || "",
+      script: s.tts_script || (isDialogueScene(s) ? dialogueCombinedScript(s) : "") || s.script || "",
       startS,
       durS,
       startMs,
@@ -422,6 +423,8 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       stagedAsset,
       visual: s.visual || {},
       wordTimings: s.word_timings || [],
+      dialogueTimings: s._dialogue_timings || [],
+      shotSwitches: s._shot_switches || [],
     };
   });
 
