@@ -249,9 +249,49 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/definitions/scene" }
+    },
+    "ref_packs": {
+      "type": "array",
+      "description": "Optional project-level reusable RefPack definitions or *.refpack.json paths shared across scenes.",
+      "items": { "$ref": "#/definitions/ref_pack_entry" }
     }
   },
   "definitions": {
+    "ref_pack_entry": {
+      "description": "A path to a *.refpack.json file, a single RefPack object, or a recursive RefPack bundle.",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "required": ["role"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "role": {
+              "enum": ["character", "outfit", "location", "item", "motion", "audio", "style"]
+            },
+            "description": { "type": "string" },
+            "images": { "type": "array", "items": { "type": "string" } },
+            "videos": { "type": "array", "items": { "type": "string" } },
+            "audio": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["packs"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "bundle": { "const": true },
+            "packs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/definitions/ref_pack_entry" }
+            }
+          }
+        }
+      ]
+    },
     "scene": {
       "type": "object",
       "required": ["id", "tts_script", "visual"],
@@ -338,6 +378,21 @@
             "ref_lock": {
               "type": "boolean",
               "description": "Whether to lock generative video with an image still frame."
+            },
+            "ref_packs": {
+              "type": "array",
+              "description": "Optional JSON RefPacks (paths to *.refpack.json files, inline pack objects, or bundles) compiled into role-indexed slots (<Character 1>, <Outfit 1>, <Location 1>, etc.) before clip generation.",
+              "items": { "$ref": "#/definitions/ref_pack_entry" }
+            },
+            "auto_outfit": {
+              "type": "boolean",
+              "default": true,
+              "description": "When true and both a character pack and <Outfit 1> are attached without <Outfit 1> mentioned in the brief, automatically binds the character to wear <Outfit 1>."
+            },
+            "allow_raw_prompt": {
+              "type": "boolean",
+              "default": false,
+              "description": "Escape hatch: skips structured RefPack preamble injection and passes the brief through while still flattening ref media paths."
             },
             "overlay": {
               "type": "string",

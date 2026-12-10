@@ -163,6 +163,25 @@ with seek-safe frame binding and Canvas 2D fallback), and renders all 12 graphic
 Secrets live only in the gitignored `.video-factory/config.json` or your shell env, never in the
 repo.
 
+## JSON RefPacks & Role-Alias Compiler
+
+Multi-reference clip adapters (`providers/clip/minimax.mjs`) support reusable JSON RefPacks
+(`*.refpack.json`, inline pack objects, or recursive bundles via `providers/clip/refpacks.mjs`):
+
+- **Roles:** `character`, `outfit`, `location`, `item`, `motion`, `audio`, `style` — compiled into
+  sequential global slots (`Picture 1..N`, `Video 1..N`, `Audio 1..N`) and role-indexed aliases
+  (`<Character 1>`, `<Outfit 1>`, `<Location 1>`, `<Motion 1>`, etc., case-insensitive).
+- **Pre-flight gates (zero billing on mistakes):** refuses any `<Role N>` alias in the brief that
+  is not present in the attached packs, and refuses reference images exceeding MiniMax's `5760px`
+  max-side or `[0.4, 2.5]` aspect-ratio limits before any API call.
+- **Auto-Outfit & raw escape hatch:** when both `<Character 1>` and `<Outfit 1>` are attached and
+  the brief omits `<Outfit 1>`, a concise wardrobe binding is injected automatically (`auto_outfit:
+  false` disables it; `allow_raw_prompt: true` skips the structured preamble while still flattening
+  media paths).
+- **Zero-key dry-run inspection:** pass `"inspect_only": true` on stdin to
+  `providers/clip/minimax.mjs` (or call `inspectRefPacks()`) to print the compiled slots, resolved
+  asset paths, and prompt without an API key or network call.
+
 ## Swapping a provider
 
 Every provider is an adapter: JSON on stdin -> JSON on stdout (see

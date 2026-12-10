@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // clip adapter: MiniMax H3 via the v2 video generation and regeneration APIs.
 // Contract: providers/CONTRACTS.md (clip).
-// stdin  {brief, aspect?, duration_s?, resolution?, ref_frame?, last_frame?, ref_images?, ref_audio?, ref_videos?, out_path}
+// stdin  {brief, aspect?, duration_s?, resolution?, ref_frame?, last_frame?, ref_images?, ref_audio?, ref_videos?, ref_packs?, auto_outfit?, allow_raw_prompt?, inspect_only?, out_path}
 //     or {source_task_id, resolution?, out_path}                                  (768P -> 2K regen by task id)
 //     or {base_video, brief, ref_frame?, last_frame?, resolution?, generate_audio?, out_path}  (768P -> 2K regen by video)
-// stdout {clip_path, duration_ms, task_id, cost_usd?}
+// stdout {clip_path, duration_ms, task_id, cost_usd?} (or compiled RefPack preview JSON when inspect_only: true)
 // Pre-call gates (refused before any API call so bad requests are never billed):
 //   - unfilled [UPPER_CASE] placeholders in brief
+//   - unresolved <Role N> RefPack aliases in brief
 //   - mixing first/last frame with reference image/audio/video
-//   - ref_images[] aspect ratio outside [0.4, 2.5]
+//   - ref_images[] side > 5760px or aspect ratio outside [0.4, 2.5]
 //   - ref_audio[] non-.wav files
 //   - ref_videos[] >3 files, non-.mp4/.mov, >50 MB, clip duration outside [2, 15] s, or total >15 s
 // Key from env MINIMAX_API_KEY or config MINIMAX_API_KEY (Authorization: Bearer header), never CLI args.
@@ -16,6 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "no
 import { dirname, resolve, join, extname } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { compileRefPacks, inspectRefPacks } from "./refpacks.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const BASE = "https://api.minimax.io";
@@ -45,6 +47,7 @@ const PRICE_PER_SECOND = {
 };
 
 export const REF_IMAGE_RATIO = [0.4, 2.5];
+export const MAX_REF_IMAGE_SIDE = 5760;
 export const MAX_REF_VIDEOS = 3;
 export const MAX_REF_VIDEO_BYTES = 50 * 1024 * 1024;
 export const REF_VIDEO_DURATION = [2, 15];
@@ -110,6 +113,10 @@ export function checkRefImage(path) {
   const size = imageSize(readFileSync(resolve(path)));
   if (!size || !size.h)
     throw new Error(`cannot read reference image size: ${path}`);
+  if (size.w > MAX_REF_IMAGE_SIDE || size.h > MAX_REF_IMAGE_SIDE)
+    throw new Error(
+      `reference image dimensions ${size.w}x${size.h} exceed max side ${MAX_REF_IMAGE_SIDE}px: ${path}`,
+    );
   const r = size.w / size.h;
   if (r < REF_IMAGE_RATIO[0] || r > REF_IMAGE_RATIO[1])
     throw new Error(
@@ -272,16 +279,55 @@ export function buildMinimaxRegenRequest(req, cfg = {}) {
   };
 }
 
+export function inspectMinimaxRequest(req, cfg = {}) {
+  const existingImages = [...(req.ref_images || [])];
+  const existingVideos = [...(req.ref_videos || [])];
+  const existingAudio = [...(req.ref_audio || [])];
+  const compiled = inspectRefPacks(req.ref_packs || [], req.brief || "", {
+    baseDir: req.base_dir || cfg.base_dir,
+    auto_outfit: req.auto_outfit,
+    allow_raw_prompt: req.allow_raw_prompt,
+    imageOffset: existingImages.length,
+    videoOffset: existingVideos.length,
+    audioOffset: existingAudio.length,
+  });
+  return {
+    ...compiled,
+    ref_images: [...existingImages, ...compiled.ref_images],
+    ref_videos: [...existingVideos, ...compiled.ref_videos],
+    ref_audio: [...existingAudio, ...compiled.ref_audio],
+  };
+}
+
 export function buildMinimaxRequest(req, cfg = {}) {
   if (req.source_task_id || req.base_video)
     return buildMinimaxRegenRequest(req, cfg);
 
-  checkPlaceholders(req.brief);
+  let brief = req.brief;
+  const refImages = [...(req.ref_images || [])];
+  const refAudio = [...(req.ref_audio || [])];
+  const refVideos = [...(req.ref_videos || [])];
+
+  if (req.ref_packs !== undefined && req.ref_packs !== null) {
+    const compiled = compileRefPacks(req.ref_packs, brief, {
+      baseDir: req.base_dir || cfg.base_dir,
+      auto_outfit: req.auto_outfit,
+      allow_raw_prompt: req.allow_raw_prompt,
+      imageOffset: refImages.length,
+      videoOffset: refVideos.length,
+      audioOffset: refAudio.length,
+    });
+    brief = compiled.compiled_brief;
+    refImages.push(...compiled.ref_images);
+    refVideos.push(...compiled.ref_videos);
+    refAudio.push(...compiled.ref_audio);
+  } else if (!req.allow_raw_prompt) {
+    compileRefPacks([], brief, { allow_raw_prompt: false });
+  }
+
+  checkPlaceholders(brief);
   const model = cfg.clip?.minimax_model || "MiniMax-H3";
-  const content = [{ type: "text", text: req.brief }];
-  const refImages = req.ref_images || [];
-  const refAudio = req.ref_audio || [];
-  const refVideos = req.ref_videos || [];
+  const content = [{ type: "text", text: brief }];
   const hasFrame = Boolean(req.ref_frame || req.last_frame);
   const hasRef = Boolean(refImages.length || refAudio.length || refVideos.length);
 
@@ -387,10 +433,21 @@ export function costUsd(task) {
 
 async function main() {
   const cfg = config();
+  const req = JSON.parse(readFileSync(0, "utf8"));
+
+  if (req.inspect_only) {
+    try {
+      const inspected = inspectMinimaxRequest(req, cfg);
+      process.stdout.write(JSON.stringify(inspected, null, 2) + "\n");
+      return;
+    } catch (e) {
+      fail(e.message, 2);
+    }
+  }
+
   const key = process.env.MINIMAX_API_KEY || cfg.MINIMAX_API_KEY;
   if (!key) fail("no MINIMAX_API_KEY (env or config).", 2);
 
-  const req = JSON.parse(readFileSync(0, "utf8"));
   const isRegenByTask = Boolean(req.source_task_id);
   if (!req.out_path || (!req.brief && !isRegenByTask))
     fail("request needs {brief, out_path} (or {source_task_id, out_path} for regen)", 2);
