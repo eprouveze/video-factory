@@ -109,7 +109,20 @@ with no picture at all.
    exactly, with variety of angle and size, and cuts on beats from the beat map.
    - **Camera movements (`skills/camera-movements`):** consider the 46 camera movements (`node scripts/camera-move.mjs list`) for any and all shots during cut-list and storyboard creation. Choose movements for deliberate cinematic impact and musical motivation, without overdoing motion: anchor routine verses and grounded holds with `static-shot` (`01`), `slider-right`/`left` (`12`/`12B`), or `slow-zoom-in` (`05`); use `dolly-in` (`08`), `push-past` (`13`), `low-tracking` (`20`), `reverse-tracking` (`18`), or `follow-shot` (`17`) to drive physical momentum; and save high-kinetic moves (`crash-zoom-in`/`out`, `whip-pan-right`/`left`, `snorricam`, `orbit-clockwise`, `crane-up`/`down`, `pass-through`) for chorus drops, emotional turns, and climactic reveals.
    Check the total length against the master first.
-- **GATE 3:** the owner approves the cut list.
+   - Shot spec (before any paid still): turn the cut list into one structured record per shot.
+     Why (the beat or gag it delivers); where (place, set, time of day, weather, layout plate);
+     who (EVERY visible person: position, pose, what each hand holds, facing, expression, outfit);
+     who is present but cropped out; props and their holders; animals and where they look; the
+     recurring vehicle or set (state, size, screen direction, attitude); camera (framing, angle,
+     side, move, first frame, last frame, speed); what moves during the clip; continuity in and
+     out; caption; must-not list. Still prompts, clip prompts, the lint and the still check are all
+     generated from this file, never written by hand. The lint checks it as a whole: consecutive
+     shots hand over the same state, the vehicle never loses a seat it already had, the camera never
+     crosses the line, every visible person has a reference.
+     A one-line picture description is not a spec: models fill every unstated detail with a guess,
+     and the guesses differ from shot to shot.
+- **GATE 3:** the owner approves the cut list and the shot specs (a readable one-block-per-shot
+  page, not the JSON).
 
 ## Phase 4 — Animatic on the real audio  (free)
 7. Build: `node scripts/music-manifest.mjs $P/edl.json --out $P/manifest.json --beats $P/timing/beats.json`.
