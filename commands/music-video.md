@@ -127,8 +127,17 @@ with no picture at all.
    - Character sheet: for every recurring character, one sheet that shows them from several
      angles, plus one sheet per outfit. Later shots are checked against the sheet, not
      against the previous clip.
+   - Prop sheet: every recurring object (a vehicle, a set piece, a signature prop) gets its own
+     sheet, like a character: several views, one fixed facing, plain background. Without it the
+     model redraws the object in every shot (size, seats, trim and orientation drift). When the
+     object changes along the story (grows, loses a part, gains passengers), make one master sheet,
+     then one sheet per state generated with the master as reference, and name the state each
+     shot uses in the cut list. Every still that shows the object gets its state sheet as a ref.
    - Sheets and guide stills use a plain background: a model carries whatever stands behind
      the character into the new scene.
+   - Shot logic rules: for every shot, write in the cut list who drives or holds what, the
+     direction of travel on screen, the head count, the prop state and what must be absent. The
+     prompt states them, and the still check below tests them.
    - Continuity list: one line per shot saying what each character wears and holds. A change
      inside a scene (a coat put on, an object picked up) is carried into every later shot of
      that scene. The line goes into the take record (`--continuity`).
@@ -144,6 +153,13 @@ with no picture at all.
      irises and features (a CLI mode with face recovery on does this by default). Use a
      non-generative upscale (for example Lanczos resampling in ffmpeg), or regenerate at the higher
      resolution.
+   - Still logic check (before Gate 5, free): a vision reviewer that is not the cheapest tier
+     checks every still against its shot's logic rules and writes OK, MINOR or REDO per shot to a
+     file as it goes. It looks hard at what eyes skip on a contact sheet: reins, leads and harness
+     run from the handler's hands forward to whatever pulls; vehicles face their direction of
+     travel and the driver faces forward; head count; no stranger standing in for a named
+     character; hands and limbs; props in the right hands; no text. Redo REDO stills (at most 3
+     takes) before the owner sees the sheet; a REDO still never reaches Gate 5.
 - **GATE 5:** the owner accepts each still as a reference. Reject, do not patch, stills that
   carry collage, dashboards or stray elements.
 
