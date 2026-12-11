@@ -151,6 +151,15 @@ Design it BEFORE the scenes: if you cannot name the device, the video has no spi
   `brand.palette_min_score` it is **remade at the source**, never graded into line. Stills
   under 800 px or near-duplicates of another shot also fail.
 
+## 14. Every line of text gets time to be read
+
+Every on-screen text block (caption card, HUD line, stamp, intertitle, end card) holds for at
+least **`max(2.5 s, words / 3 + 1 s)` after its entry animation settles**. Multi-line end cards
+and stat banners hold **3.5-4 s**. Count from the moment the text stops moving, not from its
+first frame. Applies to every format (9:16, 16:9, 1:1). Too-short text is the most frequent note
+on a first cut: viewers who cannot finish reading feel cheated, and a punchline they cannot read
+does not land.
+
 ## The audit
 
 `node scripts/validate-manifest.mjs <project>` runs all of the above as gates. Run it after
@@ -169,3 +178,4 @@ every edit; do not show a plan to a person until it passes.
 | Text card, then another text card | one explaining graphic per sentence, on its word |
 | Scenes that could be shuffled | a through-line device that escalates |
 | Cuts on a timer | cuts on the beat, shots as long as what they hold |
+| Text gone before it is read | every text block held for its reading time |
