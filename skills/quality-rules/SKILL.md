@@ -160,6 +160,17 @@ first frame. Applies to every format (9:16, 16:9, 1:1). Too-short text is the mo
 on a first cut: viewers who cannot finish reading feel cheated, and a punchline they cannot read
 does not land.
 
+## 15. Frame 0 = thumbnail
+
+Frame 0 is a finished poster: hook headline, brand or logo, and key visual, all fully visible.
+No transition, fade-in, wipe, black or flat colour on frame 0, and no element still animating
+in (the first scene gets no entry transition; the hook text and art are already at rest at
+t=0). X, Facebook and most feeds show frame 0 as the thumbnail before play. If the platform
+lets you upload a custom thumbnail, upload the poster frame. Gate: `scripts/review-video.mjs`
+extracts frame 0 on every run, fails a flat colour (every channel's stddev <= 35) or a
+near-black frame, and saves `frame0.png`; read that image yourself, since a check cannot tell
+a good poster from a bad one.
+
 ## The audit
 
 `node scripts/validate-manifest.mjs <project>` runs all of the above as gates. Run it after
@@ -179,3 +190,4 @@ every edit; do not show a plan to a person until it passes.
 | Scenes that could be shuffled | a through-line device that escalates |
 | Cuts on a timer | cuts on the beat, shots as long as what they hold |
 | Text gone before it is read | every text block held for its reading time |
+| Frame 0 is a wipe, fade or flat colour (the thumbnail) | frame 0 is a finished poster |
