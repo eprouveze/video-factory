@@ -1,9 +1,9 @@
 ---
 name: real-footage
-description: Turn a few phone clips and a voice memo into a short, funny, polished edit — real footage as the spine, word-timed motion graphics drawn in HTML on a transparent layer, bespoke SFX, and an optional generative insert (a surreal payoff shot) grounded on a real photo. Use when the user has their own rushes (a moment from a trip, a hotel, a product, an event) and wants a social-ready cut, not a generated film.
+description: Turn a few phone clips and a voice memo into a short, funny, polished edit — real footage as the spine, word-timed motion graphics drawn in HTML on a transparent layer, bespoke SFX, an optional Blender 3D rebuild of the location from photos, and an optional generative insert (a surreal payoff shot) grounded on a real photo. Use when the user has their own rushes (a moment from a trip, a hotel, a product, an event) and wants a social-ready cut, not a generated film.
 metadata:
   author: Emmanuel Prouvèze
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Real footage → comedy short
@@ -19,7 +19,7 @@ cuts came out of it in an afternoon:
   and a capybara in a hotel bathrobe steps out and stares at the camera. One generated shot
   grounded on a real photo of the room. About $2.65.
 
-The pipeline is the same for both. The generative insert is optional.
+The pipeline is the same for both. The Blender rebuild and the generative insert are optional layers.
 
 ## 1. Inventory before anything else
 
@@ -98,16 +98,46 @@ For a surreal turn (the capybara), generate **one** shot and cut it between real
   · its action ending in a **deadpan stare into the lens** · "keep the cabinets, counter and
   props exactly as in the photo" · lens/light · audio.
 
-A 3D rebuild of the room (Blender, scripted from the reference photos) is possible as
-pre-vis for camera moves, but the photo-grounded take is what ended up in the cut.
 
-## 7. Text needs time to be read
+## 7. Optional: rebuild the place in 3D with Blender
+
+Claude can write a **Blender Python script that rebuilds the location from the reference
+photos**: room layout, cabinets, materials, lights, props, the hero object (here the
+dishwasher, door hinged so it can open), and even a stylised proxy of the surreal subject.
+The scene is code, so every fix is an edit and a re-run.
+
+What it gives you:
+- **A shot in its own right**: a clean 3D fly-through or "blueprint" sequence of the real room,
+  a strong visual contrast to the phone footage (the 3D reconstruction is itself part of the joke).
+- **A fixed geometry** every other shot agrees with: the same room from any angle, so stills
+  and generated shots stop drifting (see `docs/blockout-set-route.md`).
+- **A camera blueprint**: animate any of the 46 camera moves (`skills/camera-movements`) on the
+  3D set, then hand the render to a video model as a motion reference to lock the camera path.
+
+How to run it:
+1. **Inventory the photos into a spec** (what is where, sizes, materials, colours) before any
+   modelling. Several angles of the same room are worth more than one high-res shot.
+2. **Look-dev cheaply first**: render three keyframes (start, middle, end) at low samples on
+   any machine, put them on one contact sheet, and have Claude compare them with the photos.
+   Expect a round of fixes: exposure too bright, surfaces fighting (coplanar faces), a prop
+   clipping through another, camera framing.
+3. **Render the animation on a GPU**: a cloud GPU notebook (Google Colab, RunPod, any CUDA
+   box) running Blender headless with Cycles, the frame range split into chunks so a timeout
+   loses one chunk, not the render. Tear the runtime down in a `finally` so no paid GPU is
+   left running.
+4. **Check duration and stray frames** like any other clip before it enters the edit.
+
+Use the 3D render as a **reference video** when you want to keep its camera path and layout;
+use a **real photo** as first frame when you want the shot to look like the real place. A
+reference video is usually billed for its own seconds too, and the model keeps its CG look.
+
+## 8. Text needs time to be read
 
 Every text block holds on screen **at least `max(2.5 s, words / 3 + 1 s)` after its entry
 animation settles**; multi-line end cards and stat banners hold **3.5–4 s**. A punchline the
 viewer cannot finish reading is not funny. This is the most common note on a first cut.
 
-## 8. Check before showing anyone
+## 9. Check before showing anyone
 
 - `python3 scripts/stray_frame_check.py film.mp4` — no 1–2 frame shots at joins.
 - Duration equals the beat sheet (± half a second).
@@ -125,5 +155,6 @@ viewer cannot finish reading is not funny. This is the most common note on a fir
 | One re-voiced line (voice clone) | ~$0.01 |
 | 3 style tests (6 s, Lite) | ~$0.72 |
 | One 10 s generated hero shot | ~$0.80 |
+| 8 s Blender render on a cloud GPU | GPU time only (free on an existing Colab plan) |
 
-Plus the Claude subscription. Everything else (ffmpeg, Playwright, HTML) is free.
+Plus the Claude subscription. Everything else (ffmpeg, Playwright, HTML, Blender) is free.
