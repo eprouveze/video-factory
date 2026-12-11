@@ -138,6 +138,9 @@ with no picture at all.
    - Shot logic rules: for every shot, write in the cut list who drives or holds what, the
      direction of travel on screen, the head count, the prop state and what must be absent. The
      prompt states them, and the still check below tests them.
+     Name the hand for every held object and give every other character's hands a job: a model
+     hands a free prop (reins, a leash, a wheel) to whoever sits nearest. Seat the one who holds it
+     on its side of the frame and put the others on the far side.
    - Continuity list: one line per shot saying what each character wears and holds. A change
      inside a scene (a coat put on, an object picked up) is carried into every later shot of
      that scene. The line goes into the take record (`--continuity`).
