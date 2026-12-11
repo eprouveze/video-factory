@@ -193,7 +193,8 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
 
 - [Architecture](docs/ARCHITECTURE.md) · [Roadmap & deferred features](docs/ROADMAP.md) ·
   [Component contracts](providers/CONTRACTS.md)
-- [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
+- [Real footage to comedy short (phone clips + voice memo)](skills/real-footage/SKILL.md) ·
+  [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
   [Portable `/video` skill](skills/video/SKILL.md)
 - [Geometry blockout (3D set) route for consistent stills](docs/blockout-set-route.md) ·
   [Rough-cut and render checks](docs/rough-cut-tools.md) ·
