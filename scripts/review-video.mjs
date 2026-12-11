@@ -5,6 +5,7 @@
 // - Evaluates Hook (first 3s), Readability, Motion Continuity, Upper-Canvas Liveliness, and Variety
 // - Detects static freezes (>2.5s) via ffmpeg freezedetect
 // - Verifies semantic duration fidelity against manifest (|video - audio| <= 0.5s)
+// - Frame 0 = thumbnail: fails a flat-colour or near-black first frame, saves frame0.png
 // - Enforces the 8.0/10 quality gate before declaring ship-ready
 // Usage: node scripts/review-video.mjs <video-path> [--manifest <manifest-path>] [--json] [--strict]
 
@@ -106,6 +107,67 @@ export function checkMotionLiveliness(videoPath, durationS) {
     diffs.push(sumAbs / upperBytes);
   }
   return evaluateMotionLiveliness(diffs, durationS);
+}
+
+// Frame 0 is the thumbnail: X, Facebook and most feeds show it before play.
+const FRAME0_W = 270;
+const FRAME0_STDDEV_MIN = 35; // a poster has some channel with stddev above this
+const FRAME0_NEAR_BLACK_MEAN = 20; // mean luma (0..255) at or below this reads as black
+
+/**
+ * Judge frame 0 from per-channel RGB stats (0..255). Fails a flat colour (every channel's
+ * stddev <= 35, e.g. a full red wipe) or a near-black frame (fade-in).
+ */
+export function evaluateFrame0(mean, stddev) {
+  const maxSd = Math.max(...stddev);
+  const luma = 0.299 * mean[0] + 0.587 * mean[1] + 0.114 * mean[2];
+  const flat = maxSd <= FRAME0_STDDEV_MIN;
+  const nearBlack = luma <= FRAME0_NEAR_BLACK_MEAN;
+  const passed = !flat && !nearBlack;
+  const reasons = [];
+  if (flat) reasons.push(`flat colour (max channel stddev ${maxSd.toFixed(1)} <= ${FRAME0_STDDEV_MIN})`);
+  if (nearBlack) reasons.push(`near-black (mean luma ${luma.toFixed(1)} <= ${FRAME0_NEAR_BLACK_MEAN})`);
+  return {
+    passed,
+    mean_rgb: mean.map((m) => Math.round(m)),
+    stddev_rgb: stddev.map((d) => +d.toFixed(1)),
+    detail: passed
+      ? `mean RGB ${mean.map((m) => Math.round(m)).join(",")}, stddev ${stddev.map((d) => d.toFixed(1)).join(",")}`
+      : reasons.join("; "),
+  };
+}
+
+/** Extract frame 0 (saved as pngPath for visual review) and run evaluateFrame0 on it. */
+export function checkFrame0(videoPath, pngPath) {
+  const res = spawnSync(
+    "ffmpeg",
+    [
+      "-v", "error", "-i", videoPath, "-frames:v", "1",
+      "-vf", `scale=${FRAME0_W}:-2`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    ],
+    { maxBuffer: 16 * 1024 * 1024 },
+  );
+  if (res.status !== 0 || !res.stdout?.length) {
+    return { passed: false, detail: "could not decode frame 0", mean_rgb: [], stddev_rgb: [], frame0_png: null };
+  }
+  const n = Math.floor(res.stdout.length / 3);
+  const mean = [0, 0, 0];
+  const sq = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < 3; c++) {
+      const v = res.stdout[i * 3 + c];
+      mean[c] += v;
+      sq[c] += v * v;
+    }
+  }
+  const m = mean.map((x) => x / n);
+  const sd = sq.map((x, c) => Math.sqrt(Math.max(0, x / n - m[c] * m[c])));
+  let png = null;
+  if (pngPath) {
+    const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", videoPath, "-frames:v", "1", pngPath]);
+    if (out.status === 0) png = pngPath;
+  }
+  return { ...evaluateFrame0(m, sd), frame0_png: png };
 }
 
 function main() {
@@ -279,6 +341,18 @@ function main() {
     }
   }
 
+  // 2b. Frame 0 = thumbnail (always runs; frame0.png is saved for visual review)
+  const frame0 = checkFrame0(videoPath, join(reviewDir, "frame0.png"));
+  if (!frame0.passed) {
+    issues.unshift({
+      timestamp: "00:00",
+      category: "frame0",
+      severity: "error",
+      message: `Frame 0 is the thumbnail and it fails: ${frame0.detail}. Open with a finished poster (hook, brand, key visual), no wipe, fade or flat colour.`,
+    });
+    hookScore -= 3.0;
+  }
+
   // 3. Freeze Detection (>2.5s static screen) & Scene Variety via stderr
   try {
     const ffRes = spawnSync(
@@ -425,6 +499,7 @@ function main() {
     review_dir: reviewDir,
     contact_sheet: existsSync(contactSheetPath) ? contactSheetPath : null,
     liveliness,
+    frame0,
     ...(lipsyncChecks.length ? { lipsync_checks: lipsyncChecks } : {}),
     scores: {
       hook: parseFloat(hookScore.toFixed(1)),
@@ -444,6 +519,7 @@ function main() {
     process.stdout.write(`\n=== VIDEO REVIEW AUDIT: ${basename(videoPath)} ===\n`);
     process.stdout.write(`Duration: ${durationS.toFixed(2)}s | Resolution: ${width}x${height} | Stills: ${stills.length}\n`);
     process.stdout.write(`Liveliness: ${liveliness.passed ? "PASS" : "WARN"} (${liveliness.detail})\n`);
+    process.stdout.write(`Frame 0: ${frame0.passed ? "PASS" : "FAIL"} (${frame0.detail}) | read ${frame0.frame0_png || "frame0.png"} as the thumbnail\n`);
     process.stdout.write(`Contact Sheet: ${result.contact_sheet || "generated"}\n\n`);
     process.stdout.write(`Scores:\n`);
     process.stdout.write(`  - Hook (0-3s):    ${result.scores.hook.toFixed(1)}/10\n`);
@@ -464,7 +540,7 @@ function main() {
     }
   }
 
-  process.exit(strict && !passed ? 1 : 0);
+  process.exit(!frame0.passed || (strict && !passed) ? 1 : 0);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

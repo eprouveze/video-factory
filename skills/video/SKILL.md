@@ -92,7 +92,7 @@ node scripts/produce.mjs <project-dir>
 node scripts/beat-map.mjs <audio-master.wav> --out <project-dir>/timing/beats.json
 node scripts/music-manifest.mjs <project-dir>/edl.json --out <project-dir>/manifest.json
 node scripts/take-record.mjs list --dir <project-dir>/takes
-node scripts/review-video.mjs <project-dir>/output/film.mp4 --manifest <project-dir>/manifest.json
+node scripts/review-video.mjs <project-dir>/output/film.mp4 --manifest <project-dir>/manifest.json   # also the frame-0 gate: fails a flat/black first frame, writes <film>-review/frame0.png; Read it (frame 0 is the thumbnail, quality-rules 15)
 node scripts/critique-video.mjs <project-dir>/output/film.mp4 --brief <project-dir>/brief.md --out <project-dir>/critique   # whole-video critic (agy/Gemini sees + hears); loop in commands/review.md
 
 # 6. Zero-key explainer helpers (capture, Wikimedia/URL media, local voice, preview & browser review)

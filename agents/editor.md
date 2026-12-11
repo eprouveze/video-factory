@@ -15,6 +15,7 @@ For the scene under review:
   fail.
 - **Technical checks:** silence ≤ gate; WPM in window; no identity/morph drift vs
   `continuity_refs`; framing is motivated (not default center-medium); captions readable.
+- **Frame 0 is the thumbnail.** On the first scene, extract and Read frame 0 (`ffmpeg -i film.mp4 -frames:v 1 frame0.png`). It must be a finished poster (hook, brand, key visual fully visible); a wipe, fade, black or flat colour, or an element still animating in, is a `regenerate`. See quality-rules 15.
 - **Verdict:** `pass` or `regenerate`. On regenerate, write a CONCRETE improved brief — what
   was wrong and the specific change — not "try again". Write the verdict + score to project.json.
 
