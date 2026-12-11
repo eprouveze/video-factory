@@ -156,12 +156,22 @@ with no picture at all.
      irises and features (a CLI mode with face recovery on does this by default). Use a
      non-generative upscale (for example Lanczos resampling in ffmpeg), or regenerate at the higher
      resolution.
+   - Prompts come from one script, never from hand edits: a seating plan (who rides where, who
+     has boarded at this point of the story), one screen direction for the whole film (and prop
+     sheets mirrored to match it), and per-shot action. The shot's featured cast decides the focus,
+     never who is present: a "nobody else" line built from the featured cast empties the seats.
+     A lint script checks every prompt against the plan and blocks the batch on any error.
+   - Pilot before batch: generate 3 shots that cover the hard cases (a close-up, a multi-car
+     side view, a wide), check them, then run the rest. A prompt defect costs 3 stills, not 40.
    - Still logic check (before Gate 5, free): a vision reviewer that is not the cheapest tier
      checks every still against its shot's logic rules and writes OK, MINOR or REDO per shot to a
      file as it goes. It looks hard at what eyes skip on a contact sheet: reins, leads and harness
      run from the handler's hands forward to whatever pulls; vehicles face their direction of
      travel and the driver faces forward; head count; no stranger standing in for a named
-     character; hands and limbs; props in the right hands; no text. Redo REDO stills (at most 3
+     character; hands and limbs; props in the right hands; no text. Ask it fixed questions per still
+     (which side the pulling animals are on, which way the front points, who sits in each car, who
+     holds the reins) and compare its answers to the plan in code; a free verdict against each
+     shot's own prompt approves the prompt's mistakes. Redo REDO stills (at most 3
      takes) before the owner sees the sheet; a REDO still never reaches Gate 5.
 - **GATE 5:** the owner accepts each still as a reference. Reject, do not patch, stills that
   carry collage, dashboards or stray elements.
