@@ -158,7 +158,8 @@ with no picture at all.
      count, axis and projected attachment points. Reject contradictory action, caption,
      first/last pose or hand use. A post-action first frame cannot perform the action.
      Test by swapping two seats, removing a rider and reversing an accessory order.
-     All three mutations must fail. Render a rough cut with labeled shapes and actual
+     All three mutations must fail. When the project has no vehicle, seats or animals,
+     run them on a synthetic fixture ledger, plus one mutation of a state the project has. Render a rough cut with labeled shapes and actual
      crops on the master. Verify targets and time available for each action.
    - Price setup, pilot, expansion, retries, review calls and finishing separately.
      Obtain explicit owner permission for a named capped pilot before paid stills.
@@ -190,7 +191,8 @@ with no picture at all.
      Never compare raw pixels across different cameras or treat a hash as proof of identity.
 
    **GATE 5B, pilot then each dependent batch.** Cut four consecutive views including
-   a state change, plus the hardest return or wide. Include the incoming and outgoing
+   a state change (or, when the approved cut has none, the hardest consecutive run),
+   plus the hardest return or wide. Include the incoming and outgoing
    handles as proxies. Review on the song and without captions. Compare each pair and
    each return to its anchor. Independently inventory visible people, seats, hands,
    props, animal order, hitch, scale, axis, light, weather, style and beat before showing
@@ -221,8 +223,9 @@ with no picture at all.
        request metadata under $P before the call. Use scripts/camera-move.mjs build
        with --move, --brief and optional --ref-context for generated moves only.
        It writes text. Supply actual images separately. Keep lettering in post.
-    2. Dry-build via buildMinimaxRequest(req,cfg) in providers/clip/minimax.mjs
-       without dispatch. Check resolved RefPacks, roles, model, aspect, duration and
+    2. Generated sources only (skip for local sources): dry-build the request with the
+       selected provider's builder without dispatch, for MiniMax buildMinimaxRequest(req,cfg)
+       in providers/clip/minimax.mjs. Check resolved RefPacks, roles, model, aspect, duration and
        resolution. inspect_only previews packs. H3 frame mode uses ref_frame and
        optional last_frame. Reference mode uses ref_images, ref_audio or ref_videos
        without either frame field. For vocals use the lead WAV and identity references
@@ -233,7 +236,10 @@ with no picture at all.
        before clamping. Split overlong requests. Do not assume seed control.
     3. Start at the cheapest representative resolution. Use scripts/take-record.mjs
        write with the saved prompt, served model, actual duration, resolution, reference,
-       cost, result and --continuity. Record source-to-EDL trims and task IDs privately.
+       cost, result and --continuity. When several shots share one source, write one
+       take record under the first shot that uses it (its cost counted once) and map the
+       other shots to that source ID in the ledger; until scripts/shot-table.mjs reads the
+       ledger, it lists those shots as missing. Record source-to-EDL trims and task IDs privately.
        Record failed and safety_block calls. Run scripts/accept-clip.mjs for file checks.
     4. Decode the used interval. Inspect first, quarter, middle, three-quarter and last
        used frames plus action extremes. Scrub occlusions and fast changes frame by
@@ -301,7 +307,10 @@ with no picture at all.
     look at it. Per-shot table: `node scripts/shot-table.mjs --dir $P/takes --manifest $P/manifest.json --out $P/output/shot-table.md`.
 23. Continuity: `node scripts/take-record.mjs list --dir $P/takes`, read the `continuity`
     line of each chosen take in film order, and compare with the contact sheet. Every change
-    of clothing or object must be explained by the shot before it.
+    of clothing or object must be explained by the shot before it. Revalidate the Phase 5
+    and 6 ledger against final used frames, joins and returns after overlays and retiming;
+    compare observed changes with declared events. A take record alone cannot verify a
+    rendered image. This passes before Gate 8 and delivery.
 - **GATE 8:** the owner watches the film and the table (optionally via `node scripts/review-server.mjs $P --video $P/output/film.mp4 --gate "Gate 8"` with `--poll` / `--ack`). Each note they give is recorded
   verbatim and numbered, and answered DONE / PARTIAL / OPEN in the next report.
 
@@ -324,6 +333,3 @@ owner did with `node scripts/telemetry.mjs event add --project $P --kind gate|ap
 At each gate also ask the owner for one quality tap, 1 to 5, and record it:
 `node scripts/telemetry.mjs event add --project $P --kind quality --artifact <id> --score <1-5> --gate <label>`.
 The numbers come from the logs and from the owner, never from you (`docs/telemetry.md`).
-23. Revalidate the Phase 5 and 6 ledger against final used frames, joins and returns
-    after overlays and retiming. Compare observed changes with declared events.
-    A take record alone cannot verify a rendered image.
