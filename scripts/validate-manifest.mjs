@@ -76,6 +76,19 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
   for (const msg of validateShaderBackground(manifest.shader_background)) {
     err("shader_background", null, msg);
   }
+  if (manifest.review != null) {
+    const r = manifest.review;
+    if (typeof r !== "object" || Array.isArray(r)) {
+      err("review", null, "review must be an object { backend, private }");
+    } else {
+      if (r.backend != null && !["local", "v2"].includes(r.backend)) {
+        err("review", null, `review.backend must be "local" or "v2", got ${JSON.stringify(r.backend)}`);
+      }
+      if (r.private != null && typeof r.private !== "boolean") {
+        err("review", null, "review.private must be true or false");
+      }
+    }
+  }
   const isMusic = manifest.mode === "music";
   const isDialogue = manifest.mode === "dialogue";
   const rules = {
