@@ -174,8 +174,19 @@ with no picture at all.
      sheets mirrored to match it), and per-shot action. The shot's featured cast decides the focus,
      never who is present: a "nobody else" line built from the featured cast empties the seats.
      A lint script checks every prompt against the plan and blocks the batch on any error.
-   - Pilot before batch: generate 3 shots that cover the hard cases (a close-up, a multi-car
-     side view, a wide), check them, then run the rest. A prompt defect costs 3 stills, not 40.
+   - Continuity is a pixel property, not a text property. Fresh generations from text plus
+     references are each correct and never the same world: the vehicle's details, the order of
+     accessories, seat order, props, light and line weight drift shot to shot, and the clip model
+     adds its own drift. A precise spec does not fix this. Generate one master frame per set and
+     per vehicle state, then derive each following shot in that set by editing the previous frame
+     (same scene, new camera position or action), or composite a fixed cut-out layer. Prefer fewer,
+     longer shots built on one recurring master composition over many short fresh ones.
+   - Pilot before batch: generate a run of 4 consecutive shots from one set plus 1 hard case
+     (a close-up or a multi-vehicle side view), and watch them as a cut, not as separate images.
+     A pilot of unrelated shots cannot show continuity drift. A prompt defect costs 5 stills, not 40.
+   - Adjacent-shot check (free): put shot N and N+1 side by side and answer fixed questions:
+     same vehicle details, same accessories in the same order, same outfits and props, same
+     seating, same light for the same place and time. Any NO blocks the batch like a lint error.
    - Still logic check (before Gate 5, free): a vision reviewer that is not the cheapest tier
      checks every still against its shot's logic rules and writes OK, MINOR or REDO per shot to a
      file as it goes. It looks hard at what eyes skip on a contact sheet: reins, leads and harness
