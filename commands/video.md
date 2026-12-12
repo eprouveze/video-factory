@@ -70,6 +70,7 @@ Run the **producer** agent. Per scene, in this order:
 11. For interactive frame-pinned human review, start `node scripts/review-server.mjs <project> --gate "Final Review"`
     and poll/ack batches via `--poll <project>` / `--ack <project> <batch_id>` (automatically emits
     `review`, `quality`, and `approval`/`correction` telemetry events when `telemetry/rules.json` exists).
+    When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
     Report paths + total cost.
 
 Throughout: read provider choices from `providers.json` (per-scene overrides win). If a

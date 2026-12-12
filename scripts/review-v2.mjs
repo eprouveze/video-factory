@@ -64,7 +64,7 @@ function runV2(project, args, { inherit = false } = {}) {
 
 // ── secrets never go into a prompt, summary or change line (they are uploaded) ──────────
 const SECRET_PATTERNS = [
-  /\b(?:api[_-]?key|access[_-]?key|secret|token|password|passwd|authorization|auth)\b\s*[:=]\s*\S+/gi,
+  /\b(?:api[_-]?key|access[_-]?key|key|secret|token|password|passwd|authorization|auth)\b\s*[:=]\s*\S+/gi,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\b(?:sk|pk|rk|xai|fal|key|ghp|gho|ghs|hf)[-_][A-Za-z0-9_-]{12,}/g,
   /\bAKIA[0-9A-Z]{12,}\b/g,
