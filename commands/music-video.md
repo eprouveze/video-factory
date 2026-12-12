@@ -107,16 +107,17 @@ with no picture at all.
    `move` from `skills/camera-movements`, `lyrics_line`, `requires_lipsync`, a start-still path
    or a placeholder, the overlay action, the sync source). Shots must tile `[0, master duration]`
    exactly, with variety of angle and size, and cuts on beats from the beat map.
-   - **Camera movements (`skills/camera-movements`):** consider the 46 camera movements (`node scripts/camera-move.mjs list`) for any and all shots during cut-list and storyboard creation. Choose movements for deliberate cinematic impact and musical motivation, without overdoing motion: anchor routine verses and grounded holds with `static-shot` (`01`), `slider-right`/`left` (`12`/`12B`), or `slow-zoom-in` (`05`); use `dolly-in` (`08`), `push-past` (`13`), `low-tracking` (`20`), `reverse-tracking` (`18`), or `follow-shot` (`17`) to drive physical momentum; and save high-kinetic moves (`crash-zoom-in`/`out`, `whip-pan-right`/`left`, `snorricam`, `orbit-clockwise`, `crane-up`/`down`, `pass-through`) for chorus drops, emotional turns, and climactic reveals.
+   - Choose a motivated camera intent from skills/camera-movements, including static-shot.
+     Mark its execution as local, rigged or generated. Several rows may share one source.
    Check the total length against the master first.
    - Shot spec (before any paid still): turn the cut list into one structured record per shot.
      Why (the beat or gag it delivers); where (place, set, time of day, weather, layout plate);
-     who (EVERY visible person: position, pose, what each hand holds, facing, expression, outfit);
+     who (EVERY visible person: position, pose, story-critical hand contacts, facing, expression, outfit);
      who is present but cropped out; props and their holders; animals and where they look; the
      recurring vehicle or set (state, size, screen direction, attitude); camera (framing, angle,
      side, move, first frame, last frame, speed); what moves during the clip; continuity in and
-     out; caption; must-not list. Still prompts, clip prompts, the lint and the still check are all
-     generated from this file, never written by hand. The lint checks it as a whole: consecutive
+     out; caption; must-not list. Still prompts, clip prompts, the lint and expected state are all
+     derived from this file. Observe rendered evidence independently. The lint checks it as a whole: consecutive
      shots hand over the same state, the vehicle never loses a seat it already had, the camera never
      crosses the line, every visible person has a reference.
      A one-line picture description is not a spec: models fill every unstated detail with a guess,
@@ -133,104 +134,129 @@ with no picture at all.
    The animatic exposes the shots that return again and again, and builds the missing-asset queue.
 - **GATE 4:** the owner has watched the animatic (optionally via `node scripts/review-server.mjs $P --video $P/output/animatic.mp4 --gate "Gate 4"` with `--poll` / `--ack`).
 
-## Phase 5 — Start stills  (paid if generated; one gate per batch)
-9. One start still per shot, plus a guide still per recurring character or object state, so
-   identity survives. Stills are references for clips, not shots. Write one prompt file per
-   still, generate each in a clean session, and keep `refs/` names tied to shot ids.
-   - Character sheet: for every recurring character, one sheet that shows them from several
-     angles, plus one sheet per outfit. Later shots are checked against the sheet, not
-     against the previous clip.
-   - Prop sheet: every recurring object (a vehicle, a set piece, a signature prop) gets its own
-     sheet, like a character: several views, one fixed facing, plain background. Without it the
-     model redraws the object in every shot (size, seats, trim and orientation drift). When the
-     object changes along the story (grows, loses a part, gains passengers), make one master sheet,
-     then one sheet per state generated with the master as reference, and name the state each
-     shot uses in the cut list. Every still that shows the object gets its state sheet as a ref.
-   - Sheets and guide stills use a plain background: a model carries whatever stands behind
-     the character into the new scene.
-   - Shot logic rules: for every shot, write in the cut list who drives or holds what, the
-     direction of travel on screen, the head count, the prop state and what must be absent. The
-     prompt states them, and the still check below tests them.
-     Name the hand for every held object and give every other character's hands a job: a model
-     hands a free prop (reins, a leash, a wheel) to whoever sits nearest. Seat the one who holds it
-     on its side of the frame and put the others on the far side.
-   - Continuity list: one line per shot saying what each character wears and holds. A change
-     inside a scene (a coat put on, an object picked up) is carried into every later shot of
-     that scene. The line goes into the take record (`--continuity`).
-   - Geometry blockout: when several shots share one set, or a shot depends on where an element
-     stands, build the set in 3D, render each shot's camera and have the image model repaint the
-     render. The 3D set is the geometry authority (positions and sizes); the image model only
-     paints the look. Verify the repainted stills on a contact sheet against the renders before any
-     paid clip. See `docs/blockout-set-route.md`.
-   - Eye and face details: plan small details (an ember in a pupil, an iris pattern) on close-ups
-     only. At medium-shot size the video model does not carry them, even with a close-up as an
-     extra reference.
-   - Upscaling: never run a face-restoring or automatic upscaler on designed faces. It repaints
-     irises and features (a CLI mode with face recovery on does this by default). Use a
-     non-generative upscale (for example Lanczos resampling in ffmpeg), or regenerate at the higher
-     resolution.
-   - Prompts come from one script, never from hand edits: a seating plan (who rides where, who
-     has boarded at this point of the story), one screen direction for the whole film (and prop
-     sheets mirrored to match it), and per-shot action. The shot's featured cast decides the focus,
-     never who is present: a "nobody else" line built from the featured cast empties the seats.
-     A lint script checks every prompt against the plan and blocks the batch on any error.
-   - Continuity is a pixel property, not a text property. Fresh generations from text plus
-     references are each correct and never the same world: the vehicle's details, the order of
-     accessories, seat order, props, light and line weight drift shot to shot, and the clip model
-     adds its own drift. A precise spec does not fix this. Generate one master frame per set and
-     per vehicle state, then derive each following shot in that set by editing the previous frame
-     (same scene, new camera position or action), or composite a fixed cut-out layer. Prefer fewer,
-     longer shots built on one recurring master composition over many short fresh ones.
-   - Pilot before batch: generate a run of 4 consecutive shots from one set plus 1 hard case
-     (a close-up or a multi-vehicle side view), and watch them as a cut, not as separate images.
-     A pilot of unrelated shots cannot show continuity drift. A prompt defect costs 5 stills, not 40.
-   - Adjacent-shot check (free): put shot N and N+1 side by side and answer fixed questions:
-     same vehicle details, same accessories in the same order, same outfits and props, same
-     seating, same light for the same place and time. Any NO blocks the batch like a lint error.
-   - Still logic check (before Gate 5, free): a vision reviewer that is not the cheapest tier
-     checks every still against its shot's logic rules and writes OK, MINOR or REDO per shot to a
-     file as it goes. It looks hard at what eyes skip on a contact sheet: reins, leads and harness
-     run from the handler's hands forward to whatever pulls; vehicles face their direction of
-     travel and the driver faces forward; head count; no stranger standing in for a named
-     character; hands and limbs; props in the right hands; no text. Ask it fixed questions per still
-     (which side the pulling animals are on, which way the front points, who sits in each car, who
-     holds the reins) and compare its answers to the plan in code; a free verdict against each
-     shot's own prompt approves the prompt's mistakes. Redo REDO stills (at most 3
-     takes) before the owner sees the sheet; a REDO still never reaches Gate 5.
-- **GATE 5:** the owner accepts each still as a reference. Reject, do not patch, stills that
-  carry collage, dashboards or stray elements.
+## Phase 5 — Build and test a sequence before ordering coverage
 
-## Phase 6 — Takes  (paid)
-10. Estimate first: take count x shots x seconds x price of the chosen model. Show it.
-- **GATE 6:** the owner approves the spend and the model. Read the provider balance before a batch.
-11. Per take, in this order, with the adapters in `providers/clip/` (`openrouter.mjs`,
-    `minimax.mjs`, ...):
-    1. Save the prompt to `$P/prompts/<shot>-t<NN>.txt` BEFORE generating. Assemble the clip prompt
-       using the shot's selected camera move (`node scripts/camera-move.mjs build --move <move> --brief "<scene action>" --ref-context "<start still context>" --style "<look>" --no-text-guard`)
-       so the 5-slot camera grammar (`Camera / Movement / Speed / Framing / End`), first-frame
-       reference lock, and scene action stay cleanly separated. End it with
-       "No text, no captions, no interface, no logos."
-       Do not name what must not appear: one word (a job, a place) can add its uniform,
-       emblem or prop even when a reference image is given.
-    2. Cheapest resolution first (for example 768p); a higher resolution only for shots judged usable.
-    3. Mode: lip-sync = reference mode (start still + identity guide + the lead-vocal slice);
-       silent = first frame; transition = first + last frame. Reference mode cannot be mixed
-       with first/last frame.
-    4. Record the take: `node scripts/take-record.mjs write --dir $P/takes --shot S012 --model <served id> --resolution 768p --duration 5 --prompt-file $P/prompts/S012-t01.txt --ref $P/refs/S012.png --cost 0.40 --result $P/takes/S012/t01.mp4 --seed 7 --continuity "grey coat on, cup in left hand"`.
-       Pass a seed where the adapter accepts one, record it, and keep it fixed while only the
-       prompt changes, so that a different result comes from the prompt and not from chance.
-       It refuses a missing prompt file, a take number that already has a record, and a 4th
-       take of a shot.
-    5. The `minimax.mjs` adapter refuses, before the API call, a reference image whose width/height
-       is outside [0.4, 2.5] (a wide eye crop at 2.61 fails the whole task), reference audio that is
-       not `.wav`, and a first frame mixed with reference inputs.
-    6. Gate the file: `node scripts/accept-clip.mjs` (container, aspect, duration).
-    7. Set the verdict: `node scripts/take-record.mjs set --dir $P/takes --shot S012 --take 1 --verdict usable|redo|missing|dropped [--reason taste|continuity|technical|cost]`.
-       A `redo` or `dropped` needs the reason: ask the owner for that one tap, never fill it in yourself.
-       A call that failed or was blocked gets a record too (`write ... --status failed|safety_block`).
-12. **At most 3 takes per shot.** A 4th needs the owner's go for that shot (`--allow-extra`);
-    a failed shot keeps its start still and the verdict `redo` or `missing`.
-- **GATE 7 (per shot or batch):** the owner picks the takes by eye.
+9. **GATE 5A, before any image spend.** For recurring cast, sets or vehicles, group
+   EDL rows by setup and shared assets. For a standalone shot use the same spend and
+   logic checks with one setup. Keep every editorial cue. Multiple cues may use one source.
+   Replace redundant views with holds, inserts or reframes when one composition covers
+   several beats, especially below the model minimum. Split before an occlusion, new
+   passenger, large rotation or handoff that a long take cannot preserve. Never lengthen
+   a stochastic take just to reduce the shot count.
+
+   - Build a private, versioned continuity ledger under $P. Per row store shot ID,
+     source ID, parent and anchor hashes, set/time/light, camera and axis, car IDs,
+     seats by physical near/far slot, occupants and visible/cropped/occluded flags,
+     outfit and prop owner/hand, blanket coverage, ordered animal IDs with accessories,
+     hitch endpoints, entry, event frame, exit, caption target and allowed changes.
+     Name protected layers and masks. Record persistent state across locations.
+   - Before paying, make a local checker in the project and put it in the batch launch
+     path. This is required project work, not a bundled command. Reject missing data.
+     Replay events from initial state. Assert exit[i] == apply(entry[i], events[i])
+     and entry[i+1] == apply(exit[i], declared_cut_events[i]). Check unique owners,
+     capacity (explicit overload exception), occupied visible seats, expected animal
+     count, axis and projected attachment points. Reject contradictory action, caption,
+     first/last pose or hand use. A post-action first frame cannot perform the action.
+     Test by swapping two seats, removing a rider and reversing an accessory order.
+     All three mutations must fail. When the project has no vehicle, seats or animals,
+     run them on a synthetic fixture ledger, plus one mutation of a state the project has. Render a rough cut with labeled shapes and actual
+     crops on the master. Verify targets and time available for each action.
+   - Price setup, pilot, expansion, retries, review calls and finishing separately.
+     Obtain explicit owner permission for a named capped pilot before paid stills.
+     Check quota, live rate and balance. Save prompts before submission. Local checks
+     cost zero generation dollars. Metered vision and human time are separate costs.
+
+   **Build anchors once.**
+   - Keep consented character and costume references, a neutral prop turnaround and a
+     palette key. Use only relevant views for each isolated element. Avoid sending a
+     crowd of face sheets for one close-up. Confirm identity with the owner at display
+     size. Reference images condition a model. They do not bind a person to a seat.
+   - Make one approved master per camera family. Link states by adding instances to
+     the same rig. Separate background, far rail, seated pairs, lap props, near rail,
+     hands, harness and animals. Use Blender linked objects and fixed cameras for
+     perspective, rotations and contact. Use Krita masks and Fusion or Remotion for
+     planar travel, parallax, overlays and crops. Flat art cannot reveal a hidden side.
+     Render the new angle from geometry and approve a new anchor when needed.
+   - Generate fresh backgrounds or isolated new elements only. For a nearby pose,
+     use the image-edit model from the routing table with the approved anchor and
+     prior approved pose as context. Composite only the changed region through a local
+     mask onto the master. Generative edits can redraw everything. Never carry an
+     entire repainted frame forward indefinitely. Rebase each derivative on the master.
+     Preserve occlusion order. For a shared set, compare with the blockout before use.
+     Avoid face restoration. Use Lanczos for predictable resampling.
+   - Hash source layers and transforms. Compare protected areas of lossless renders
+     against the expected transformed master before grade, excluding declared masks.
+     Fail on unexplained pixel changes. For changed views check projections, silhouettes
+     and an owner-reviewed face strip against the master and last clear appearance.
+     Never compare raw pixels across different cameras or treat a hash as proof of identity.
+
+   **GATE 5B, pilot then each dependent batch.** Cut four consecutive views including
+   a state change (or, when the approved cut has none, the hardest consecutive run),
+   plus the hardest return or wide. Include the incoming and outgoing
+   handles as proxies. Review on the song and without captions. Compare each pair and
+   each return to its anchor. Independently inventory visible people, seats, hands,
+   props, animal order, hitch, scale, axis, light, weather, style and beat before showing
+   the reviewer the expected answers. Check against the ledger in code. A hidden item
+   is unknown, never proof of absence. If the audience must see it, reframe.
+   Record PASS, BLOCK or NOTE with evidence for each boundary including batch seams.
+   Block missing proof, identity/count errors, unexplained state or missed story action.
+   Log harmless trim or texture changes. Repair locally first. No automatic paid reroll.
+   Owner accepts the pilot cut and anchor versions at **GATE 5**. Before expanding
+   stills, run the Phase 6 motion pilot on that subset. Repeat Gate 5 for added rows.
+
+## Phase 6 — Test motion and the actual edit
+
+10. **GATE 6, before each paid scope.** Quote per source at billed duration, including
+    handles, review, failed-call risk and any upscale. Confirm balance and owner approval
+    for model, resolution, source IDs, maximum attempts and dollar cap. Reserve the
+    worst authorized call before dispatch. Reject unknown price or exceeded balance.
+    Pilot one action within a three-cut sequence and one high-risk transition before
+    releasing the rest. Reuse accepted pilots. If either fails, stop related jobs and
+    change technique or simplify before asking for further spend.
+
+11. For each source:
+    1. Assign camera motion to one system. Keyframe exact punches, holds and slides
+       locally. Animate rigid parts, props and camera in the rig. Use generative motion
+       for bounded performances or effects. Composite moving patches with tracked masks.
+       A first frame does not constrain later pixels. Use one observable action and
+       specify its target, finish and frame window. Save the prompt and actual compiled
+       request metadata under $P before the call. Use scripts/camera-move.mjs build
+       with --move, --brief and optional --ref-context for generated moves only.
+       It writes text. Supply actual images separately. Keep lettering in post.
+    2. Generated sources only (skip for local sources): dry-build the request with the
+       selected provider's builder without dispatch, for MiniMax buildMinimaxRequest(req,cfg)
+       in providers/clip/minimax.mjs. Check resolved RefPacks, roles, model, aspect, duration and
+       resolution. inspect_only previews packs. H3 frame mode uses ref_frame and
+       optional last_frame. Reference mode uses ref_images, ref_audio or ref_videos
+       without either frame field. For vocals use the lead WAV and identity references
+       in reference mode and check Phase 7. No exact opening pose is promised there.
+       Image ratio 0.4–2.5, longest side at most 5760 px. Reference video up to three
+       MP4/MOV files, 50 MB each, 2–15 s each and 15 s combined. Standard H3 rounds
+       to whole seconds and clamps to 4–15 (Max minimum 5). Round up for coverage
+       before clamping. Split overlong requests. Do not assume seed control.
+    3. Start at the cheapest representative resolution. Use scripts/take-record.mjs
+       write with the saved prompt, served model, actual duration, resolution, reference,
+       cost, result and --continuity. When several shots share one source, write one
+       take record under the first shot that uses it (its cost counted once) and map the
+       other shots to that source ID in the ledger; until scripts/shot-table.mjs reads the
+       ledger, it lists those shots as missing. Record source-to-EDL trims and task IDs privately.
+       Record failed and safety_block calls. Run scripts/accept-clip.mjs for file checks.
+    4. Decode the used interval. Inspect first, quarter, middle, three-quarter and last
+       used frames plus action extremes. Scrub occlusions and fast changes frame by
+       frame. Check faces, count, seats, rig shape, contact, prop ownership and action
+       against anchors. Track landmarks on subject and background separately. Compare
+       movement, end crop and cue timing to plan. Snow alone cannot prove a camera move.
+       Watch last and first handles across both joins at speed with music and captions.
+       Check the rendered crop, including reused shots. Record evidence and verdict.
+12. **GATE 7.** Owner chooses takes in sequence. Record with take-record.mjs set
+    --verdict usable|redo|missing|dropped and owner reason taste|continuity|technical|cost
+    for redo or dropped. First try trimming, optical reframing, a local repair, another
+    angle or a planned hold. Keep failed rows marked missing or redo. Three takes is
+    a ceiling. A fourth requires explicit per-shot permission and --allow-extra.
+    Require a changed hypothesis and remaining authorization for each retry.
+    Block dispatch on missing or stale evidence, failed dependencies or pending approval.
+    Changing an anchor invalidates its descendants. Changing a trim, grade, crop or
+    resolution reopens affected joins and returns. Repeat on the final encode.
 
 ## Phase 7 — Lip-sync measured  (free)
 13. For each singing shot, cut the slice of the **lead-vocal stem** that the clip sings (not
@@ -281,7 +307,10 @@ with no picture at all.
     look at it. Per-shot table: `node scripts/shot-table.mjs --dir $P/takes --manifest $P/manifest.json --out $P/output/shot-table.md`.
 23. Continuity: `node scripts/take-record.mjs list --dir $P/takes`, read the `continuity`
     line of each chosen take in film order, and compare with the contact sheet. Every change
-    of clothing or object must be explained by the shot before it.
+    of clothing or object must be explained by the shot before it. Revalidate the Phase 5
+    and 6 ledger against final used frames, joins and returns after overlays and retiming;
+    compare observed changes with declared events. A take record alone cannot verify a
+    rendered image. This passes before Gate 8 and delivery.
 - **GATE 8:** the owner watches the film and the table (optionally via `node scripts/review-server.mjs $P --video $P/output/film.mp4 --gate "Gate 8"` with `--poll` / `--ack`). Each note they give is recorded
   verbatim and numbered, and answered DONE / PARTIAL / OPEN in the next report.
 
