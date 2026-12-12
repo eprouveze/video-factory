@@ -20,6 +20,8 @@ picks it: `remotion` is the default (`providers/providers.json`, `scripts/render
    node scripts/render-manifest.mjs <proj> --preview --samples 1 --out <proj>/output/preview-contact.jpg
    ```
    (Both `remotion` and `hyperframes` compositors support `preview: true`.)
+1c. **Sample-frame gate:** unless `output/sample-frame.json` exists and is newer than the manifest,
+   run `node scripts/sample-frame-gate.mjs <proj>` and report the measured time and estimate before the full render.
 2. For each format, render with the manifest's compositor (default: Remotion):
    ```bash
    node scripts/render-manifest.mjs <proj> --format 16:9 --out <proj>/output/video-16x9.mp4

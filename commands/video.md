@@ -63,6 +63,13 @@ Run the **producer** agent. Per scene, in this order:
    against the beats and every generated still against the palette.
 
 ## Phase D — Compose
+9a. **Sample-frame gate (measure, do not guess):** the model first restates the plan in one
+   sentence (what is rendered, formats, expected length), then runs
+   `node scripts/sample-frame-gate.mjs <project>` to render ONE full-quality frame and time it.
+   Show the user the sample image, the measured time and the full-render estimate
+   (`output/sample-frame.json`), plus the provider cost estimate from Phase B. Start the full
+   render only after they say yes; an estimate above ~30 min or any paid regeneration needs that
+   explicit go.
 9. Run a fast pre-render preview contact sheet (`node scripts/render-manifest.mjs <project> --preview`)
    and inspect `<project>/output/preview-contact.jpg` before committing to the full encode.
 10. `/video-factory:render` for each `format` → `output/`. Run `node scripts/review-video.mjs <mp4> --manifest <project>/manifest.json`
