@@ -190,6 +190,13 @@
           "tier": "plugin",
           "needs": ["FAL_KEY"],
           "note": "Longer / realistic human motion."
+        },
+        "blender-colab-blueprint": {
+          "path": "providers/clip/blender-colab-blueprint.mjs",
+          "tier": "plugin",
+          "needs": ["COLAB_OAUTH_REFRESH_TOKEN", "MINIMAX_API_KEY"],
+          "note": "Optional Google Colab Pro+ GPU Blender 3D camera-blueprint pre-pass. Renders a 3D camera-path blueprint MP4 on Colab (free CU pool) and passes it as video_reference (ref_videos) to a downstream clip adapter (default: minimax; never Higgsfield MCP).",
+          "est_note": "Colab GPU blueprint pre-pass uses the pre-paid Colab Pro+ CU pool ($0 incremental). Downstream video-to-video stylization spend is billed by the selected downstream clip adapter (e.g. minimax)."
         }
       }
     },
