@@ -109,7 +109,20 @@ with no picture at all.
    exactly, with variety of angle and size, and cuts on beats from the beat map.
    - **Camera movements (`skills/camera-movements`):** consider the 46 camera movements (`node scripts/camera-move.mjs list`) for any and all shots during cut-list and storyboard creation. Choose movements for deliberate cinematic impact and musical motivation, without overdoing motion: anchor routine verses and grounded holds with `static-shot` (`01`), `slider-right`/`left` (`12`/`12B`), or `slow-zoom-in` (`05`); use `dolly-in` (`08`), `push-past` (`13`), `low-tracking` (`20`), `reverse-tracking` (`18`), or `follow-shot` (`17`) to drive physical momentum; and save high-kinetic moves (`crash-zoom-in`/`out`, `whip-pan-right`/`left`, `snorricam`, `orbit-clockwise`, `crane-up`/`down`, `pass-through`) for chorus drops, emotional turns, and climactic reveals.
    Check the total length against the master first.
-- **GATE 3:** the owner approves the cut list.
+   - Shot spec (before any paid still): turn the cut list into one structured record per shot.
+     Why (the beat or gag it delivers); where (place, set, time of day, weather, layout plate);
+     who (EVERY visible person: position, pose, what each hand holds, facing, expression, outfit);
+     who is present but cropped out; props and their holders; animals and where they look; the
+     recurring vehicle or set (state, size, screen direction, attitude); camera (framing, angle,
+     side, move, first frame, last frame, speed); what moves during the clip; continuity in and
+     out; caption; must-not list. Still prompts, clip prompts, the lint and the still check are all
+     generated from this file, never written by hand. The lint checks it as a whole: consecutive
+     shots hand over the same state, the vehicle never loses a seat it already had, the camera never
+     crosses the line, every visible person has a reference.
+     A one-line picture description is not a spec: models fill every unstated detail with a guess,
+     and the guesses differ from shot to shot.
+- **GATE 3:** the owner approves the cut list and the shot specs (a readable one-block-per-shot
+  page, not the JSON).
 
 ## Phase 4 — Animatic on the real audio  (free)
 7. Build: `node scripts/music-manifest.mjs $P/edl.json --out $P/manifest.json --beats $P/timing/beats.json`.
@@ -127,8 +140,20 @@ with no picture at all.
    - Character sheet: for every recurring character, one sheet that shows them from several
      angles, plus one sheet per outfit. Later shots are checked against the sheet, not
      against the previous clip.
+   - Prop sheet: every recurring object (a vehicle, a set piece, a signature prop) gets its own
+     sheet, like a character: several views, one fixed facing, plain background. Without it the
+     model redraws the object in every shot (size, seats, trim and orientation drift). When the
+     object changes along the story (grows, loses a part, gains passengers), make one master sheet,
+     then one sheet per state generated with the master as reference, and name the state each
+     shot uses in the cut list. Every still that shows the object gets its state sheet as a ref.
    - Sheets and guide stills use a plain background: a model carries whatever stands behind
      the character into the new scene.
+   - Shot logic rules: for every shot, write in the cut list who drives or holds what, the
+     direction of travel on screen, the head count, the prop state and what must be absent. The
+     prompt states them, and the still check below tests them.
+     Name the hand for every held object and give every other character's hands a job: a model
+     hands a free prop (reins, a leash, a wheel) to whoever sits nearest. Seat the one who holds it
+     on its side of the frame and put the others on the far side.
    - Continuity list: one line per shot saying what each character wears and holds. A change
      inside a scene (a coat put on, an object picked up) is carried into every later shot of
      that scene. The line goes into the take record (`--continuity`).
@@ -144,6 +169,23 @@ with no picture at all.
      irises and features (a CLI mode with face recovery on does this by default). Use a
      non-generative upscale (for example Lanczos resampling in ffmpeg), or regenerate at the higher
      resolution.
+   - Prompts come from one script, never from hand edits: a seating plan (who rides where, who
+     has boarded at this point of the story), one screen direction for the whole film (and prop
+     sheets mirrored to match it), and per-shot action. The shot's featured cast decides the focus,
+     never who is present: a "nobody else" line built from the featured cast empties the seats.
+     A lint script checks every prompt against the plan and blocks the batch on any error.
+   - Pilot before batch: generate 3 shots that cover the hard cases (a close-up, a multi-car
+     side view, a wide), check them, then run the rest. A prompt defect costs 3 stills, not 40.
+   - Still logic check (before Gate 5, free): a vision reviewer that is not the cheapest tier
+     checks every still against its shot's logic rules and writes OK, MINOR or REDO per shot to a
+     file as it goes. It looks hard at what eyes skip on a contact sheet: reins, leads and harness
+     run from the handler's hands forward to whatever pulls; vehicles face their direction of
+     travel and the driver faces forward; head count; no stranger standing in for a named
+     character; hands and limbs; props in the right hands; no text. Ask it fixed questions per still
+     (which side the pulling animals are on, which way the front points, who sits in each car, who
+     holds the reins) and compare its answers to the plan in code; a free verdict against each
+     shot's own prompt approves the prompt's mistakes. Redo REDO stills (at most 3
+     takes) before the owner sees the sheet; a REDO still never reaches Gate 5.
 - **GATE 5:** the owner accepts each still as a reference. Reject, do not patch, stills that
   carry collage, dashboards or stray elements.
 
