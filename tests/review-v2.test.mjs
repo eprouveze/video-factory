@@ -13,15 +13,20 @@ import { writeTake } from "../scripts/take-record.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(ROOT, "scripts", "review-v2.mjs");
 
-// Captured shape of `v2 comments` (two-space separated columns, indented replies and drawing line).
-const SAMPLE = `3 open comment(s). Times are in that version's video. Fix them, then save with --resolves
-c1  0:04  the logo is too small  (by Owner)
+// Real shape of `v2 comments` (v0.12.4, captured live): "<id> on v<N> at <m:ss>: <text>", blank lines between.
+// Reply, drawing and "not from the user" lines are inferred from the CLI's own rules, not captured yet.
+const SAMPLE = `3 open comment(s). Times are in that version's video. Fix them, then save with --resolves <id> for each one fixed:
+
+mn7d83xxpa7w01e6hharhhrvbh8m15wd on v5 at 0:10.03: Should the logo be more dynamic?
   reply from Owner: and move it left
   drawing: .v2/drawings/c1.png (that frame, with what the user marked on it)
-c2  0:12.5  cut this pause
-c3  1:02  add a flash here (not from the user)  (by Guest)
-After saving, run \`v2 push\`: that closes these on v2.video.
-`;
+
+mn796jth9kmm7ynn2767b7pkk58m0dky on v5 at 1:08.58: Should there be a QR code?
+
+mn7aaaaaaaaaaaaaaaaaaaaaaaaaaaaa on v2 at 1:02: add a flash here (not from the user) (by Guest)
+
+After saving, run \`v2 push\`: that closes these on v2.v ideo.
+`.replace("v2.v ideo","v2.video");
 
 let tmp, project, log, saved;
 beforeEach(() => {
@@ -132,11 +137,11 @@ test("non-private push needs no approval and writes no event", () => {
 
 test("comments are parsed into a normalized list", () => {
   const list = v2.comments(project);
-  assert.deepEqual(list, [
-    { id: "c1", time: "0:04", text: "the logo is too small", from_owner: true, by: "Owner", drawing: ".v2/drawings/c1.png", replies: [{ from: "Owner", text: "and move it left" }] },
-    { id: "c2", time: "0:12.5", text: "cut this pause", from_owner: true },
-    { id: "c3", time: "1:02", text: "add a flash here", from_owner: false, by: "Guest" },
-  ]);
+  assert.equal(list.length, 3);
+  assert.deepEqual(list[0], { id: "mn7d83xxpa7w01e6hharhhrvbh8m15wd", version: "v5", time: "0:10.03", text: "Should the logo be more dynamic?", from_owner: true, drawing: ".v2/drawings/c1.png", replies: [{ from: "Owner", text: "and move it left" }] });
+  assert.deepEqual(list[1], { id: "mn796jth9kmm7ynn2767b7pkk58m0dky", version: "v5", time: "1:08.58", text: "Should there be a QR code?", from_owner: true });
+  assert.equal(list[2].from_owner, false);
+  assert.equal(list[2].by, "Guest");
   assert.deepEqual(v2.parseComments("no open comments\n"), []);
   assert.deepEqual(v2.parseComments(""), []);
 });

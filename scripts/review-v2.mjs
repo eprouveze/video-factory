@@ -251,10 +251,10 @@ export function parseComments(out) {
     const m =
       !indented &&
       t.match(
-        /^([A-Za-z]\w*\d+)\s{2,}(\d+:\d{2}(?:\.\d+)?(?:\s*-\s*\d+:\d{2}(?:\.\d+)?)?)\s{2,}(.*)$/,
+        /^([A-Za-z0-9]{8,})\s+on\s+(v\d+|[\w./-]+\s+v\d+)\s+at\s+(\d+:\d{2}(?:\.\d+)?(?:\s*-\s*\d+:\d{2}(?:\.\d+)?)?):\s*(.*)$/,
       );
     if (m) {
-      let text = m[3];
+      let text = m[4];
       let by = null;
       const b = text.match(/\s+\(by ([^)]*)\)\s*$/);
       if (b) {
@@ -262,12 +262,13 @@ export function parseComments(out) {
         text = text.slice(0, b.index);
       }
       const notOwner = /not from (the|you|your)\b|not from the user/i.test(
-        m[3],
+        m[4],
       );
       text = text.replace(/\s*\((?:not from [^)]*)\)\s*/gi, " ").trim();
       cur = {
         id: m[1],
-        time: m[2].replace(/\s+/g, ""),
+        version: m[2],
+        time: m[3].replace(/\s+/g, ""),
         text,
         from_owner: !notOwner,
         replies: [],
