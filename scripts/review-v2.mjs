@@ -18,8 +18,10 @@ import { delimiter, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addEvent } from "./lib/telemetry-events.mjs";
 import { listShots, listTakes } from "./take-record.mjs";
+import { reviewErrors } from "./validate-manifest.mjs";
 
 export const EXIT_NO_BINARY = 3;
+export const EXIT_INCOMPLETE = 4;
 export const DEFAULT_FILM = "output/film.mp4";
 const INSTALL_HELP =
   "v2 CLI not found. Install it from https://github.com/agentnativeinc/v2 (MIT), or set V2_BIN to its path.\n" +
@@ -64,7 +66,9 @@ function runV2(project, args, { inherit = false } = {}) {
 
 // ── secrets never go into a prompt, summary or change line (they are uploaded) ──────────
 const SECRET_PATTERNS = [
-  /\b(?:api[_-]?key|access[_-]?key|key|secret|token|password|passwd|authorization|auth)\b\s*[:=]\s*\S+/gi,
+  // Authorization header: the whole value, scheme included (also quoted JSON names/values).
+  /\bauthorization\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|(?:Bearer|Basic|Token)\s+\S+|\S+)/gi,
+  /\b(?:api[_-]?key|access[_-]?key|key|secret|token|password|passwd|auth)\b["']?\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi,
   /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
   /\b(?:sk|pk|rk|xai|fal|key|ghp|gho|ghs|hf)[-_][A-Za-z0-9_-]{12,}/g,
   /\bAKIA[0-9A-Z]{12,}\b/g,
@@ -82,7 +86,10 @@ function readManifest(project) {
   const p = join(resolve(project), "manifest.json");
   return existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
 }
+// Fails closed: an invalid review block (e.g. "private":"yes") never reaches an upload.
 export function reviewConfig(manifest) {
+  const errs = reviewErrors(manifest?.review);
+  if (errs.length) throw new V2Error(`manifest review is invalid: ${errs.join("; ")}`);
   const r = manifest?.review ?? {};
   return { backend: r.backend ?? "local", private: r.private === true };
 }
@@ -124,18 +131,22 @@ export function buildChanges(project, { film = DEFAULT_FILM } = {}) {
     );
     const take = usable[usable.length - 1];
     if (!take) continue;
-    const abs = isAbsolute(take.result_path)
-      ? take.result_path
-      : resolve(root, take.result_path);
+    // take-record hashes a relative result against the writer's cwd and stores it as given:
+    // try that, then project-relative.
+    const rp = take.result_path;
+    const abs = (isAbsolute(rp) ? [rp] : [resolve(rp), resolve(root, rp)]).find(
+      (c) => existsSync(c) && !relative(root, c).startsWith(".."),
+    );
+    if (!abs) continue;
     const rel = relative(root, abs);
-    if (rel.startsWith("..") || !existsSync(abs)) continue;
     const span = spans.get(shot);
     const when =
       span && span[1] > span[0]
         ? `${fmtTime(span[0])}-${fmtTime(span[1])} `
         : "";
+    // only the description is redacted: the path must stay the real file
     changes.push(
-      `${when}video ${rel}: shot ${shot} take ${take.take} (${take.model})`,
+      `${when}video ${rel}: ${redact(`shot ${shot} take ${take.take} (${take.model})`)}`,
     );
   }
   if (!changes.length) {
@@ -145,12 +156,13 @@ export function buildChanges(project, { film = DEFAULT_FILM } = {}) {
       );
     changes.push(`video ${film}: full render`);
   }
-  return changes.map(redact);
+  return changes;
 }
 
 // ── subcommands ──────────────────────────────────────────────────────────────────────────
 export function init(project, { film = DEFAULT_FILM } = {}) {
   const root = resolve(project);
+  reviewConfig(readManifest(root));
   if (!existsSync(join(root, ".v2"))) {
     const r = runV2(root, ["init"]);
     if (r.status !== 0)
@@ -169,6 +181,7 @@ export function buildSaveArgs(
   project,
   { gate, summary, prompts = [], model, resolves = [], film = DEFAULT_FILM },
 ) {
+  reviewConfig(readManifest(project));
   if (!summary) throw new V2Error("save: --summary is required");
   if (!prompts.length)
     throw new V2Error(
@@ -179,6 +192,7 @@ export function buildSaveArgs(
   const args = ["save", "-m", title];
   for (const p of prompts) args.push("--prompt", redact(p));
   args.push("--model", model);
+  args.push("--render", film); // else v2 selects the configured render, which may not exist
   for (const c of buildChanges(project, { film })) args.push("--change", c);
   for (const id of resolves) args.push("--resolves", id);
   return args;
@@ -219,63 +233,62 @@ export function diff(project) {
   return r.status;
 }
 
-// `v2 comments` has no machine-readable flag. Observed shape (from the binary and its agent rules):
+// `v2 comments` has no machine-readable flag. Real shape (v0.12.4, cmd/v2/comments.go):
 //   "N open comment(s). Times are in that version's video. ..."
-//   "<id>  <time>  <text>  (by <who>)"      one per comment
-//   "  reply from <who>: <text>"            indented replies, context only
-//   "  drawing: <path> (that frame, ...)"   optional
-// A comment or reply marked as not from the user is someone else's; from_owner is false then.
+//   "<id> on v<N> at <time>: <text>"                              the user's own comment
+//   "<id> on v<N> at <time>, from <who> (not the user: ...): <text>"  someone else's; label before the text
+//   "  reply from <who>[ (not the user: ...)]: <text>"            indented replies
+//   "  drawing: <path> (that frame, ...)"                         optional
+// <time> is M:SS[.ff] or H:MM:SS[.ff]. from_owner is false for anything labelled "not the user".
+const HEADER =
+  /^([A-Za-z0-9]+) on (v\d+) at (\d+:\d{2}(?::\d{2})?(?:\.\d+)?)(?:, from (.+?) \(not the user[^)]*\))?:\s*(.*)$/;
 export function parseComments(out) {
   const comments = [];
   let cur = null;
+  let afterBlank = true;
   for (const raw of String(out ?? "").split("\n")) {
     const line = raw.replace(/\s+$/, "");
+    const t = line.trim();
+    if (!t) {
+      afterBlank = true;
+      continue;
+    }
+    const wasBlank = afterBlank;
+    afterBlank = false;
     if (
-      !line.trim() ||
-      /^no open comments/i.test(line.trim()) ||
-      /^\d+ open comment/i.test(line.trim())
+      /^no open comments/i.test(t) ||
+      /^\d+ open comment/i.test(t) ||
+      /^After saving, run /i.test(t)
     )
       continue;
-    const indented = /^\s+/.test(line);
-    const t = line.trim();
+    const indented = /^\s/.test(line);
     const draw = t.match(/^drawing:\s*(\S+)/i);
     if (draw && cur) {
       cur.drawing = draw[1];
       continue;
     }
-    const rep = t.match(/^reply from ([^:]+):\s*(.*)$/i);
+    const rep = indented && t.match(/^reply from (.+?)(\s*\(not the user[^)]*\))?:\s*(.*)$/i);
     if (rep && cur) {
-      cur.replies.push({ from: rep[1].trim(), text: rep[2] });
+      cur.replies.push({
+        from: rep[1].trim(),
+        text: rep[3],
+        ...(rep[2] ? { from_owner: false } : {}),
+      });
       continue;
     }
-    const m =
-      !indented &&
-      t.match(
-        /^([A-Za-z0-9]{8,})\s+on\s+(v\d+|[\w./-]+\s+v\d+)\s+at\s+(\d+:\d{2}(?:\.\d+)?(?:\s*-\s*\d+:\d{2}(?:\.\d+)?)?):\s*(.*)$/,
-      );
+    const m = !indented && t.match(HEADER);
     if (m) {
-      let text = m[4];
-      let by = null;
-      const b = text.match(/\s+\(by ([^)]*)\)\s*$/);
-      if (b) {
-        by = b[1].trim();
-        text = text.slice(0, b.index);
-      }
-      const notOwner = /not from (the|you|your)\b|not from the user/i.test(
-        m[4],
-      );
-      text = text.replace(/\s*\((?:not from [^)]*)\)\s*/gi, " ").trim();
       cur = {
         id: m[1],
         version: m[2],
-        time: m[3].replace(/\s+/g, ""),
-        text,
-        from_owner: !notOwner,
+        time: m[3],
+        text: m[5],
+        from_owner: m[4] == null,
         replies: [],
       };
-      if (by) cur.by = by;
+      if (m[4] != null) cur.by = m[4].trim();
       comments.push(cur);
-    } else if (cur && indented) {
+    } else if (cur && (indented || !wasBlank)) {
       cur.text += `\n${t}`; // continuation of a multi-line comment
     }
   }
@@ -284,11 +297,22 @@ export function parseComments(out) {
   );
 }
 
-export function comments(project) {
+// { comments, warnings, incomplete }: v2 prints a warning to stderr (and still exits 0) when it
+// could not read the remote comments, so an empty list is only "confirmed empty" without one.
+export function commentsResult(project) {
   const r = runV2(project, ["comments"]);
   if (r.status !== 0)
     throw new V2Error(`v2 comments failed: ${(r.stderr || r.stdout).trim()}`);
-  return parseComments(r.stdout);
+  const warnings = r.stderr.split("\n").map((l) => l.trim()).filter(Boolean);
+  return {
+    comments: parseComments(r.stdout),
+    warnings,
+    incomplete: warnings.length > 0,
+  };
+}
+
+export function comments(project) {
+  return commentsResult(project).comments;
 }
 
 // ── CLI ──────────────────────────────────────────────────────────────────────────────────
@@ -338,13 +362,20 @@ export function main(argv) {
       process.exitCode = diff(project);
       return "";
     case "comments": {
-      const list = comments(project);
+      const { comments: list, warnings, incomplete } = commentsResult(project);
+      if (incomplete) {
+        for (const w of warnings) process.stderr.write(`review-v2: ${w}\n`);
+        process.exitCode = EXIT_INCOMPLETE; // the list may be short: not a confirmed result
+      }
       if (o.json) return JSON.stringify(list, null, 2);
-      if (!list.length) return "no open comments";
+      if (!list.length)
+        return incomplete
+          ? "no comments found, but the list is INCOMPLETE (see warning)"
+          : "no open comments";
       return list
         .map(
           (c) =>
-            `${c.id}  ${c.time}  ${c.text}${c.from_owner ? "" : "  (not from the owner)"}${c.drawing ? `\n  drawing: ${c.drawing}` : ""}`,
+            `${c.id}  ${c.version}  ${c.time}  ${c.text}${c.from_owner ? "" : `  (not from the owner${c.by ? `: ${c.by}` : ""})`}${c.drawing ? `\n  drawing: ${c.drawing}` : ""}`,
         )
         .join("\n");
     }
