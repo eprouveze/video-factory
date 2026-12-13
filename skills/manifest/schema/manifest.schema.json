@@ -22,6 +22,15 @@
       "items": { "enum": ["16:9", "9:16", "1:1"] },
       "minItems": 1
     },
+    "review": {
+      "type": "object",
+      "description": "Optional review backend. `local` (default) is scripts/review-server.mjs; `v2` uses scripts/review-v2.mjs. `private: true` means nothing uploads without the owner's recorded approval.",
+      "additionalProperties": false,
+      "properties": {
+        "backend": { "enum": ["local", "v2"], "default": "local" },
+        "private": { "type": "boolean", "default": false }
+      }
+    },
     "fps": { "type": "integer", "default": 30, "minimum": 24, "maximum": 60 },
     "compositor": {
       "enum": ["remotion", "hyperframes"],

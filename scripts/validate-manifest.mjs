@@ -65,6 +65,22 @@ const hamming = (a, b) => {
   return d;
 };
 
+// Shared with scripts/review-v2.mjs so a bad review block fails the same way in both.
+export function reviewErrors(review) {
+  const out = [];
+  if (review == null) return out;
+  if (typeof review !== "object" || Array.isArray(review)) {
+    return ["review must be an object { backend, private }"];
+  }
+  if (review.backend != null && !["local", "v2"].includes(review.backend)) {
+    out.push(`review.backend must be "local" or "v2", got ${JSON.stringify(review.backend)}`);
+  }
+  if (review.private != null && typeof review.private !== "boolean") {
+    out.push("review.private must be true or false");
+  }
+  return out;
+}
+
 export function validate(manifest, { registry, requireApproval = false } = {}) {
   const errors = [];
   const warnings = [];
@@ -76,6 +92,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
   for (const msg of validateShaderBackground(manifest.shader_background)) {
     err("shader_background", null, msg);
   }
+  for (const msg of reviewErrors(manifest.review)) err("review", null, msg);
   const isMusic = manifest.mode === "music";
   const isDialogue = manifest.mode === "dialogue";
   const rules = {
