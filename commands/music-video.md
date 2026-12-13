@@ -132,7 +132,7 @@ with no picture at all.
 8. Audit: `node scripts/validate-manifest.mjs $P`. Render:
    `node scripts/render-manifest.mjs $P --out $P/output/animatic.mp4`, then QA it as in Phase 11.
    The animatic exposes the shots that return again and again, and builds the missing-asset queue.
-- **GATE 4:** the owner has watched the animatic (optionally via `node scripts/review-server.mjs $P --video $P/output/animatic.mp4 --gate "Gate 4"` with `--poll` / `--ack`). When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
+- **GATE 4:** the owner has watched the animatic (optionally via `node scripts/review-server.mjs $P --video $P/output/animatic.mp4 --gate "Gate 4"` with `--poll` / `--ack`). When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model, and `--film output/animatic.mp4` because `output/film.mp4` does not exist yet; with no takes it records one whole-video change), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
 
 ## Phase 5 — Build and test a sequence before ordering coverage
 
