@@ -6,6 +6,7 @@
   "engines": {
     "node": "24.x"
   },
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "studio": "remotion studio",
     "upgrade": "remotion upgrade"

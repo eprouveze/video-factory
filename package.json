@@ -6,6 +6,7 @@
   "engines": {
     "node": "24.x"
   },
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "audit": "node scripts/validate-manifest.mjs"
