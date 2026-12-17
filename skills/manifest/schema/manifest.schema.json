@@ -239,7 +239,9 @@
         "max_static_ms": { "type": "integer", "default": 4000 },
         "min_graphic_kinds": { "type": "integer", "default": 6 },
         "through_line": { "type": "boolean", "default": true },
-        "graphic_per_sentence": { "type": "boolean", "default": true }
+        "graphic_per_sentence": { "type": "boolean", "default": true },
+        "reading_time": { "type": "boolean", "default": true },
+        "safe_zone": { "type": "boolean", "default": true }
       }
     },
     "budget": {
@@ -286,6 +288,21 @@
     }
   },
   "definitions": {
+    "safe_box": {
+      "type": "object",
+      "description": "Explicit pixel bounds inside a rendered frame for layout/safe-zone validation.",
+      "additionalProperties": false,
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "left": { "type": "number" },
+        "right": { "type": "number" },
+        "top": { "type": "number" },
+        "bottom": { "type": "number" }
+      }
+    },
     "ref_pack_entry": {
       "description": "A path to a *.refpack.json file, a single RefPack object, or a recursive RefPack bundle.",
       "oneOf": [
@@ -386,6 +403,10 @@
           "description": "Explicit scene type. Automatically inferred as 'dialogue' when scene.dialogue is present."
         },
         "title": { "type": "string" },
+        "is_end_card": { "type": "boolean" },
+        "entry_ms": { "type": "integer", "minimum": 0 },
+        "box": { "$ref": "#/definitions/safe_box" },
+        "bounds": { "$ref": "#/definitions/safe_box" },
         "dialogue": {
           "type": "array",
           "minItems": 1,
@@ -523,6 +544,9 @@
               "type": "string",
               "description": "Optional overlay asset or badge."
             },
+            "box": { "$ref": "#/definitions/safe_box" },
+            "bounds": { "$ref": "#/definitions/safe_box" },
+            "coords": { "$ref": "#/definitions/safe_box" },
             "fit": {
               "enum": ["cover", "contain"],
               "default": "cover",
@@ -623,6 +647,10 @@
               "title": { "type": "string", "description": "Small mono heading on the panel." },
               "panel": { "type": "boolean", "description": "false = draw without the panel background." },
               "hold_ms": { "type": "integer", "description": "Remove after this long. Omit to hold to the end of the scene." },
+              "entry_ms": { "type": "integer", "minimum": 0, "description": "Entry animation settle duration in milliseconds." },
+              "box": { "$ref": "#/definitions/safe_box" },
+              "bounds": { "$ref": "#/definitions/safe_box" },
+              "coords": { "$ref": "#/definitions/safe_box" },
               "props": { "type": "object", "description": "Per kind — counter {from,to,prefix,suffix,decimals,label} · bar {items:[{label,value}],unit,max} · gauge {value,max,display,label} · tally {count,lit,label} · stamp {text,rotate} · tag {class,text,sub} · label {text,sub,source} · terminal {lines[],prompt,cps} · chat {messages:[{from,text}]} · strike {text,replace} · checklist {items[]} · timeline {points:[{label,value}]}" }
             }
           }

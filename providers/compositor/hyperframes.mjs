@@ -187,6 +187,7 @@ function buildShaderBootstrap({ shaderConfig, buildDir, dim }) {
 
 function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, audioTags, musicTag, buildDir, style, shaderConfig }) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
+  const isPortrait = dim.height > dim.width;
   const palette = manifest.brand?.palette || ["#090d16", "#8b5cf6", "#f8fafc", "#10b981", "#f59e0b"];
   const primaryBg = palette[0] || "#090d16";
   const accent1 = palette[1] || "#8b5cf6";
@@ -244,10 +245,15 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       window.__vfStage = stage;
       window.__timelines = window.__timelines || {};
       window.__timelines["main"] = stage.tl;
-      (window.__EXPLAINER_DATA__.scenes || []).forEach((sc) => {
+      (window.__EXPLAINER_DATA__.scenes || []).forEach((sc, idx) => {
         const el = document.getElementById("scene-" + sc.id);
         if (!el) return;
-        stage.tl.fromTo(el, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, sc.start);
+        if (idx === 0 && sc.start <= 0.01) {
+          window.gsap.set(el, { autoAlpha: 1, y: 0 });
+          stage.tl.set(el, { autoAlpha: 1, y: 0 }, 0);
+        } else {
+          stage.tl.fromTo(el, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.4, ease: "power3.out" }, sc.start);
+        }
         stage.tl.to(el, { autoAlpha: 0, y: -14, duration: 0.25, ease: "power2.in" }, Math.max(sc.start + 0.4, sc.end - 0.25));
       });
       const samplePose = window.Studio3D ? window.Studio3D.cameraSpline(${JSON.stringify(keyframes)}) : (() => ({ pos: [0,1.2,7.5], target: [0,0,0] }));
@@ -290,7 +296,12 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       (window.__EXPLAINER_DATA__.scenes || []).forEach((sc, idx) => {
         const el = document.getElementById("scene-" + sc.id);
         if (!el) return;
-        stage.tl.fromTo(el, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, sc.start);
+        if (idx === 0 && sc.start <= 0.01) {
+          window.gsap.set(el, { autoAlpha: 1, y: 0 });
+          stage.tl.set(el, { autoAlpha: 1, y: 0 }, 0);
+        } else {
+          stage.tl.fromTo(el, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out" }, sc.start);
+        }
         stage.tl.to(el, { autoAlpha: 0, y: -16, duration: 0.3, ease: "power2.in" }, Math.max(sc.start + 0.45, sc.end - 0.3));
         stage.camTo(sc.start, { x: (idx % 2 === 0 ? 18 : -18), y: (idx % 3 === 0 ? -10 : 10), scale: idx % 2 === 0 ? 1.03 : 0.99, dur: Math.max(0.8, (sc.end - sc.start) * 0.8) });
       });
@@ -328,8 +339,8 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body, #root { width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; background: ${primaryBg}; color: ${textColor}; font-family: Inter, system-ui, sans-serif; position: relative; }
       .vf-cam-viewport { position: absolute; left: -${Math.round(dim.width * 0.5)}px; top: -${Math.round(dim.height * 0.46)}px; width: ${dim.width}px; height: ${dim.height}px; }
-      .vf-scene { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: ${Math.round(dim.height * 0.14)}px; opacity: 0; visibility: hidden; }
-      .vf-card-center { max-width: ${Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
+      .vf-scene { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: ${isPortrait ? "320px 136px 520px 136px" : `${Math.round(dim.height * 0.14)}px 80px 180px 80px`}; opacity: 0; visibility: hidden; }
+      .vf-card-center { max-width: ${isPortrait ? 808 : Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
       .vf-card-center h1 { font-size: ${dim.width > 1200 ? 60 : 40}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
       .vf-card-center p { font-size: ${dim.width > 1200 ? 26 : 18}px; color: #94a3b8; margin-top: 14px; }
       .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(9,13,22,0.78); border: 1px solid ${accent1}; color: ${accent1}; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
@@ -348,17 +359,17 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
       .vf-term { font: 500 13px/1.4 ui-monospace, monospace; color: #a7f3d0; white-space: pre-wrap; }
       .vf-strike s { color: #f87171; }
       .vf-replace { color: #34d399; font-weight: 700; }
-      .vf-through-line { position: absolute; top: 36px; right: 44px; z-index: 30; background: rgba(9, 13, 22, 0.85); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 14px; text-align: right; }
+      .vf-through-line { position: absolute; top: ${isPortrait ? 270 : 36}px; right: ${isPortrait ? 132 : 44}px; z-index: 30; background: rgba(9, 13, 22, 0.85); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 14px; text-align: right; }
       .vf-tl-lbl { font: 600 11px/1.2 ui-monospace, monospace; text-transform: uppercase; color: #94a3b8; }
       .vf-tl-val { font: 800 22px/1.2 ui-monospace, monospace; color: ${accent1}; }
-      #word-captions { position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%); z-index: 35; background: rgba(9, 13, 22, 0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 10px 28px; max-width: 84%; text-align: center; font-size: ${Math.round(dim.width * 0.019)}px; font-weight: 700; line-height: 1.3; }
+      #word-captions { position: absolute; bottom: ${isPortrait ? 500 : 38}px; left: 50%; transform: translateX(-50%); z-index: 35; background: rgba(9, 13, 22, 0.86); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 10px 28px; max-width: ${isPortrait ? "800px" : "84%"}; text-align: center; font-size: ${isPortrait ? 28 : Math.round(dim.width * 0.019)}px; font-weight: 700; line-height: 1.3; }
       .vf-w { color: rgba(248, 250, 252, 0.55); }
       .vf-w.spoken { color: rgba(248, 250, 252, 0.88); }
       .vf-w.active { color: ${accent1}; }
     </style>
   </head>
   <body>
-    <div id="root" class="st-stage" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
+    <div id="root" class="st-stage${isPortrait ? " vf-portrait" : ""}" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
 ${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;${shaderConfig ? "z-index:1;background:transparent;" : ""}"></canvas>` : ""}
       <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"><div class="vf-cam-viewport">
 ${sceneEls}
@@ -455,6 +466,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
   const defaultShader = buildShaderBootstrap({ shaderConfig, buildDir, dim });
 
   // Default simple card/still HyperFrames compositor (with word-level captions upgrade)
+  const isPortrait = dim.height > dim.width;
   const sectionTags = sceneLayouts
     .map((s, i) => {
       const trackIdx = i + 1;
@@ -473,7 +485,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
           </div>`;
       } else {
         innerVisual = `
-          <div style="position: relative; z-index: 5; text-align: center; max-width: ${dim.width * 0.7}px;">
+          <div style="position: relative; z-index: 5; text-align: center; max-width: ${isPortrait ? 808 : Math.round(dim.width * 0.7)}px;">
             <div id="${s.id}-pill" class="badge-pill">
               <div class="dot" style="background: ${accent1}; box-shadow: 0 0 10px ${accent1};"></div>
               ${escHtml(manifest.title || "EXECUTIVE OVERVIEW")}
@@ -493,8 +505,8 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
 
       const captionsBlock = s.script
         ? `
-          <div id="${s.id}-captions" style="position: absolute; bottom: 3%; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 10px 28px; max-width: 85%; pointer-events: none;">
-            <p style="font-size: ${Math.round(dim.width * 0.018)}px; font-weight: 600; color: #ffffff; text-align: center; line-height: 1.3; margin: 0;">
+          <div id="${s.id}-captions" style="position: absolute; bottom: ${isPortrait ? "500px" : "3%"}; left: 50%; transform: translateX(-50%); z-index: 20; background: rgba(9, 13, 22, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; padding: 10px 28px; max-width: ${isPortrait ? "800px" : "85%"}; pointer-events: none;">
+            <p style="font-size: ${isPortrait ? 26 : Math.round(dim.width * 0.018)}px; font-weight: 600; color: #ffffff; text-align: center; line-height: 1.3; margin: 0;">
               ${capText}
             </p>
           </div>`
@@ -510,19 +522,23 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     .join("\n");
 
   const gsapTweens = sceneLayouts
-    .map((s) => {
+    .map((s, idx) => {
       const start = parseFloat(s.startS);
       const dur = parseFloat(s.durS);
+      const isFrame0 = idx === 0 && start <= 0.01;
       const wordTweens = s.wordTimings
         .map((w, wi) => `      tl.to("#${s.id}-w-${wi}", { color: "${accent1}", duration: 0.05 }, ${(start + (w.start_ms || 0) / 1000).toFixed(3)});`)
         .join("\n");
-      return `
-      tl.fromTo("#${s.id}", { scale: 0.98 }, { scale: 1.03, duration: ${dur}, ease: "sine.inOut" }, ${start});
-      if (document.getElementById("${s.id}-pill")) tl.from("#${s.id}-pill", { y: -20, opacity: 0, duration: 0.5, ease: "power3.out" }, ${start + 0.1});
+      const entryTweens = isFrame0
+        ? ""
+        : `      if (document.getElementById("${s.id}-pill")) tl.from("#${s.id}-pill", { y: -20, opacity: 0, duration: 0.5, ease: "power3.out" }, ${start + 0.1});
       if (document.getElementById("${s.id}-headline")) tl.from("#${s.id}-headline", { y: 25, opacity: 0, duration: 0.7, ease: "power3.out" }, ${start + 0.3});
       if (document.getElementById("${s.id}-sub")) tl.from("#${s.id}-sub", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, ${start + 0.6});
+      if (document.getElementById("${s.id}-captions")) tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});`;
+      return `
+      tl.fromTo("#${s.id}", { scale: ${isFrame0 ? 1 : 0.98} }, { scale: 1.03, duration: ${dur}, ease: "sine.inOut" }, ${start});
+${entryTweens}
       if (document.getElementById("${s.id}-img")) tl.fromTo("#${s.id}-img", { scale: 1.04 }, { scale: 1.10, duration: ${dur}, ease: "sine.inOut" }, ${start});
-      if (document.getElementById("${s.id}-captions")) tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});
 ${wordTweens}`;
     })
     .join("\n");
@@ -540,14 +556,14 @@ ${wordTweens}`;
       #root { position: relative; width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; }
       .bg-fill { position: absolute; inset: 0; background: radial-gradient(1200px 800px at 50% 45%, rgba(139, 92, 246, 0.16), transparent 75%), ${primaryBg}; z-index: 0; }
       .bg-grid { position: absolute; inset: -60px; background-image: linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px); background-size: 60px 60px; z-index: 0; }
-      .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; z-index: 10; }
+      .clip { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: ${isPortrait ? "280px 136px 520px 136px" : "40px"}; z-index: 10; }
       .badge-pill { display: inline-flex; align-items: center; gap: 10px; background: rgba(139, 92, 246, 0.15); border: 1.5px solid rgba(139, 92, 246, 0.5); padding: 8px 22px; border-radius: 999px; font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: ${accent1}; text-transform: uppercase; margin-bottom: 24px; }
       .dot { width: 8px; height: 8px; border-radius: 50%; }
       .cap-w { color: rgba(255,255,255,0.65); }
     </style>
   </head>
   <body>
-    <div id="root" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
+    <div id="root" class="${isPortrait ? "vf-portrait" : ""}" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
 ${defaultShader.containerHtml || `      <div class="bg-fill" id="bg-glow"></div>\n      <div class="bg-grid" id="bg-grid"></div>\n`}${audioTags}
 ${musicTag}
 ${sectionTags}

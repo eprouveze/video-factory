@@ -151,18 +151,18 @@ test("manifest schema and validate-manifest accept visual.shot.move", () => {
       {
         id: "s1",
         tts_script: "Camera movement drives emotion. Every trajectory has a purpose.",
-        duration_estimate_s: 4,
+        duration_estimate_s: 6,
         visual: {
           source: "code",
           component: "TitleCard",
           props: { headline: "Camera movement drives emotion." },
         },
-        graphics: [{ kind: "tag", anchor: "trajectory", props: { text: "46 moves" } }],
+        graphics: [{ kind: "tag", anchor: "Every", props: { text: "46 moves" } }],
       },
       {
         id: "s2",
         tts_script: "Track low along the boots to build anticipation before the reveal.",
-        duration_estimate_s: 4,
+        duration_estimate_s: 6,
         visual: {
           source: "clip",
           visual_brief: "Leather boots walking down a rain-lit alley at night",
@@ -173,7 +173,7 @@ test("manifest schema and validate-manifest accept visual.shot.move", () => {
             move: "low-tracking",
           },
         },
-        graphics: [{ kind: "label", anchor: "anticipation", props: { text: "Low tracking" } }],
+        graphics: [{ kind: "label", anchor: "to", props: { text: "Low tracking" } }],
       },
     ],
   };

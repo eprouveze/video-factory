@@ -77,6 +77,13 @@
   pointer-events: none;
 }
 
+.st-stage.vf-portrait .st-hud {
+  top: 260px;
+  left: 120px;
+  right: 120px;
+  bottom: 480px;
+}
+
 /* Badges (WCAG AA/AAA across cosmos, paper, and blueprint) */
 .st-badge {
   position: absolute;

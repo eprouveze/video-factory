@@ -40,8 +40,8 @@
     {
       "id": "s1",
       "title": "Hook",
-      "tts_script": "Most viewers leave inside three seconds when the opening frame sits still. Fix the hook before writing anything else.",
-      "duration_estimate_s": 7,
+      "tts_script": "Most viewers leave inside three seconds when the opening frame sits still. Fix the opening hook before writing anything else.",
+      "duration_estimate_s": 8,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
         "source": "code",
@@ -51,7 +51,7 @@
       "captions": "auto",
       "graphics": [
         { "kind": "counter", "anchor": "three seconds", "props": { "from": 0, "to": 3, "suffix": "s", "label": "decision window" } },
-        { "kind": "tag", "anchor": "hook", "props": { "class": "rule", "text": "Work muted" } }
+        { "kind": "tag", "anchor": "Fix", "props": { "class": "rule", "text": "Work muted" } }
       ]
     },
     {
@@ -91,8 +91,8 @@
     {
       "id": "s4",
       "title": "Replace Static Slides",
-      "tts_script": "Drop static bullet decks and compare real benchmarks side by side. Real numbers earn viewer trust fast.",
-      "duration_estimate_s": 6,
+      "tts_script": "Drop static bullet decks and compare real benchmarks side by side. Real numbers earn deep viewer trust fast.",
+      "duration_estimate_s": 8,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
         "source": "code",
@@ -108,8 +108,8 @@
     {
       "id": "s5",
       "title": "Verify Before Render",
-      "tts_script": "Inspect the preview sheet and terminal check before running the full encode. Catch layout bugs in three seconds.",
-      "duration_estimate_s": 6,
+      "tts_script": "Inspect the preview sheet and terminal check before running the full encode. Catch subtle layout bugs inside three seconds.",
+      "duration_estimate_s": 8,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
         "source": "code",
@@ -125,7 +125,7 @@
     {
       "id": "s6",
       "title": "Takeaway",
-      "tts_script": "Lock the story, measure the voice, and ship a crisp sixty second explainer. Every frame earns its place.",
+      "tts_script": "Lock the story, trim fluff, and measure the voice right before rendering. Every single frame earns its place in this explainer.",
       "duration_estimate_s": 7,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
@@ -136,7 +136,7 @@
       "captions": "auto",
       "graphics": [
         { "kind": "checklist", "anchor": "measure", "props": { "items": ["Story locked", "Voice measured", "Preview checked"] } },
-        { "kind": "chat", "anchor": "Every frame", "props": { "messages": [{ "from": "Reviewer", "text": "Looks sharp — ship it." }] } }
+        { "kind": "chat", "anchor": "Every", "props": { "messages": [{ "from": "Reviewer", "text": "Looks sharp — ship it." }] } }
       ]
     }
   ]
