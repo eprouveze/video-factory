@@ -141,3 +141,38 @@ test("run-adapter.mjs dispatches .mjs/.sh/.py uniformly and resolves TTS fallbac
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("kokoro.mjs trimDeadAir handles 147456-sample 24kHz mono WAV without FFmpeg libmp3lame plane-padding error", async () => {
+  const mod = await import("../providers/tts/kokoro.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "vf-kokoro-pad-"));
+  try {
+    const rawWav = join(dir, "147456.wav");
+    const trimmedOut = join(dir, "147456.mp3");
+    // Exact 147456-sample (6.144s at 24kHz) WAV that triggered AVFrame padding crash in FFmpeg 9.1
+    const nSamples = 147456;
+    const buf = Buffer.alloc(44 + nSamples * 2);
+    buf.write("RIFF", 0);
+    buf.writeUInt32LE(36 + nSamples * 2, 4);
+    buf.write("WAVE", 8);
+    buf.write("fmt ", 12);
+    buf.writeUInt32LE(16, 16);
+    buf.writeUInt16LE(1, 20);
+    buf.writeUInt16LE(1, 22);
+    buf.writeUInt32LE(24000, 24);
+    buf.writeUInt32LE(48000, 28);
+    buf.writeUInt16LE(2, 32);
+    buf.writeUInt16LE(16, 34);
+    buf.write("data", 36);
+    buf.writeUInt32LE(nSamples * 2, 40);
+    for (let i = 0; i < nSamples; i++) {
+      const val = Math.round(10000 * Math.sin((2 * Math.PI * 440 * i) / 24000));
+      buf.writeInt16LE(val, 44 + i * 2);
+    }
+    writeFileSync(rawWav, buf);
+    const durMs = mod.trimDeadAir(rawWav, trimmedOut, { padStartMs: 80, padEndMs: 260 });
+    assert.ok(existsSync(trimmedOut));
+    assert.ok(durMs > 0, `expected >0ms output, got ${durMs}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

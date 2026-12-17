@@ -74,6 +74,7 @@ function escHtml(str) {
 
 function buildExplainerData(manifest, format, sceneLayouts, totalDurationS) {
   const dim = DIMENSIONS[format] || DIMENSIONS["16:9"];
+  const isPortrait = dim.height > dim.width;
   const fps = manifest.fps || 30;
   const words = [];
   const graphics = [];
@@ -85,13 +86,16 @@ function buildExplainerData(manifest, format, sceneLayouts, totalDurationS) {
     sceneStartById[s.id] = startS;
     for (const w of s.wordTimings || []) {
       words.push({
+        scene: s.id,
         text: w.word,
         start: +(startS + (w.start_ms || 0) / 1000).toFixed(3),
         end: +(startS + (w.end_ms || 0) / 1000).toFixed(3),
       });
     }
     const rawScene = (manifest.scenes || []).find((x) => x.id === s.id) || {};
-    const autoSlots = ["bl", "br", "tl", "ml", "mr"];
+    const autoSlots = (manifest.compositor_style !== "3d" && !isPortrait)
+      ? ["center", "br", "bl", "tl", "mr"]
+      : ["bl", "br", "tl", "ml", "mr"];
     (rawScene.graphics || []).forEach((g, gIdx) => {
       const offsetMs = anchorMs({ ...rawScene, duration_ms: s.durMs }, g);
       const start_s = +(startS + offsetMs / 1000).toFixed(3);
@@ -266,9 +270,10 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
           scene3d = new THREE.Scene();
           ${shaderConfig ? "scene3d.background = null;" : `scene3d.background = new THREE.Color("${primaryBg}");`}
           cam3d = new THREE.PerspectiveCamera(42, ${dim.width}/${dim.height}, 0.1, 100);
-          const geo = new THREE.TorusKnotGeometry(1.4, 0.42, 96, 20);
+          const geo = new THREE.TorusKnotGeometry(1.05, 0.32, 96, 20);
           const mat = new THREE.MeshStandardMaterial({ color: "${accent1}", metalness: 0.65, roughness: 0.25 });
           const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.y = -0.65;
           scene3d.add(mesh);
           const light = new THREE.DirectionalLight(0xffffff, 1.6);
           light.position.set(4, 6, 5);
@@ -317,7 +322,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       : (s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset
         ? `<video src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.86;" muted playsinline></video>`
         : `<div class="vf-card-center">
-             <div class="vf-pill">${escHtml(manifest.title || "EXPLAINER")}</div>
+             <div class="vf-pill" data-layout-ignore>${escHtml(manifest.title || "EXPLAINER")}</div>
              <h1>${escHtml(s.visual.props?.headline || s.visual.title || s.title)}</h1>
              ${s.visual.props?.label || s.visual.subtitle ? `<p>${escHtml(s.visual.props?.label || s.visual.subtitle)}</p>` : ""}
            </div>`;
@@ -340,23 +345,26 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
       html, body, #root { width: ${dim.width}px; height: ${dim.height}px; overflow: hidden; background: ${primaryBg}; color: ${textColor}; font-family: Inter, system-ui, sans-serif; position: relative; }
       .vf-cam-viewport { position: absolute; left: -${Math.round(dim.width * 0.5)}px; top: -${Math.round(dim.height * 0.46)}px; width: ${dim.width}px; height: ${dim.height}px; }
       .vf-scene { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding: ${isPortrait ? "320px 136px 520px 136px" : `${Math.round(dim.height * 0.14)}px 80px 180px 80px`}; opacity: 0; visibility: hidden; }
-      .vf-card-center { max-width: ${isPortrait ? 808 : Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5; }
+      .vf-card-center { max-width: ${isPortrait ? 808 : Math.round(dim.width * 0.56)}px; text-align: center; z-index: 5;${style === "3d" ? " text-shadow: 0 2px 18px rgba(7,11,20,0.85);" : ""} }
       .vf-card-center h1 { font-size: ${dim.width > 1200 ? 60 : 40}px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; }
-      .vf-card-center p { font-size: ${dim.width > 1200 ? 26 : 18}px; color: #94a3b8; margin-top: 14px; }
-      .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(9,13,22,0.78); border: 1px solid ${accent1}; color: ${accent1}; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
-      .vf-graphic { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: 14px; padding: 14px 18px; min-width: 220px; max-width: 360px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+      .vf-card-center p { font-size: ${dim.width > 1200 ? 28 : 22}px; color: #e2e8f0; margin-top: 14px; }
+      .vf-pill { display: inline-block; padding: 6px 18px; border-radius: 999px; background: rgba(9,13,22,0.78); border: 1px solid ${accent1}; color: ${accent1}; font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 18px; }
+      .vf-graphic { background: rgba(11, 16, 30, 0.92); border: 1px solid rgba(148, 163, 184, 0.35); border-radius: ${dim.width > 1200 ? 18 : 14}px; padding: ${dim.width > 1200 ? "20px 26px" : "14px 18px"}; min-width: ${dim.width > 1200 ? 360 : 220}px; max-width: ${dim.width > 1200 ? 560 : 360}px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+      .vf-graphic.vf-slot-center { min-width: 580px; max-width: 920px; padding: 28px 38px; }
+      .vf-portrait .vf-graphic.vf-slot-center { min-width: 320px; max-width: 760px; padding: 18px 22px; }
       .vf-graphic.no-panel { background: transparent; border: none; box-shadow: none; }
-      .vf-g-title { font: 700 12px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: ${accent1}; margin-bottom: 6px; }
-      .vf-num { font: 800 40px/1.1 Inter, sans-serif; color: ${textColor}; }
-      .vf-sub { font-size: 14px; color: #cbd5e1; margin-top: 4px; }
-      .vf-bar-row { display: grid; grid-template-columns: 70px 1fr 48px; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; }
-      .vf-bar-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+      .vf-g-title { font: 700 ${dim.width > 1200 ? 16 : 12}px/1.2 ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: ${accent1}; margin-bottom: 8px; }
+      .vf-num { font: 800 ${dim.width > 1200 ? 54 : 40}px/1.1 Inter, sans-serif; color: ${textColor}; }
+      .vf-sub { font-size: ${dim.width > 1200 ? 22 : 14}px; color: #cbd5e1; margin-top: 6px; }
+      .vf-bar-row { display: grid; grid-template-columns: ${dim.width > 1200 ? "110px 1fr 64px" : "70px 1fr 48px"}; align-items: center; gap: ${dim.width > 1200 ? 12 : 8}px; font-size: ${dim.width > 1200 ? 20 : 13}px; margin: ${dim.width > 1200 ? 8 : 4}px 0; }
+      .vf-bar-track { height: ${dim.width > 1200 ? 14 : 10}px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
       .vf-bar-fill { height: 100%; background: ${accent1}; }
-      .vf-tally { display: flex; gap: 6px; }
-      .vf-pip { width: 14px; height: 22px; border-radius: 4px; background: rgba(255,255,255,0.15); }
+      .vf-tally { display: flex; gap: ${dim.width > 1200 ? 10 : 6}px; }
+      .vf-pip { width: ${dim.width > 1200 ? 22 : 14}px; height: ${dim.width > 1200 ? 34 : 22}px; border-radius: 4px; background: rgba(255,255,255,0.15); }
       .vf-pip.lit { background: ${accent1}; }
-      .vf-stamp { border: 3px solid ${accent1}; color: ${accent1}; padding: 6px 14px; font: 900 22px/1 ui-monospace, monospace; display: inline-block; }
-      .vf-term { font: 500 13px/1.4 ui-monospace, monospace; color: #a7f3d0; white-space: pre-wrap; }
+      .vf-stamp { border: 3px solid ${accent1}; color: ${accent1}; padding: ${dim.width > 1200 ? "10px 22px" : "6px 14px"}; font: 900 ${dim.width > 1200 ? 32 : 22}px/1 ui-monospace, monospace; display: inline-block; }
+      .vf-term { font: 500 ${dim.width > 1200 ? 22 : 13}px/${dim.width > 1200 ? 1.5 : 1.4} ui-monospace, monospace; color: #a7f3d0; white-space: pre-wrap; }
+      .vf-strike, .vf-chk, .vf-tl, .vf-chat, .vf-tag, .vf-label-main { font-size: ${dim.width > 1200 ? 24 : 16}px; line-height: 1.45; }
       .vf-strike s { color: #f87171; }
       .vf-replace { color: #34d399; font-weight: 700; }
       .vf-through-line { position: absolute; top: ${isPortrait ? 270 : 36}px; right: ${isPortrait ? 132 : 44}px; z-index: 30; background: rgba(9, 13, 22, 0.85); border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; padding: 8px 14px; text-align: right; }
@@ -370,7 +378,7 @@ ${extraScripts}    <script src="${vfGraphicsJs}"></script>
   </head>
   <body>
     <div id="root" class="st-stage${isPortrait ? " vf-portrait" : ""}" data-composition-id="main" data-start="0" data-duration="${totalDurationS}" data-width="${dim.width}" data-height="${dim.height}">
-${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;${shaderConfig ? "z-index:1;background:transparent;" : ""}"></canvas>` : ""}
+${shader.containerHtml}      ${style === "illustrated" || style === "3d" ? `<canvas id="vf-canvas" width="${dim.width}" height="${dim.height}" data-layout-allow-overflow style="position:absolute;inset:0;width:100%;height:100%;opacity:0.88;z-index:1;${shaderConfig ? "background:transparent;" : ""}"></canvas>` : ""}
       <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam"><div class="vf-cam-viewport">
 ${sceneEls}
       </div></div></div></div>
@@ -404,8 +412,9 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     const durMs = hasInOut
       ? Math.max(1, s.out_ms - s.in_ms)
       : sceneMs(s);
-    const startS = (startMs / 1000).toFixed(2);
-    const durS = (durMs / 1000).toFixed(2);
+    const startS = (startMs / 1000).toFixed(3);
+    const durS = (durMs / 1000).toFixed(3);
+    const audioDurS = Math.max(0.05, durMs / 1000 - 0.01).toFixed(3);
     currentTimeMs = Math.max(currentTimeMs + durMs, startMs + durMs);
 
     let stagedAudio = null;
@@ -428,6 +437,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       script: s.tts_script || (isDialogueScene(s) ? dialogueCombinedScript(s) : "") || s.script || "",
       startS,
       durS,
+      audioDurS,
       startMs,
       durMs,
       stagedAudio,
@@ -441,7 +451,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
 
   const totalDurationS = (
     (Number.isFinite(manifest.audio_master_duration_ms) ? manifest.audio_master_duration_ms : currentTimeMs) / 1000
-  ).toFixed(2);
+  ).toFixed(3);
   let stagedMusic = null;
   const masterBed = manifest.audio_master_path || manifest.music;
   if (masterBed) {
@@ -452,7 +462,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
 
   const audioTags = sceneLayouts
     .filter((s) => s.stagedAudio)
-    .map((s) => `      <audio id="audio-${s.id}" src="${s.stagedAudio}" data-start="${s.startS}" data-duration="${s.durS}" data-track-index="10" data-volume="1"></audio>`)
+    .map((s) => `      <audio id="audio-${s.id}" src="${s.stagedAudio}" data-start="${s.startS}" data-duration="${s.audioDurS}" data-track-index="10" data-volume="1"></audio>`)
     .join("\n");
 
   const musicTag = stagedMusic

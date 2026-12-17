@@ -289,13 +289,14 @@ for (let i = 0; i < scenes.length; i++) {
       const r = tts({
         text: spokenText,
         tone,
+        provider: s.provider_assignments?.tts,
         prev_text: scenes[i - 1]?.tts_phonetic || scenes[i - 1]?.tts_script,
         next_text: scenes[i + 1]?.tts_phonetic || scenes[i + 1]?.tts_script,
         out_path: join(projDir, "audio", `${s.id}.mp3`),
         scene: s.id,
         est_seconds: s.duration_estimate_s ?? 4,
       });
-      const rawTimings = s.tts_phonetic && s.tts_script
+      const rawTimings = s.tts_script && r.word_timings?.length
         ? alignDisplayWords(s.tts_script, r.word_timings)
         : r.word_timings;
       s.duration_ms = r.duration_ms; // TTS-first write-back
