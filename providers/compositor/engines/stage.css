@@ -49,6 +49,7 @@
   width: 0;
   height: 0;
   overflow: visible;
+  z-index: 5;
 }
 
 .st-cam {
@@ -74,6 +75,7 @@
   position: absolute;
   inset: 0;
   bottom: var(--safe-bottom, 190px);
+  z-index: 20;
   pointer-events: none;
 }
 

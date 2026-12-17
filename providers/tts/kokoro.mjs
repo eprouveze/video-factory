@@ -64,6 +64,8 @@ export function trimDeadAir(inPath, outPath, { padStartMs = 80, padEndMs = 260 }
     "areverse",
     `adelay=${padStartMs}|${padStartMs}`,
     `apad=pad_dur=${padEndMs}ms`,
+    "aresample=24000",
+    "aformat=sample_fmts=s16p",
   ].join(",");
   execFileSync("ffmpeg", [
     "-nostdin", "-v", "error", "-y",

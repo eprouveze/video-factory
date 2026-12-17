@@ -27,6 +27,9 @@
       case "mr": return `top: 50%; right: ${padX}; transform: translateY(-50%);`;
       case "bl": return `bottom: ${padB}; left: ${padX};`;
       case "br": return `bottom: ${padB}; right: ${padX};`;
+      case "center": return isPortrait
+        ? "top: 56%; left: 50%; transform: translate(-50%, -50%);"
+        : "top: 57%; left: 50%; transform: translate(-50%, -50%);";
       default: return `bottom: ${isPortrait ? "136px" : "210px"}; right: ${padX};`;
     }
   }
@@ -105,7 +108,7 @@
     const gNodes = graphics.map((g, idx) => {
       const el = document.createElement("div");
       el.id = `vf-g-${idx}`;
-      el.className = `vf-graphic vf-g-${g.kind}${g.panel === false ? " no-panel" : ""}`;
+      el.className = `vf-graphic vf-g-${g.kind}${g.panel === false ? " no-panel" : ""} vf-slot-${g.slot || "br"}`;
       el.style.cssText = `position:absolute;z-index:25;opacity:0;${slotStyle(g.slot, isPortrait)}`;
       if (hud) hud.appendChild(el);
       return { g, el };
@@ -144,7 +147,7 @@
       if (capEl && words.length) {
         const curScene = (data.scenes || []).find((s) => t >= s.start && t < s.end);
         const sceneWords = curScene
-          ? words.filter((w) => w.end > curScene.start - 0.02 && w.start < curScene.end + 0.02)
+          ? words.filter((w) => (w.scene ? w.scene === curScene.id : (w.end > curScene.start && w.start < curScene.end - 0.001)))
           : [];
         if (!sceneWords.length) {
           capEl.style.opacity = "0";

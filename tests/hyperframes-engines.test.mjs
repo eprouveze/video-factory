@@ -158,3 +158,45 @@ test("templates/quick-explainer/manifest.json passes validate-manifest with zero
   assert.deepEqual(res.errors, []);
   assert.deepEqual(res.warnings, []);
 });
+
+test("hyperframes.mjs keeps stage above 3d canvas, includes scene on words, and scopes captions cleanly", async () => {
+  const { readFileSync } = await import("node:fs");
+  const mod = await import("../providers/compositor/hyperframes.mjs");
+  const css = readFileSync(join(ROOT, "providers/compositor/engines/stage.css"), "utf8");
+  assert.match(css, /\.st-cam-shake[\s\S]*z-index:\s*5;/);
+  assert.match(css, /\.st-hud[\s\S]*z-index:\s*20;/);
+
+  const vfg = readFileSync(join(ROOT, "providers/compositor/engines/vf-graphics.js"), "utf8");
+  assert.match(vfg, /case "center":/);
+  assert.match(vfg, /w\.scene \? w\.scene === curScene\.id/);
+
+  const dir = mkdtempSync(join(tmpdir(), "vf-scene-cap-"));
+  try {
+    const manifest = {
+      version: "1",
+      title: "Engine Test",
+      format: ["16:9"],
+      fps: 30,
+      compositor: "hyperframes",
+      compositor_style: "motion",
+      scenes: [
+        {
+          id: "s1",
+          title: "First",
+          duration_ms: 4000,
+          tts_script: "First scene runs.",
+          word_timings: [{ word: "First", start_ms: 0, end_ms: 400 }],
+          visual: { source: "code", component: "TitleCard", props: { headline: "A" } },
+          graphics: [{ kind: "tag", props: { text: "Center" } }],
+        },
+      ],
+    };
+    const bOut = join(dir, "build");
+    mod.generateHyperframesHtml(manifest, "16:9", dir, bOut);
+    const dataJs = readFileSync(join(bOut, "explainer-data.js"), "utf8");
+    assert.match(dataJs, /"scene": "s1"/);
+    assert.match(dataJs, /"slot": "center"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
