@@ -16,15 +16,18 @@
       .replace(/>/g, "&gt;");
   }
 
-  function slotStyle(slot) {
+  function slotStyle(slot, isPortrait) {
+    const padX = isPortrait ? "16px" : "56px";
+    const padT = isPortrait ? "16px" : "56px";
+    const padB = isPortrait ? "128px" : "200px";
     switch (slot) {
-      case "tl": return "top: 56px; left: 56px;";
-      case "tr": return "top: 56px; right: 56px;";
-      case "ml": return "top: 50%; left: 56px; transform: translateY(-50%);";
-      case "mr": return "top: 50%; right: 56px; transform: translateY(-50%);";
-      case "bl": return "bottom: 200px; left: 56px;";
-      case "br": return "bottom: 200px; right: 56px;";
-      default: return "bottom: 210px; right: 56px;";
+      case "tl": return `top: ${padT}; left: ${padX};`;
+      case "tr": return `top: ${padT}; right: ${padX};`;
+      case "ml": return `top: 50%; left: ${padX}; transform: translateY(-50%);`;
+      case "mr": return `top: 50%; right: ${padX}; transform: translateY(-50%);`;
+      case "bl": return `bottom: ${padB}; left: ${padX};`;
+      case "br": return `bottom: ${padB}; right: ${padX};`;
+      default: return `bottom: ${isPortrait ? "136px" : "210px"}; right: ${padX};`;
     }
   }
 
@@ -98,11 +101,12 @@
     const throughLine = data.through_line || null;
     const words = data.words || [];
 
+    const isPortrait = Number(data.height || 0) > Number(data.width || 0);
     const gNodes = graphics.map((g, idx) => {
       const el = document.createElement("div");
       el.id = `vf-g-${idx}`;
       el.className = `vf-graphic vf-g-${g.kind}${g.panel === false ? " no-panel" : ""}`;
-      el.style.cssText = `position:absolute;z-index:25;opacity:0;${slotStyle(g.slot)}`;
+      el.style.cssText = `position:absolute;z-index:25;opacity:0;${slotStyle(g.slot, isPortrait)}`;
       if (hud) hud.appendChild(el);
       return { g, el };
     });
@@ -119,11 +123,11 @@
           continue;
         }
         item.el.style.display = "block";
-        const enter = clamp((t - t0) / 0.35, 0, 1);
+        const enter = t0 <= 0.05 ? 1 : clamp((t - t0) / 0.35, 0, 1);
         const exit = t1 - t < 0.2 ? clamp((t1 - t) / 0.2, 0, 1) : 1;
         item.el.style.opacity = String(enter * exit);
         const title = g.title ? `<div class="vf-g-title">${esc(g.title)}</div>` : "";
-        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, clamp((t - t0) / 0.7, 0, 1));
+        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, t0 <= 0.05 && t === 0 ? 1 : clamp((t - t0) / 0.7, 0, 1));
       }
 
       // 2. Through-line corner device

@@ -57,7 +57,7 @@ test("manifest.schema.json supports compositor_style and validate-manifest allow
         tts_script: "Final line uses checklist.",
         duration_estimate_s: 4,
         visual: { source: "code", component: "CTA", props: { headline: "Ship it." } },
-        graphics: [{ kind: "checklist", anchor: "checklist", props: { items: ["Plan", "Ship"] } }],
+        graphics: [{ kind: "checklist", anchor: "Final", props: { items: ["Plan", "Ship"] } }],
       },
     ],
   };

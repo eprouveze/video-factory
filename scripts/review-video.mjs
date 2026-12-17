@@ -14,6 +14,7 @@ import { resolve, dirname, join, basename } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { checkClipLipSync } from "./lib/lipsync-gate.mjs";
+import { checkReadingTimeAndSafeZone, VERTICAL_SAFE_ZONE } from "./lib/reading-safezone.mjs";
 
 const MOTION_FPS = 2.0;
 const MOTION_W = 80;
@@ -293,6 +294,21 @@ function main() {
         }
       }
 
+      const rsErrors = checkReadingTimeAndSafeZone(manifestData, {
+        isMusic,
+        isDialogue: manifestData.mode === "dialogue",
+        rules: manifestData.rules ?? {},
+      });
+      for (const rse of rsErrors) {
+        issues.push({
+          timestamp: "00:00",
+          category: rse.gate.replace("-", "_"),
+          severity: "error",
+          message: `${rse.scene ? `Scene ${rse.scene}: ` : ""}${rse.message}`,
+        });
+        readabilityScore = Math.max(2.0, readabilityScore - 2.0);
+      }
+
       // Lip-sync verification for music-mode shots marked requires_lipsync
       const manifestDir = dirname(manifestPath);
       const vocalStemPath =
@@ -442,12 +458,16 @@ function main() {
   }
 
   const contactSheetPath = join(reviewDir, "contact-sheet-18.jpg");
+  const isPortrait = height > width && width > 0;
+  const tileW = isPortrait ? 180 : 320;
+  const tileH = isPortrait ? 320 : 180;
+  const safezoneSheetPath = join(reviewDir, "contact-sheet-18-safezone.jpg");
   try {
     execFileSync(
       "ffmpeg",
       [
         "-i", videoPath,
-        "-vf", `select='not(mod(n\\,max(1\\,trunc(${durationS}*30/18))))',scale=320:180,tile=6x3`,
+        "-vf", `select='not(mod(n\\,max(1\\,trunc(${durationS}*30/18))))',scale=${tileW}:${tileH}:force_original_aspect_ratio=decrease,pad=${tileW}:${tileH}:(ow-iw)/2:(oh-ih)/2,tile=6x3`,
         "-frames:v", "1",
         "-q:v", "2",
         contactSheetPath,
@@ -457,6 +477,35 @@ function main() {
     );
   } catch {
     // Optional contact sheet tiling
+  }
+
+  if (isPortrait) {
+    try {
+      const rxL = Math.round((VERTICAL_SAFE_ZONE.xMin / VERTICAL_SAFE_ZONE.width) * tileW);
+      const rxR = Math.round((VERTICAL_SAFE_ZONE.xMax / VERTICAL_SAFE_ZONE.width) * tileW);
+      const ryT = Math.round((VERTICAL_SAFE_ZONE.yMin / VERTICAL_SAFE_ZONE.height) * tileH);
+      const ryB = Math.round((VERTICAL_SAFE_ZONE.yMax / VERTICAL_SAFE_ZONE.height) * tileH);
+      const shade = [
+        `drawbox=x=0:y=0:w=${rxL}:h=ih:color=red@0.28:t=fill`,
+        `drawbox=x=${rxR}:y=0:w=${tileW - rxR}:h=ih:color=red@0.28:t=fill`,
+        `drawbox=x=${rxL}:y=0:w=${rxR - rxL}:h=${ryT}:color=red@0.28:t=fill`,
+        `drawbox=x=${rxL}:y=${ryB}:w=${rxR - rxL}:h=${tileH - ryB}:color=red@0.28:t=fill`,
+      ].join(",");
+      execFileSync(
+        "ffmpeg",
+        [
+          "-i", videoPath,
+          "-vf", `select='not(mod(n\\,max(1\\,trunc(${durationS}*30/18))))',scale=${tileW}:${tileH},${shade},tile=6x3`,
+          "-frames:v", "1",
+          "-q:v", "2",
+          safezoneSheetPath,
+          "-y",
+        ],
+        { stdio: "ignore" },
+      );
+    } catch {
+      // Optional 9:16 safe-zone shaded contact sheet
+    }
   }
 
   // 5. Hook Audit (First 3 seconds)
@@ -498,6 +547,7 @@ function main() {
     dimensions: `${width}x${height}`,
     review_dir: reviewDir,
     contact_sheet: existsSync(contactSheetPath) ? contactSheetPath : null,
+    ...(isPortrait && existsSync(safezoneSheetPath) ? { safezone_contact_sheet: safezoneSheetPath } : {}),
     liveliness,
     frame0,
     ...(lipsyncChecks.length ? { lipsync_checks: lipsyncChecks } : {}),

@@ -38,14 +38,14 @@ const good = () => ({
       id: "s1",
       tts_script:
         "Most AI video is generic. You forget it before the next scroll.",
-      duration_estimate_s: 4,
+      duration_estimate_s: 6,
       visual: {
         source: "code",
         component: "TitleCard",
         props: { headline: "Most AI video is slop." },
       },
       graphics: [
-        { kind: "strike", anchor: "forget", props: { text: "remembered" } },
+        { kind: "strike", anchor: "You", props: { text: "remembered" } },
       ],
     },
     {
@@ -65,7 +65,7 @@ const good = () => ({
     {
       id: "s3",
       tts_script: "Write the plan first. Then build every layer on purpose.",
-      duration_estimate_s: 4,
+      duration_estimate_s: 6,
       visual: {
         source: "code",
         component: "CTA",
@@ -74,7 +74,7 @@ const good = () => ({
       graphics: [
         {
           kind: "checklist",
-          anchor: "every layer",
+          anchor: "Then",
           props: { items: ["voice", "picture"] },
         },
       ],
@@ -101,10 +101,10 @@ test("hook: missing text, too long, or nothing on screen in the first second", (
   const c = good();
   c.scenes[0].visual = { source: "image", visual_brief: "a dark room" };
   c.scenes[0].graphics = [
-    { kind: "strike", anchor: "forget", props: {} },
+    { kind: "strike", anchor: "You", props: { text: "remembered" } },
     { kind: "tag", anchor: "generic", props: {} },
   ];
-  // both graphics enter after 1.0 s of a 4 s scene only if anchored late: "generic" is word 5 of 12
+  // both graphics enter after 1.0 s of a 6 s scene only if anchored late: "scroll" is the last word
   c.scenes[0].graphics[1].anchor = "scroll";
   assert.ok(gatesOf(c).includes("hook"));
 });

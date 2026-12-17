@@ -34,6 +34,27 @@ import {
 } from "./lib/manifest-lib.mjs";
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
 import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
+import {
+  TEXT_GRAPHIC_KINDS,
+  VERTICAL_SAFE_ZONE,
+  minReadingTimeMs,
+  extractGraphicText,
+  extractSceneCardText,
+  isSceneEndCard,
+  checkBoxInVerticalSafeZone,
+  checkReadingTimeAndSafeZone,
+} from "./lib/reading-safezone.mjs";
+
+export {
+  TEXT_GRAPHIC_KINDS,
+  VERTICAL_SAFE_ZONE,
+  minReadingTimeMs,
+  extractGraphicText,
+  extractSceneCardText,
+  isSceneEndCard,
+  checkBoxInVerticalSafeZone,
+  checkReadingTimeAndSafeZone,
+};
 
 export const GRAPHIC_KINDS = [
   "counter",
@@ -101,6 +122,8 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     min_graphic_kinds: 6,
     through_line: !isMusic && !isDialogue,
     graphic_per_sentence: !isMusic && !isDialogue,
+    reading_time: true,
+    safe_zone: true,
     ...(manifest.rules ?? {}),
   };
 
@@ -244,6 +267,9 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       });
 
     for (const g of s.graphics ?? []) {
+      if (rules.reading_time !== false && TEXT_GRAPHIC_KINDS.has(g.kind) && extractGraphicText(g)) {
+        continue;
+      }
       const left = sceneMs(s) - anchorMs(s, g);
       if (g.anchor && anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) >= 0 && left < 1000)
         warn("pacing", s.id, `graphic "${g.kind}" enters on "${g.anchor}" with ${Math.round(left)} ms left in the scene; anchor it earlier or it will not be read`);
@@ -354,6 +380,11 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
         `still treatment "${m(s)}" repeats from "${prev.id}"; never the same move twice in a row`,
       );
   });
+
+  // ── reading-time & 9:16 safe-zone ──────────────────────────────────────────────────
+  errors.push(
+    ...checkReadingTimeAndSafeZone(manifest, { isMusic, isDialogue, rules }),
+  );
 
   // ── generated text ─────────────────────────────────────────────────────────────────
   for (const s of scenes) {
