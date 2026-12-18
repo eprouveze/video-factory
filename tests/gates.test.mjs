@@ -457,3 +457,44 @@ test("registry: every list-price estimate names its source and the date it was r
       assert.ok([undefined, "second"].includes(a.est_unit), id);
     }
 });
+
+test("reading_time: a text card or graphic shown too briefly fails; a long hold passes", () => {
+  const m = good();
+  assert.ok(!gatesOf(m).includes("reading_time"));
+  m.scenes[0].duration_ms = 2500; // 2.0 s settled < 2.5 s floor
+  assert.ok(gatesOf(m).includes("reading_time"));
+  const g = good();
+  g.scenes[0].duration_ms = 4000;
+  g.scenes[0].graphics[0].props.text = "one two three four five six seven eight nine ten eleven twelve";
+  assert.ok(gatesOf(g).includes("reading_time")); // 12 words need 5 s
+});
+
+test("reading_time: a multi-line end card needs 3.5 s settled", () => {
+  const m = good();
+  m.scenes[2].visual.props = { headline: "Plan first.", sub: "Then build." };
+  m.scenes[2].duration_ms = 3500; // 3.0 s settled
+  m.scenes[2].graphics = []; m.scenes[2].stillness = "card holds alone";
+  assert.ok(gatesOf(m).includes("reading_time"));
+  m.scenes[2].duration_ms = 4200;
+  assert.ok(!gatesOf(m).includes("reading_time"));
+});
+
+test("safe_zone: 9:16 text left of x=120 fails; 16:9 is exempt", () => {
+  const m = good();
+  m.format = ["9:16"];
+  m.scenes[0].visual.props.x = 60;
+  assert.ok(gatesOf(m).includes("safe_zone"));
+  m.scenes[0].visual.props.x = 140;
+  assert.ok(!gatesOf(m).includes("safe_zone"));
+  m.format = ["16:9"];
+  m.scenes[0].visual.props.x = 60;
+  assert.ok(!gatesOf(m).includes("safe_zone"));
+});
+
+test("reading_time: an estimated (not yet measured) duration only warns", () => {
+  const m = good();
+  m.scenes[0].duration_estimate_s = 2.5;
+  const r = validate(m);
+  assert.ok(!r.errors.some((e) => e.gate === "reading_time"));
+  assert.ok(r.warnings.some((e) => e.gate === "reading_time"));
+});

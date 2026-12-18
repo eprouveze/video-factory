@@ -33,6 +33,7 @@ import {
   estimateCost,
 } from "./lib/manifest-lib.mjs";
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
+import { requiredHoldMs, ENTRY_SETTLE_MS, END_CARD_MIN_HOLD_MS, textLines, wordCount, safeZoneViolations } from "./lib/readability.mjs";
 import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
 import {
   TEXT_GRAPHIC_KINDS,
@@ -288,6 +289,43 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
         `${(gap / 1000).toFixed(1)} s with nothing new on screen (limit ${rules.max_static_ms / 1000} s)`,
       );
   }
+
+  // ── reading time & tall-phone safe zone ────────────────────────────────────────────
+  const tall = (manifest.format ?? []).includes("9:16");
+  scenes.forEach((s, si) => {
+    const v = s.visual ?? {};
+    const ms = sceneMs(s);
+    // Pre-audio plans only carry duration_estimate_s, which real audio replaces: a short hold
+    // there is a warning. Once the duration is measured (duration_ms / in_ms+out_ms), it is an error.
+    const measured = s.duration_ms != null || (s.in_ms != null && s.out_ms != null);
+    const flag = measured ? err : warn;
+    const check = (label, lines, heldMs) => {
+      const words = lines.reduce((n, t) => n + wordCount(t), 0);
+      if (!words) return;
+      const need = requiredHoldMs(words);
+      const settled = heldMs - ENTRY_SETTLE_MS;
+      if (settled < need)
+        flag("reading_time", s.id, `${label} (${words} words) is readable for ${Math.round(settled)} ms after it settles; needs ${need} ms`);
+    };
+    if (v.source === "code") {
+      const lines = textLines(v.props);
+      check("text card", lines, ms);
+      if (si === scenes.length - 1 && lines.length > 1 && (ms - ENTRY_SETTLE_MS) < END_CARD_MIN_HOLD_MS)
+        flag("reading_time", s.id, `multi-line end card holds ${Math.round(ms - ENTRY_SETTLE_MS)} ms after it settles; needs ${END_CARD_MIN_HOLD_MS} ms`);
+    }
+    for (const g of s.graphics ?? []) {
+      if (!g.anchor || anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) < 0) continue;
+      const held = Math.min(g.hold_ms ?? Infinity, ms - anchorMs(s, g));
+      check(`graphic "${g.kind}"`, textLines(g.props).concat(g.title ? [g.title] : []), held);
+    }
+    if (tall) {
+      for (const bad of safeZoneViolations(v.props))
+        err("safe_zone", s.id, `9:16 text card outside the safe zone (x 120..960, y 260..1440): ${bad}`);
+      for (const g of s.graphics ?? [])
+        for (const bad of safeZoneViolations(g.props))
+          err("safe_zone", s.id, `9:16 graphic "${g.kind}" outside the safe zone (x 120..960, y 260..1440): ${bad}`);
+    }
+  });
 
   // ── variety ────────────────────────────────────────────────────────────────────────
   for (let i = 2; i < kindSeq.length; i++)
