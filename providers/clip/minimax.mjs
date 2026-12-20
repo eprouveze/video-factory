@@ -12,6 +12,7 @@
 //   - ref_images[] side > 5760px or aspect ratio outside [0.4, 2.5]
 //   - ref_audio[] non-.wav files
 //   - ref_videos[] >3 files, non-.mp4/.mov, >50 MB, clip duration outside [2, 15] s, or total >15 s
+// Billing: ref_videos[] bill input + output seconds (8 s ref + 6 s clip = 14 s billed, ~2.3x); first_frame/ref_images bill output only.
 // Key from env MINIMAX_API_KEY or config MINIMAX_API_KEY (Authorization: Bearer header), never CLI args.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
 import { dirname, resolve, join, extname } from "node:path";
