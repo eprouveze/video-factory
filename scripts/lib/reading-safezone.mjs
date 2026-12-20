@@ -64,14 +64,15 @@ export function extractSceneCardText(scene) {
   const v = scene?.visual ?? {};
   const p = v.props ?? {};
   const parts = [];
-  if (typeof v.overlay === "string" && v.overlay.trim()) parts.push(v.overlay.trim());
-  if (v.source === "code") {
-    for (const k of ["eyebrow", "headline", "value", "label", "subtext", "quote"]) {
-      if (p[k] != null && String(p[k]).trim()) parts.push(String(p[k]).trim());
-    }
-    for (const k of ["title", "subtitle"]) {
-      if (typeof v[k] === "string" && v[k].trim()) parts.push(v[k].trim());
-    }
+  for (const k of ["overlay", "title", "subtitle"]) {
+    if (typeof v[k] === "string" && v[k].trim()) parts.push(v[k].trim());
+  }
+  const propKeys =
+    v.source === "code"
+      ? ["overlay", "title", "subtitle", "eyebrow", "headline", "value", "label", "subtext", "quote"]
+      : ["overlay", "title", "subtitle"];
+  for (const k of propKeys) {
+    if (p[k] != null && String(p[k]).trim()) parts.push(String(p[k]).trim());
   }
   return parts.join(" ").trim();
 }
@@ -80,10 +81,26 @@ export function isSceneEndCard(scene, index, totalScenes) {
   const v = scene?.visual ?? {};
   const p = v.props ?? {};
   if (v.component === "CTA" || scene?.is_end_card === true) return true;
-  if (index === totalScenes - 1 && v.source === "code") {
-    if (p.subtext) return true;
-    if (p.value != null && p.label) return true;
-    if (/\n/.test(String(p.headline ?? ""))) return true;
+  if (index === totalScenes - 1) {
+    const textFields = [
+      v.overlay,
+      v.title,
+      v.subtitle,
+      p.overlay,
+      p.title,
+      p.subtitle,
+      p.headline,
+      p.label,
+      p.subtext,
+      p.quote,
+    ];
+    if (textFields.some((val) => typeof val === "string" && /\r?\n/.test(val.trim()))) {
+      return true;
+    }
+    if (v.source === "code") {
+      if (p.subtext) return true;
+      if (p.value != null && p.label) return true;
+    }
   }
   return false;
 }
@@ -107,49 +124,64 @@ function collectBoxCandidates(obj, label) {
 }
 
 export function checkBoxInVerticalSafeZone(box, zone = VERTICAL_SAFE_ZONE) {
-  const x0 =
-    typeof box.x === "number"
-      ? box.x
-      : typeof box.left === "number"
-        ? box.left
-        : null;
-  const x1 =
-    typeof box.right === "number"
-      ? box.right
-      : x0 != null && typeof box.width === "number"
-        ? x0 + box.width
-        : x0;
-  const y0 =
-    typeof box.y === "number"
-      ? box.y
-      : typeof box.top === "number"
-        ? box.top
-        : null;
-  const y1 =
-    typeof box.bottom === "number"
-      ? box.bottom
-      : y0 != null && typeof box.height === "number"
-        ? y0 + box.height
-        : y0;
   const bad = [];
+  const hasX = Number.isFinite(box.x);
+  const hasLeft = Number.isFinite(box.left);
+  const hasRight = Number.isFinite(box.right);
+  const hasW = Number.isFinite(box.width);
+  if (hasW && box.width < 0) bad.push(`invalid negative width=${box.width}`);
+  if (hasX && hasLeft && box.x !== box.left) {
+    bad.push(`inconsistent x=${box.x} and left=${box.left}`);
+  }
+  const startX = hasX ? box.x : hasLeft ? box.left : null;
+  if (startX != null && hasRight && startX > box.right) {
+    bad.push(`inconsistent horizontal bounds (${startX} > right=${box.right})`);
+  }
+  if (startX != null && hasRight && hasW && Math.abs((box.right - startX) - box.width) > 1) {
+    bad.push(`inconsistent horizontal bounds (x=${startX}, width=${box.width}, right=${box.right})`);
+  }
+  const x0 = startX != null ? startX : hasRight && hasW ? box.right - box.width : null;
+  const x1 = hasRight ? box.right : x0 != null && hasW ? x0 + box.width : x0;
+
+  const hasY = Number.isFinite(box.y);
+  const hasTop = Number.isFinite(box.top);
+  const hasBottom = Number.isFinite(box.bottom);
+  const hasH = Number.isFinite(box.height);
+  if (hasH && box.height < 0) bad.push(`invalid negative height=${box.height}`);
+  if (hasY && hasTop && box.y !== box.top) {
+    bad.push(`inconsistent y=${box.y} and top=${box.top}`);
+  }
+  const startY = hasY ? box.y : hasTop ? box.top : null;
+  if (startY != null && hasBottom && startY > box.bottom) {
+    bad.push(`inconsistent vertical bounds (${startY} > bottom=${box.bottom})`);
+  }
+  if (startY != null && hasBottom && hasH && Math.abs((box.bottom - startY) - box.height) > 1) {
+    bad.push(`inconsistent vertical bounds (y=${startY}, height=${box.height}, bottom=${box.bottom})`);
+  }
+  const y0 = startY != null ? startY : hasBottom && hasH ? box.bottom - box.height : null;
+  const y1 = hasBottom ? box.bottom : y0 != null && hasH ? y0 + box.height : y0;
+
   if (x0 != null && x0 < zone.xMin) bad.push(`x=${x0} < ${zone.xMin}`);
+  if (x0 != null && x0 > zone.xMax) bad.push(`x=${x0} > ${zone.xMax}`);
+  if (x1 != null && x1 < zone.xMin) bad.push(`right=${x1} < ${zone.xMin}`);
   if (x1 != null && x1 > zone.xMax) bad.push(`right=${x1} > ${zone.xMax}`);
   if (y0 != null && y0 < zone.yMin) bad.push(`y=${y0} < ${zone.yMin}`);
+  if (y0 != null && y0 > zone.yMax) bad.push(`y=${y0} > ${zone.yMax}`);
+  if (y1 != null && y1 < zone.yMin) bad.push(`bottom=${y1} < ${zone.yMin}`);
   if (y1 != null && y1 > zone.yMax) bad.push(`bottom=${y1} > ${zone.yMax}`);
   return bad;
 }
 
 export function checkReadingTimeAndSafeZone(
   manifest,
-  { isMusic = false, isDialogue = false, rules = {} } = {},
+  { rules = {} } = {},
 ) {
   const errors = [];
   const scenes = manifest?.scenes ?? [];
   const err = (gate, scene, message) => errors.push({ gate, scene, message });
 
-  if (!isMusic && !isDialogue && rules.reading_time !== false) {
+  if (rules.reading_time !== false) {
     scenes.forEach((s, idx) => {
-      if (s.run) return;
       const durMs = sceneMs(s);
       const cardText = extractSceneCardText(s);
       if (cardText) {
@@ -173,13 +205,20 @@ export function checkReadingTimeAndSafeZone(
         if (!TEXT_GRAPHIC_KINDS.has(g.kind)) continue;
         const gText = extractGraphicText(g);
         if (!gText) continue;
+        const hasScript = typeof s.tts_script === "string" && s.tts_script.trim().length > 0;
         if (
           g.anchor &&
+          hasScript &&
           anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) < 0
         ) {
           continue;
         }
-        const startOffset = g.anchor ? anchorMs(s, g) : 0;
+        const startOffset =
+          g.anchor && hasScript
+            ? anchorMs(s, g)
+            : Number.isFinite(g.offset_ms)
+              ? g.offset_ms
+              : 0;
         const leftMs = Math.max(0, durMs - startOffset);
         const visibleMs = Number.isFinite(g.hold_ms)
           ? Math.min(leftMs, g.hold_ms)
