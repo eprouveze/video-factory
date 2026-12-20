@@ -50,6 +50,10 @@ test("checkBoxInVerticalSafeZone derives start edges from right/width and bottom
 
   const mismatchSpan = checkBoxInVerticalSafeZone({ x: 200, width: 300, right: 700, y: 300, height: 200 });
   assert.ok(mismatchSpan.some((m) => /inconsistent horizontal bounds/.test(m)));
+
+  const nonFinite = checkBoxInVerticalSafeZone({ x: NaN, y: 300, width: Infinity, height: 200 });
+  assert.ok(nonFinite.some((m) => /non-finite x=NaN/.test(m)));
+  assert.ok(nonFinite.some((m) => /non-finite width=Infinity/.test(m)));
 });
 
 test("isSceneEndCard detects multi-line final cards across all supported text fields", () => {

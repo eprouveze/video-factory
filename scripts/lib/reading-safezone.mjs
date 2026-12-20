@@ -125,6 +125,11 @@ function collectBoxCandidates(obj, label) {
 
 export function checkBoxInVerticalSafeZone(box, zone = VERTICAL_SAFE_ZONE) {
   const bad = [];
+  for (const k of ["x", "y", "left", "right", "top", "bottom", "width", "height"]) {
+    if (box[k] !== undefined && (typeof box[k] !== "number" || !Number.isFinite(box[k]))) {
+      bad.push(`invalid non-finite ${k}=${String(box[k])}`);
+    }
+  }
   const hasX = Number.isFinite(box.x);
   const hasLeft = Number.isFinite(box.left);
   const hasRight = Number.isFinite(box.right);

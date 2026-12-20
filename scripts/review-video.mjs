@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { resolve, dirname, join, basename } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { cutFrames } from "./lib/anchors.mjs";
+import { cutFrames, sceneFrameRange } from "./lib/anchors.mjs";
 import { checkClipLipSync } from "./lib/lipsync-gate.mjs";
 import { checkReadingTimeAndSafeZone, VERTICAL_SAFE_ZONE } from "./lib/reading-safezone.mjs";
 
@@ -405,10 +405,13 @@ function main() {
           try {
             tmpDir = mkdtempSync(join(tmpdir(), "vf-lipsync-"));
             for (const { s, idx } of lipsyncScenes) {
-              const prevFrame = idx === 0 ? 0 : cuts[idx - 1].frame;
-              const endFrame = cuts[idx].frame;
-              const startS = prevFrame / fps;
-              const durS = Math.max(0, (endFrame - prevFrame) / fps);
+              const { startFrame, endFrame } = sceneFrameRange(
+                s,
+                idx === 0 ? 0 : cuts[idx - 1].frame,
+                fps,
+              );
+              const startS = startFrame / fps;
+              const durS = Math.max(0, (endFrame - startFrame) / fps);
               const sec = Math.floor(startS);
               const ts = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 
@@ -722,10 +725,11 @@ function main() {
     ...issues.filter((iss) => iss.severity === "error"),
     ...issues.filter((iss) => iss.severity !== "error"),
   ];
+  const errorCount = orderedIssues.filter((iss) => iss.severity === "error").length;
   const overallScore = parseFloat(
     ((hookScore + readabilityScore + motionScore + varietyScore) / 4).toFixed(1),
   );
-  const passed = overallScore >= 8.0 && !orderedIssues.some((iss) => iss.severity === "error");
+  const passed = overallScore >= 8.0 && errorCount === 0;
 
   const result = {
     video_path: videoPath,
@@ -745,7 +749,7 @@ function main() {
       overall: overallScore,
     },
     passed,
-    issues: orderedIssues.slice(0, 6),
+    issues: orderedIssues.slice(0, Math.max(6, errorCount)),
     stills_count: stills.length,
   };
 
