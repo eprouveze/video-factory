@@ -11,6 +11,7 @@ import {
 import { components } from "./components";
 import { Captions } from "./Captions";
 import { GraphicsLayer } from "./Graphics";
+import { isMediaVisualSource, resolveVisualRenderer } from "./visual-routing.mjs";
 
 // Assets are staged into remotion/public/<project>/... by the compositor adapter,
 // so they resolve via staticFile. Code-source scenes need no asset (the zero-key path).
@@ -176,16 +177,14 @@ const TechTestPlaceholder = ({ scene }: any) => {
 export const Scene = ({ scene, brand, mode }: any) => {
   const v = scene.visual ?? {};
   const bg = brand?.palette?.[0] ?? "#0b0b0f";
-  const hasMedia = !!v.asset && (v.source === "image" || v.source === "clip");
+  const hasMedia = !!v.asset && isMediaVisualSource(v.source);
   const isMusic = mode === "music";
 
+  const visualKind = resolveVisualRenderer(scene, { mode });
   let visual: any;
-  if (v.source === "placeholder") {
-    if (!scene.tech_test_placeholder) {
-      throw new Error(`Scene ${scene.id}: placeholder requires tech_test_placeholder=true`);
-    }
+  if (visualKind === "placeholder") {
     visual = <TechTestPlaceholder scene={scene} />;
-  } else if (v.source === "code") {
+  } else if (visualKind === "code") {
     // pass the narration as a default body; let the agent's props (headline/subtext/
     // eyebrow/value/label/bg/accent) override. Do NOT pass scene.title — it's an
     // internal label, not on-screen copy.
@@ -199,7 +198,7 @@ export const Scene = ({ scene, brand, mode }: any) => {
     ) : (
       card
     );
-  } else if (v.asset && v.source === "image") {
+  } else if (visualKind === "ken_burns") {
     visual = (
       <KenBurns
         src={asset(v.asset)}
@@ -209,7 +208,7 @@ export const Scene = ({ scene, brand, mode }: any) => {
         position={v.objectPosition}
       />
     );
-  } else if (v.asset) {
+  } else if (visualKind === "video") {
     visual = (
       <OffthreadVideo
         src={asset(v.asset)}
@@ -217,8 +216,6 @@ export const Scene = ({ scene, brand, mode }: any) => {
         style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     );
-  } else if (isMusic) {
-    throw new Error(`Scene ${scene.id}: missing visual.asset in music mode (title-card substitution forbidden)`);
   } else {
     // Degrade gracefully: no produced asset yet → title-card fallback.
     const C = components.TitleCard;
