@@ -176,11 +176,26 @@ export function checkFrame0(videoPath, pngPath) {
   const m = mean.map((x) => x / n);
   const sd = sq.map((x, c) => Math.sqrt(Math.max(0, x / n - m[c] * m[c])));
   let png = null;
+  let pngError = false;
   if (pngPath) {
     const out = spawnSync("ffmpeg", ["-v", "error", "-y", "-i", videoPath, "-frames:v", "1", pngPath]);
-    if (out.status === 0) png = pngPath;
+    if (out.status === 0 && existsSync(pngPath) && statSync(pngPath).size > 0) {
+      png = pngPath;
+    } else {
+      pngError = true;
+    }
   }
-  return { ...evaluateFrame0(m, sd), frame0_png: png };
+  const ev = evaluateFrame0(m, sd);
+  if (pngError) {
+    return {
+      ...ev,
+      passed: false,
+      png_error: true,
+      detail: `${ev.detail}; failed to write frame0 thumbnail (${pngPath})`,
+      frame0_png: null,
+    };
+  }
+  return { ...ev, frame0_png: png };
 }
 
 function main() {
@@ -189,7 +204,8 @@ function main() {
     process.stderr.write(
       "Usage: node scripts/review-video.mjs <video-path> [--manifest <manifest-path>] [--json] [--strict]\n",
     );
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   const jsonOutput = args.includes("--json");
@@ -197,13 +213,15 @@ function main() {
   const manifestIdx = args.indexOf("--manifest");
   if (manifestIdx >= 0 && (!args[manifestIdx + 1] || args[manifestIdx + 1].startsWith("-"))) {
     process.stderr.write("Error: --manifest requires a path\n");
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const manifestPath = manifestIdx >= 0 ? resolve(args[manifestIdx + 1]) : null;
   const vocalIdx = args.indexOf("--vocal-stem");
   if (vocalIdx >= 0 && (!args[vocalIdx + 1] || args[vocalIdx + 1].startsWith("-"))) {
     process.stderr.write("Error: --vocal-stem requires a path\n");
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const vocalStemArg = vocalIdx >= 0 ? resolve(args[vocalIdx + 1]) : null;
 
@@ -215,19 +233,22 @@ function main() {
   );
   if (!videoArg) {
     process.stderr.write("Error: Missing video-path\n");
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   const videoPath = resolve(videoArg);
   if (!existsSync(videoPath)) {
     process.stderr.write(`Error: Video not found at ${videoPath}\n`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
 
   const videoDir = dirname(videoPath);
   const videoName = basename(videoPath, ".mp4");
-  const reviewDir = join(videoDir, `${videoName}-review`);
-  mkdirSync(reviewDir, { recursive: true });
+  const reviewBaseDir = join(videoDir, `${videoName}-review`);
+  mkdirSync(reviewBaseDir, { recursive: true });
+  const reviewDir = mkdtempSync(join(reviewBaseDir, "run-"));
 
   // 1. ffprobe technical metadata
   const probeRaw = execFileSync(
@@ -296,28 +317,123 @@ function main() {
         }
         const scenes = manifestData.scenes || [];
         const isMusic = manifestData.mode === "music";
-        const fps = Number.isFinite(manifestData.fps) && manifestData.fps > 0 ? manifestData.fps : 30;
-        const cuts = cutFrames({ ...manifestData, fps, scenes });
-        const expectedDurationMs =
-          manifestData.audio_master_duration_ms != null
+
+        let timingValid = true;
+        const markTimingError = (msg) => {
+          timingValid = false;
+          issues.push({
+            timestamp: "00:00",
+            category: "manifest",
+            severity: "error",
+            message: msg,
+          });
+          readabilityScore = Math.max(0, readabilityScore - 3.0);
+        };
+
+        let fps = 30;
+        if (manifestData.fps !== undefined) {
+          if (typeof manifestData.fps !== "number" || !Number.isFinite(manifestData.fps) || manifestData.fps <= 0) {
+            markTimingError(`Invalid manifest.fps: ${String(manifestData.fps)} (must be finite > 0)`);
+          } else {
+            fps = manifestData.fps;
+          }
+        }
+
+        const hasMasterDuration = manifestData.audio_master_duration_ms !== undefined;
+        if (hasMasterDuration) {
+          if (
+            typeof manifestData.audio_master_duration_ms !== "number" ||
+            !Number.isFinite(manifestData.audio_master_duration_ms) ||
+            manifestData.audio_master_duration_ms <= 0
+          ) {
+            markTimingError(
+              `Invalid manifest.audio_master_duration_ms: ${String(manifestData.audio_master_duration_ms)} (must be finite > 0)`,
+            );
+          }
+        }
+
+        if (scenes.length === 0 && !hasMasterDuration) {
+          markTimingError("Manifest must contain a non-empty scenes array or a valid audio_master_duration_ms");
+        }
+
+        for (const s of scenes) {
+          const hasIn = s.in_ms !== undefined && s.in_ms !== null;
+          const hasOut = s.out_ms !== undefined && s.out_ms !== null;
+          if (hasIn !== hasOut) {
+            markTimingError(`Scene ${s.id}: in_ms and out_ms must both be provided`);
+          } else if (hasIn && hasOut) {
+            if (typeof s.in_ms !== "number" || !Number.isFinite(s.in_ms) || s.in_ms < 0) {
+              markTimingError(`Scene ${s.id}: invalid in_ms=${String(s.in_ms)} (must be finite >= 0)`);
+            }
+            if (typeof s.out_ms !== "number" || !Number.isFinite(s.out_ms) || s.out_ms <= s.in_ms) {
+              markTimingError(`Scene ${s.id}: invalid out_ms=${String(s.out_ms)} (must be finite > in_ms)`);
+            }
+          }
+          if (s.duration_ms !== undefined && s.duration_ms !== null) {
+            if (typeof s.duration_ms !== "number" || !Number.isFinite(s.duration_ms) || s.duration_ms <= 0) {
+              markTimingError(`Scene ${s.id}: invalid duration_ms=${String(s.duration_ms)} (must be finite > 0)`);
+            } else if (
+              hasIn &&
+              hasOut &&
+              Number.isFinite(s.in_ms) &&
+              Number.isFinite(s.out_ms) &&
+              Math.abs((s.out_ms - s.in_ms) - s.duration_ms) > 1
+            ) {
+              markTimingError(
+                `Scene ${s.id}: conflicting duration_ms=${s.duration_ms} vs in_ms/out_ms span (${s.out_ms - s.in_ms}ms)`,
+              );
+            }
+          }
+          if (s.duration_estimate_s !== undefined && s.duration_estimate_s !== null) {
+            if (
+              typeof s.duration_estimate_s !== "number" ||
+              !Number.isFinite(s.duration_estimate_s) ||
+              s.duration_estimate_s <= 0
+            ) {
+              markTimingError(
+                `Scene ${s.id}: invalid duration_estimate_s=${String(s.duration_estimate_s)} (must be finite > 0)`,
+              );
+            }
+          }
+        }
+
+        const cuts = timingValid ? cutFrames({ ...manifestData, fps, scenes }) : [];
+        const expectedDurationMs = timingValid
+          ? hasMasterDuration
             ? manifestData.audio_master_duration_ms
             : cuts.length > 0
               ? Math.round(cuts[cuts.length - 1].ms)
-              : null;
+              : null
+          : null;
 
-        if (expectedDurationMs != null) {
-          const maxDeltaMs = isMusic ? Math.ceil(1000 / fps) + 2 : 500;
-          const videoDeltaMs = Math.abs(videoDurationMs - expectedDurationMs);
-          const containerDeltaMs = Math.abs(durationMs - expectedDurationMs);
-          const maxContainerDeltaMs = isMusic ? maxDeltaMs + 45 : 500;
-          if (videoDeltaMs > maxDeltaMs || containerDeltaMs > maxContainerDeltaMs) {
+        if (timingValid) {
+          if (
+            !Number.isFinite(expectedDurationMs) ||
+            expectedDurationMs <= 0 ||
+            !Number.isFinite(videoDurationMs) ||
+            !Number.isFinite(durationMs)
+          ) {
             issues.push({
               timestamp: "00:00",
               category: "duration_fidelity",
               severity: "error",
-              message: `Duration fidelity violation: video stream is ${(videoDurationMs / 1000).toFixed(3)}s (container ${(durationMs / 1000).toFixed(3)}s) vs expected ${(expectedDurationMs / 1000).toFixed(3)}s (video delta ${videoDeltaMs}ms, container delta ${containerDeltaMs}ms)`,
+              message: `Duration fidelity check failed: invalid expected (${String(expectedDurationMs)}ms) or rendered (${String(videoDurationMs)}ms / ${String(durationMs)}ms) duration`,
             });
             motionScore -= 2.0;
+          } else {
+            const maxDeltaMs = isMusic ? Math.ceil(1000 / fps) + 2 : 500;
+            const videoDeltaMs = Math.abs(videoDurationMs - expectedDurationMs);
+            const containerDeltaMs = Math.abs(durationMs - expectedDurationMs);
+            const maxContainerDeltaMs = isMusic ? maxDeltaMs + 45 : 500;
+            if (videoDeltaMs > maxDeltaMs || containerDeltaMs > maxContainerDeltaMs) {
+              issues.push({
+                timestamp: "00:00",
+                category: "duration_fidelity",
+                severity: "error",
+                message: `Duration fidelity violation: video stream is ${(videoDurationMs / 1000).toFixed(3)}s (container ${(durationMs / 1000).toFixed(3)}s) vs expected ${(expectedDurationMs / 1000).toFixed(3)}s (video delta ${videoDeltaMs}ms, container delta ${containerDeltaMs}ms)`,
+              });
+              motionScore -= 2.0;
+            }
           }
         }
 
@@ -367,9 +483,9 @@ function main() {
         }
 
         const rsErrors = checkReadingTimeAndSafeZone(manifestData, {
-          isMusic,
-          isDialogue: manifestData.mode === "dialogue",
           rules: manifestData.rules ?? {},
+          renderedWidth: width,
+          renderedHeight: height,
         });
         for (const rse of rsErrors) {
           issues.push({
@@ -405,11 +521,8 @@ function main() {
           try {
             tmpDir = mkdtempSync(join(tmpdir(), "vf-lipsync-"));
             for (const { s, idx } of lipsyncScenes) {
-              const { startFrame, endFrame } = sceneFrameRange(
-                s,
-                idx === 0 ? 0 : cuts[idx - 1].frame,
-                fps,
-              );
+              const prevEndFrame = idx === 0 || !cuts[idx - 1] ? 0 : cuts[idx - 1].frame;
+              const { startFrame, endFrame } = sceneFrameRange(s, prevEndFrame, fps);
               const startS = startFrame / fps;
               const durS = Math.max(0, (endFrame - startFrame) / fps);
               const sec = Math.floor(startS);
@@ -493,10 +606,10 @@ function main() {
                   issues.push({
                     timestamp: ts,
                     category: "lipsync",
-                    severity: "warning",
+                    severity: "error",
                     message: `Scene ${s.id}: lip-sync gate failed (${ls.reasons.join("; ")})`,
                   });
-                  motionScore = Math.max(3.0, motionScore - 1.0);
+                  motionScore = Math.max(3.0, motionScore - 1.5);
                 }
               } catch (lsErr) {
                 lipsyncChecks.push({ scene: s.id, passed: false, unavailable: true, reasons: [lsErr.message] });
@@ -588,13 +701,13 @@ function main() {
     // Freezedetect completed or exited cleanly
   }
 
-  // 3b. Upper-canvas motion liveliness (masks bottom 20% caption band)
+  // 3b. Upper-canvas motion liveliness (masks bottom 20% caption band; hard gate)
   const liveliness = checkMotionLiveliness(videoPath, durationS);
   if (!liveliness.passed) {
     issues.push({
       timestamp: "00:00",
       category: "motion_liveliness",
-      severity: liveliness.error ? "error" : "warning",
+      severity: "error",
       message: liveliness.error
         ? `Upper-canvas motion liveliness unavailable: ${liveliness.detail}`
         : `Upper-canvas motion liveliness failed: ${liveliness.detail}`,
@@ -602,7 +715,7 @@ function main() {
     motionScore = Math.max(3.0, motionScore - (liveliness.error ? 2.0 : 1.5));
   }
 
-  // 4. Extract 18 timestamp-based Stills & 6x3 Contact Sheets (fps-independent)
+  // 4. Extract 18 timestamp-based Stills & 6x3 Contact Sheets (fps-independent, fresh runDir)
   const stills = [];
   const stillCount = 18;
   for (let i = 0; i < stillCount; i++) {
@@ -624,10 +737,22 @@ function main() {
         ],
         { stdio: "ignore" },
       );
-      stills.push({ index: i + 1, time_s: parseFloat(t.toFixed(2)), path: stillPath });
+      if (existsSync(stillPath) && statSync(stillPath).size > 0) {
+        stills.push({ index: i + 1, time_s: parseFloat(t.toFixed(2)), path: stillPath });
+      }
     } catch {
-      // Continue if single still frame capture fails
+      // Missing still is reported below as visual_evidence error
     }
+  }
+
+  if (durationS > 0 && stills.length < stillCount) {
+    issues.push({
+      timestamp: "00:00",
+      category: "visual_evidence",
+      severity: "error",
+      message: `Incomplete still extraction: generated ${stills.length}/${stillCount} timestamp stills`,
+    });
+    readabilityScore = Math.max(0, readabilityScore - 2.0);
   }
 
   const contactSheetPath = join(reviewDir, "contact-sheet-18.jpg");
@@ -635,6 +760,8 @@ function main() {
   const tileW = isPortrait ? 180 : 320;
   const tileH = isPortrait ? 320 : 180;
   const safezoneSheetPath = join(reviewDir, "contact-sheet-18-safezone.jpg");
+  let contactSheetOk = false;
+  let safezoneSheetOk = false;
   const stillInputs = stills.flatMap((st) => ["-i", st.path]);
   const concatFilter = stills.length > 0
     ? `${stills.map((_, i) => `[${i}:v]`).join("")}concat=n=${stills.length}:v=1:a=0,`
@@ -656,8 +783,9 @@ function main() {
         ],
         { stdio: "ignore" },
       );
+      contactSheetOk = existsSync(contactSheetPath) && statSync(contactSheetPath).size > 0;
     } catch {
-      // Optional contact sheet tiling
+      contactSheetOk = false;
     }
 
     if (isPortrait) {
@@ -685,10 +813,30 @@ function main() {
           ],
           { stdio: "ignore" },
         );
+        safezoneSheetOk = existsSync(safezoneSheetPath) && statSync(safezoneSheetPath).size > 0;
       } catch {
-        // Optional 9:16 safe-zone shaded contact sheet
+        safezoneSheetOk = false;
       }
     }
+  }
+
+  if (durationS > 0 && !contactSheetOk) {
+    issues.push({
+      timestamp: "00:00",
+      category: "visual_evidence",
+      severity: "error",
+      message: "Failed to generate fresh 18-frame contact sheet",
+    });
+    readabilityScore = Math.max(0, readabilityScore - 2.0);
+  }
+  if (durationS > 0 && isPortrait && !safezoneSheetOk) {
+    issues.push({
+      timestamp: "00:00",
+      category: "visual_evidence",
+      severity: "error",
+      message: "Failed to generate fresh 9:16 safe-zone contact sheet",
+    });
+    readabilityScore = Math.max(0, readabilityScore - 2.0);
   }
 
   // 5. Hook Audit (First 3 seconds)
@@ -736,8 +884,8 @@ function main() {
     duration_s: durationS,
     dimensions: `${width}x${height}`,
     review_dir: reviewDir,
-    contact_sheet: existsSync(contactSheetPath) ? contactSheetPath : null,
-    ...(isPortrait && existsSync(safezoneSheetPath) ? { safezone_contact_sheet: safezoneSheetPath } : {}),
+    contact_sheet: contactSheetOk ? contactSheetPath : null,
+    ...(isPortrait && safezoneSheetOk ? { safezone_contact_sheet: safezoneSheetPath } : {}),
     liveliness,
     frame0,
     ...(lipsyncChecks.length ? { lipsync_checks: lipsyncChecks } : {}),
@@ -758,9 +906,9 @@ function main() {
   } else {
     process.stdout.write(`\n=== VIDEO REVIEW AUDIT: ${basename(videoPath)} ===\n`);
     process.stdout.write(`Duration: ${durationS.toFixed(2)}s | Resolution: ${width}x${height} | Stills: ${stills.length}\n`);
-    process.stdout.write(`Liveliness: ${liveliness.passed ? "PASS" : "WARN"} (${liveliness.detail})\n`);
+    process.stdout.write(`Liveliness: ${liveliness.passed ? "PASS" : "FAIL"} (${liveliness.detail})\n`);
     process.stdout.write(`Frame 0: ${frame0.passed ? "PASS" : "FAIL"} (${frame0.detail}) | read ${frame0.frame0_png || "frame0.png"} as the thumbnail\n`);
-    process.stdout.write(`Contact Sheet: ${result.contact_sheet || "generated"}\n\n`);
+    process.stdout.write(`Contact Sheet: ${result.contact_sheet || "missing"}\n\n`);
     process.stdout.write(`Scores:\n`);
     process.stdout.write(`  - Hook (0-3s):    ${result.scores.hook.toFixed(1)}/10\n`);
     process.stdout.write(`  - Readability:    ${result.scores.readability.toFixed(1)}/10\n`);
@@ -780,7 +928,7 @@ function main() {
     }
   }
 
-  process.exit(!frame0.passed || (strict && !passed) ? 1 : 0);
+  process.exitCode = !frame0.passed || (strict && !passed) ? 1 : 0;
 }
 
 function isDirectExecution() {

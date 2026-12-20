@@ -5,12 +5,14 @@ import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { sceneMs, sceneFrameRange } from "../scripts/lib/anchors.mjs";
+import { checkClipLipSync } from "../scripts/lib/lipsync-gate.mjs";
 import {
   checkBoxInVerticalSafeZone,
   checkReadingTimeAndSafeZone,
   isSceneEndCard,
 } from "../scripts/lib/reading-safezone.mjs";
-import { checkMotionLiveliness } from "../scripts/review-video.mjs";
+import { checkFrame0, checkMotionLiveliness } from "../scripts/review-video.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const REVIEW = join(ROOT, "scripts/review-video.mjs");
@@ -403,6 +405,174 @@ test("contact sheets cover the full duration across 24, 30, and 60 fps", { skip:
       }
       assert.ok(rSum / n > 180 && bSum / n < 80, `fps=${fps} last tile expected red, got R=${(rSum / n).toFixed(1)} B=${(bSum / n).toFixed(1)}`);
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sceneMs and sceneFrameRange both prefer in_ms/out_ms and conflicting duration_ms is rejected", () => {
+  const s = { id: "s1", duration_ms: 5000, in_ms: 0, out_ms: 1000 };
+  assert.equal(sceneMs(s), 1000);
+  assert.equal(sceneFrameRange(s, 0, 30).durationInFrames, 30);
+
+  const errs = checkReadingTimeAndSafeZone({ format: ["16:9"], scenes: [s] });
+  assert.ok(errs.some((e) => e.gate === "reading-time" && /conflicting scene timing/.test(e.message)));
+});
+
+test("isSceneEndCard detects separate title+subtitle fields and rejects negative timing values", () => {
+  const sc = { id: "end", visual: { source: "image", title: "Ready", subtitle: "Ship now" } };
+  assert.equal(isSceneEndCard(sc, 0, 1), true);
+  const shortEnd = checkReadingTimeAndSafeZone({
+    format: ["16:9"],
+    scenes: [{ ...sc, duration_ms: 3400 }],
+  });
+  assert.ok(shortEnd.some((e) => e.gate === "reading-time" && /end card/.test(e.message)));
+
+  const negTiming = checkReadingTimeAndSafeZone({
+    format: ["16:9"],
+    scenes: [
+      {
+        id: "s1",
+        duration_ms: 2000,
+        entry_ms: -500,
+        tts_script: "Hello world.",
+        visual: { source: "image", overlay: "Wait" },
+        graphics: [
+          { kind: "tag", anchor: "missingword", props: { text: "Oops" }, hold_ms: 100 },
+          { kind: "label", offset_ms: -300, entry_ms: -100, hold_ms: 0, props: { text: "Bad" } },
+        ],
+      },
+    ],
+  });
+  assert.ok(negTiming.some((e) => /invalid entry_ms=-500/.test(e.message)));
+  assert.ok(negTiming.some((e) => /anchor "missingword" not found/.test(e.message)));
+  assert.ok(negTiming.some((e) => /invalid offset_ms=-300/.test(e.message)));
+  assert.ok(negTiming.some((e) => /invalid entry_ms=-100/.test(e.message)));
+  assert.ok(negTiming.some((e) => /invalid hold_ms=0/.test(e.message)));
+});
+
+test("empty manifests and nonnumeric/non-positive durations fail --strict", { skip: !hasFfmpeg }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "vf-empty-"));
+  try {
+    const vid = makeVideo(join(dir, "ok.mp4"), { size: "1280x720", duration: 3 });
+    const cases = [
+      ["empty-obj.json", {}],
+      ["empty-scenes.json", { scenes: [] }],
+      ["nan-master.json", { audio_master_duration_ms: "invalid", scenes: [{ id: "s1", duration_ms: 3000 }] }],
+      ["bad-dur.json", { scenes: [{ id: "s1", duration_ms: "bad" }] }],
+      ["bad-span.json", { scenes: [{ id: "s1", in_ms: 1000, out_ms: 500 }] }],
+      ["conflict.json", { scenes: [{ id: "s1", duration_ms: 5000, in_ms: 0, out_ms: 1000 }] }],
+    ];
+    for (const [name, data] of cases) {
+      const p = join(dir, name);
+      writeFileSync(p, JSON.stringify(data));
+      const r = spawnSync("node", [REVIEW, vid, "--manifest", p, "--json", "--strict"], { encoding: "utf8" });
+      assert.equal(r.status, 1, `${name} should fail --strict`);
+      const j = JSON.parse(r.stdout);
+      assert.equal(j.passed, false, name);
+      assert.ok(j.issues.some((i) => i.severity === "error" && i.category === "manifest"), name);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("portrait renders enforce safe-zone without manifest.format and flag orientation conflicts", { skip: !hasFfmpeg }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "vf-orient-"));
+  try {
+    const port = makeVideo(join(dir, "port.mp4"), { size: "1080x1920", duration: 3 });
+    const noFmt = join(dir, "no-fmt.json");
+    writeFileSync(
+      noFmt,
+      JSON.stringify({ scenes: [{ id: "s1", duration_ms: 3000, visual: { source: "image", box: { x: 0, y: 400, width: 300, height: 200 } } }] }),
+    );
+    const rNoFmt = spawnSync("node", [REVIEW, port, "--manifest", noFmt, "--json", "--strict"], { encoding: "utf8" });
+    assert.equal(rNoFmt.status, 1);
+    assert.ok(JSON.parse(rNoFmt.stdout).issues.some((i) => i.category === "safe_zone" && i.severity === "error"));
+
+    const conflictFmt = join(dir, "conflict-fmt.json");
+    writeFileSync(
+      conflictFmt,
+      JSON.stringify({ format: ["16:9"], scenes: [{ id: "s1", duration_ms: 3000, visual: { source: "image" } }] }),
+    );
+    const rConflict = spawnSync("node", [REVIEW, port, "--manifest", conflictFmt, "--json", "--strict"], { encoding: "utf8" });
+    assert.equal(rConflict.status, 1);
+    assert.ok(JSON.parse(rConflict.stdout).issues.some((i) => i.category === "safe_zone" && /orientation conflict/.test(i.message)));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("truncated vocal stem fails checkClipLipSync and failed requires_lipsync fails --strict", { skip: !hasFfmpeg }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "vf-trunc-ls-"));
+  try {
+    const clip3 = makeVideo(join(dir, "clip3.mp4"), { size: "1280x720", duration: 3, audio: true });
+    const shortWav = join(dir, "short1.wav");
+    assert.equal(
+      spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=600:d=1", shortWav]).status,
+      0,
+    );
+    const truncRes = checkClipLipSync({ clipPath: clip3, audioPath: shortWav, offsetS: 0 });
+    assert.equal(truncRes.passed, false);
+    assert.equal(truncRes.unavailable, true);
+    assert.ok(truncRes.reasons.some((r) => /truncated/.test(r)));
+
+    const m = join(dir, "ls-fail.json");
+    writeFileSync(
+      m,
+      JSON.stringify({
+        mode: "music",
+        fps: 30,
+        audio_master_duration_ms: 3000,
+        scenes: [{ id: "s1", in_ms: 0, out_ms: 3000, requires_lipsync: true, visual: { source: "clip", asset: "clip3.mp4" } }],
+      }),
+    );
+    const r = spawnSync("node", [REVIEW, clip3, "--manifest", m, "--vocal-stem", shortWav, "--json", "--strict"], { encoding: "utf8" });
+    assert.equal(r.status, 1);
+    const j = JSON.parse(r.stdout);
+    assert.equal(j.passed, false);
+    assert.ok(j.issues.some((i) => i.category === "lipsync" && i.severity === "error"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("fresh per-run review_dir prevents stale artifacts, frame0 PNG failure errors, and static liveliness fails --strict", { skip: !hasFfmpeg }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "vf-fresh-"));
+  try {
+    const vid = makeVideo(join(dir, "vid.mp4"), { size: "1280x720", duration: 3 });
+    const r1 = JSON.parse(spawnSync("node", [REVIEW, vid, "--json"], { encoding: "utf8" }).stdout);
+    const r2 = JSON.parse(spawnSync("node", [REVIEW, vid, "--json"], { encoding: "utf8" }).stdout);
+    assert.notEqual(r1.review_dir, r2.review_dir);
+    assert.ok(r1.contact_sheet.startsWith(r1.review_dir));
+    assert.ok(r2.contact_sheet.startsWith(r2.review_dir));
+
+    const unwritable = join(dir, "no-such-dir", "frame0.png");
+    const f0 = checkFrame0(vid, unwritable);
+    assert.equal(f0.passed, false);
+    assert.equal(f0.frame0_png, null);
+    assert.equal(f0.png_error, true);
+
+    // 10s completely static test pattern (non-flat frame 0, 0 upper-canvas motion) must fail --strict
+    const framePng = join(dir, "static-frame.png");
+    assert.equal(
+      spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=30", "-frames:v", "1", framePng]).status,
+      0,
+    );
+    const staticVid = join(dir, "static10.mp4");
+    assert.equal(
+      spawnSync("ffmpeg", [
+        "-v", "error", "-y", "-loop", "1", "-i", framePng,
+        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+        "-t", "10", "-r", "30", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", staticVid,
+      ]).status,
+      0,
+    );
+    const rStatic = spawnSync("node", [REVIEW, staticVid, "--json", "--strict"], { encoding: "utf8" });
+    assert.equal(rStatic.status, 1);
+    const jStatic = JSON.parse(rStatic.stdout);
+    assert.equal(jStatic.liveliness.passed, false);
+    assert.ok(jStatic.issues.some((i) => i.category === "motion_liveliness" && i.severity === "error"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

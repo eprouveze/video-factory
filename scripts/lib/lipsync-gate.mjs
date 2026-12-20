@@ -155,6 +155,7 @@ export function extractVocalEnvelope(audioPath, { fps, frameCount, offsetS = 0 }
     ...(offsetS > 0 ? ["-ss", String(offsetS)] : []),
     "-i",
     abs,
+    ...(frameCount > 0 && fps > 0 ? ["-t", (frameCount / fps + 0.25).toFixed(4)] : []),
     "-vn",
     "-af",
     "highpass=f=300,lowpass=f=3400",
@@ -294,6 +295,30 @@ export function checkClipLipSync({
   }
 
   const rawEnv = extractVocalEnvelope(audioPath, { fps, frameCount: frames, offsetS });
+  const maxMissingFrames = Math.max(2, Math.ceil(fps * 0.1));
+  if (rawEnv.length < frames - maxMissingFrames) {
+    const metrics = {
+      clip: resolve(clipPath),
+      audio: resolve(audioPath),
+      fps: +fps.toFixed(3),
+      frames,
+      vocal_frames: rawEnv.length,
+      seconds: +(frames / fps).toFixed(2),
+      corr: null,
+      corr0: null,
+      lag_s: 0,
+      motion_range: 0,
+      vocal_active_ratio: 0,
+    };
+    const reason = `vocal stem truncated: decoded ${rawEnv.length} frames for ${frames}-frame shot (${(rawEnv.length / fps).toFixed(2)}s < ${(frames / fps).toFixed(2)}s)`;
+    return {
+      ...metrics,
+      passed: false,
+      unavailable: true,
+      reasons: [reason],
+      thresholds: { ...DEFAULT_LIPSYNC_THRESHOLDS, ...thresholds },
+    };
+  }
   const k = Math.min(series.length, rawEnv.length);
   const m = smooth3(series.slice(0, k));
   const env = smooth3(rawEnv.slice(0, k));
