@@ -44,8 +44,8 @@ export function anchorIndex(script, anchor, occurrence = 1) {
 }
 
 export const sceneMs = (s) => {
-  if (s.duration_ms != null) return s.duration_ms;
   if (s.in_ms != null && s.out_ms != null) return s.out_ms - s.in_ms;
+  if (s.duration_ms != null) return s.duration_ms;
   if (s.duration_estimate_s != null) return Math.round(s.duration_estimate_s * 1000);
   if (Array.isArray(s.dialogue) && s.dialogue.length) {
     let total = 0;

@@ -89,12 +89,17 @@ export function isSceneEndCard(scene, index, totalScenes) {
       p.overlay,
       p.title,
       p.subtitle,
+      p.eyebrow,
       p.headline,
+      p.value != null ? String(p.value) : "",
       p.label,
       p.subtext,
       p.quote,
     ];
-    if (textFields.some((val) => typeof val === "string" && /\r?\n/.test(val.trim()))) {
+    const nonEmpty = textFields
+      .map((val) => (typeof val === "string" ? val.trim() : ""))
+      .filter(Boolean);
+    if (nonEmpty.length >= 2 || nonEmpty.some((val) => /\r?\n/.test(val))) {
       return true;
     }
     if (v.source === "code") {
@@ -179,7 +184,7 @@ export function checkBoxInVerticalSafeZone(box, zone = VERTICAL_SAFE_ZONE) {
 
 export function checkReadingTimeAndSafeZone(
   manifest,
-  { rules = {} } = {},
+  { rules = {}, renderedWidth = null, renderedHeight = null } = {},
 ) {
   const errors = [];
   const scenes = manifest?.scenes ?? [];
@@ -187,11 +192,31 @@ export function checkReadingTimeAndSafeZone(
 
   if (rules.reading_time !== false) {
     scenes.forEach((s, idx) => {
+      if (
+        Number.isFinite(s.in_ms) &&
+        Number.isFinite(s.out_ms) &&
+        Number.isFinite(s.duration_ms) &&
+        Math.abs((s.out_ms - s.in_ms) - s.duration_ms) > 1
+      ) {
+        err(
+          "reading-time",
+          s.id,
+          `conflicting scene timing: duration_ms=${s.duration_ms} disagrees with in_ms/out_ms span (${s.out_ms - s.in_ms}ms)`,
+        );
+      }
       const durMs = sceneMs(s);
       const cardText = extractSceneCardText(s);
       if (cardText) {
         const endCard = isSceneEndCard(s, idx, scenes.length);
-        const entryMs = Number.isFinite(s.entry_ms) ? s.entry_ms : 400;
+        let entryMs = 400;
+        if (s.entry_ms !== undefined) {
+          if (typeof s.entry_ms !== "number" || !Number.isFinite(s.entry_ms) || s.entry_ms < 0) {
+            err("reading-time", s.id, `invalid entry_ms=${String(s.entry_ms)} (must be finite >= 0)`);
+            entryMs = 400;
+          } else {
+            entryMs = s.entry_ms;
+          }
+        }
         const reqMs = minReadingTimeMs(cardText, {
           isEndCard: endCard,
           entrySettleMs: entryMs,
@@ -211,24 +236,46 @@ export function checkReadingTimeAndSafeZone(
         const gText = extractGraphicText(g);
         if (!gText) continue;
         const hasScript = typeof s.tts_script === "string" && s.tts_script.trim().length > 0;
-        if (
-          g.anchor &&
-          hasScript &&
-          anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) < 0
-        ) {
-          continue;
+        let startOffset = 0;
+        if (g.anchor && hasScript) {
+          if (anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) < 0) {
+            err(
+              "reading-time",
+              s.id,
+              `graphic "${g.kind}" anchor "${g.anchor}" not found in tts_script`,
+            );
+            startOffset = 0;
+          } else {
+            startOffset = Math.max(0, anchorMs(s, g));
+          }
+        } else if (g.offset_ms !== undefined) {
+          if (typeof g.offset_ms !== "number" || !Number.isFinite(g.offset_ms) || g.offset_ms < 0) {
+            err("reading-time", s.id, `graphic "${g.kind}" has invalid offset_ms=${String(g.offset_ms)} (must be finite >= 0)`);
+            startOffset = 0;
+          } else {
+            startOffset = g.offset_ms;
+          }
         }
-        const startOffset =
-          g.anchor && hasScript
-            ? anchorMs(s, g)
-            : Number.isFinite(g.offset_ms)
-              ? g.offset_ms
-              : 0;
+        let entryMs = 300;
+        if (g.entry_ms !== undefined) {
+          if (typeof g.entry_ms !== "number" || !Number.isFinite(g.entry_ms) || g.entry_ms < 0) {
+            err("reading-time", s.id, `graphic "${g.kind}" has invalid entry_ms=${String(g.entry_ms)} (must be finite >= 0)`);
+            entryMs = 300;
+          } else {
+            entryMs = g.entry_ms;
+          }
+        }
+        let holdCap = Infinity;
+        if (g.hold_ms !== undefined) {
+          if (typeof g.hold_ms !== "number" || !Number.isFinite(g.hold_ms) || g.hold_ms <= 0) {
+            err("reading-time", s.id, `graphic "${g.kind}" has invalid hold_ms=${String(g.hold_ms)} (must be finite > 0)`);
+            holdCap = 0;
+          } else {
+            holdCap = g.hold_ms;
+          }
+        }
         const leftMs = Math.max(0, durMs - startOffset);
-        const visibleMs = Number.isFinite(g.hold_ms)
-          ? Math.min(leftMs, g.hold_ms)
-          : leftMs;
-        const entryMs = Number.isFinite(g.entry_ms) ? g.entry_ms : 300;
+        const visibleMs = Number.isFinite(holdCap) ? Math.min(leftMs, holdCap) : leftMs;
         const reqMs = minReadingTimeMs(gText, {
           isEndCard: false,
           entrySettleMs: entryMs,
@@ -244,7 +291,38 @@ export function checkReadingTimeAndSafeZone(
     });
   }
 
-  if ((manifest?.format ?? []).includes("9:16") && rules.safe_zone !== false) {
+  const manifestFormats = Array.isArray(manifest?.format)
+    ? manifest.format
+    : typeof manifest?.format === "string"
+      ? [manifest.format]
+      : [];
+  const hasRenderedDims =
+    Number.isFinite(renderedWidth) &&
+    Number.isFinite(renderedHeight) &&
+    renderedWidth > 0 &&
+    renderedHeight > 0;
+  const renderedIsPortrait = hasRenderedDims && renderedHeight > renderedWidth;
+  const renderedIsLandscape = hasRenderedDims && renderedWidth > renderedHeight;
+
+  if (hasRenderedDims && manifestFormats.length > 0 && rules.safe_zone !== false) {
+    const wantsPortrait = manifestFormats.includes("9:16");
+    const wantsLandscape = manifestFormats.includes("16:9");
+    if (renderedIsPortrait && wantsLandscape && !wantsPortrait) {
+      err(
+        "safe-zone",
+        null,
+        `rendered orientation conflict: video is portrait (${renderedWidth}x${renderedHeight}) but manifest.format is [${manifestFormats.join(", ")}]`,
+      );
+    } else if (renderedIsLandscape && wantsPortrait && !wantsLandscape) {
+      err(
+        "safe-zone",
+        null,
+        `rendered orientation conflict: video is landscape (${renderedWidth}x${renderedHeight}) but manifest.format is [${manifestFormats.join(", ")}]`,
+      );
+    }
+  }
+
+  if ((manifestFormats.includes("9:16") || renderedIsPortrait) && rules.safe_zone !== false) {
     for (const s of scenes) {
       const candidates = [
         ...collectBoxCandidates(s, "scene"),
