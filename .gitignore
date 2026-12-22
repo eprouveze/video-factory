@@ -26,5 +26,8 @@ node_modules/
 npm-debug.log*
 .remotion/
 
+# Compiled C++ greybox renderer
+scripts/cpp-greybox/.build/
+
 # OS
 .DS_Store
