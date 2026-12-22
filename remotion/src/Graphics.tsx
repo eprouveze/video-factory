@@ -1,6 +1,7 @@
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 // @ts-ignore — shared plain-JS helper (also used by the validators)
 import { anchorMs } from "../../scripts/lib/anchors.mjs";
+import { isMediaVisualSource } from "./visual-routing.mjs";
 
 // Explaining graphics: code-drawn panels that enter ON the spoken word that names them
 // (scene.graphics[].anchor) and stay to the end of the scene, so a shot builds instead of
@@ -556,8 +557,7 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
   const ink = "#f4f5f7";
   const font = brand?.font ?? "Inter, system-ui, sans-serif";
   const u = Math.round(width > height ? width * 0.022 : width * 0.036);
-  const onMedia =
-    scene.visual?.source === "image" || scene.visual?.source === "clip";
+  const onMedia = isMediaVisualSource(scene.visual?.source);
 
   // portrait frames are too narrow for side-by-side panels: stack them in the lower half
   const portrait = height > width;
