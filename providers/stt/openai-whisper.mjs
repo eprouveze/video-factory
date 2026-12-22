@@ -55,7 +55,9 @@ if (!existsSync(audio)) fail("audio not found: " + audio, 2);
 const form = new FormData();
 const buf = readFileSync(audio);
 form.append("file", new Blob([buf]), audio.split("/").pop());
-form.append("model", cfg.stt?.model || "whisper-1");
+// Word-timestamp carve-out: whisper-1 retires 2027-02-26 and gpt-transcribe
+// does not return word-level timestamps; elevenlabs-scribe is the default STT.
+form.append("model", process.env.MODEL_STT_WHISPER || cfg.stt?.model || "whisper-1");
 form.append("response_format", "verbose_json");
 form.append("timestamp_granularities[]", "word");
 form.append("timestamp_granularities[]", "segment");

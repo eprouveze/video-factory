@@ -191,7 +191,7 @@ test("omni: job state, duration clamp and the old resolution key", () => {
     {
       clip: {
         veo_resolution: "1080p",
-        veo_model: "veo-3.1-fast-generate-preview",
+        veo_model: "legacy-veo-model",
       },
     },
   );
