@@ -22,6 +22,12 @@ import {
 } from "./lib/dialogue.mjs";
 import { resolveContinuityRef, recordClipLastFrame } from "./lib/continuity.mjs";
 import { buildProducerClipRequest, shouldGenerateRefLock } from "./lib/clip-request.mjs";
+import {
+  isParallaxVisual,
+  normalizeParallaxPlanes,
+  parallaxInputFingerprint,
+  unstackStillToPlanes,
+} from "./lib/parallax.mjs";
 
 function alignDisplayWords(displayScript, phoneticTimings) {
   const displayWords = (displayScript || "").trim().split(/\s+/).filter(Boolean);
@@ -437,6 +443,54 @@ for (let i = 0; i < scenes.length; i++) {
     process.stderr.write(
       `  ${s.id}: image via ${iprov}${textHeavy ? " (text-heavy)" : ""}\n`,
     );
+  }
+
+  // 2.5D NB3 unstack parallax — split an approved still into 2-3 transparent PNG planes
+  if (isParallaxVisual(s.visual) && s.visual.asset) {
+    const pCfg = s.visual.parallax ?? {};
+    const hasAuthorPlanes =
+      (Array.isArray(pCfg.planes) && pCfg.planes.length >= 2) ||
+      Boolean(pCfg.bg && pCfg.fg);
+    const fp = parallaxInputFingerprint(s, projDir);
+    const gate = s.visual._parallax_gate;
+    const cachedPass = gate?.fingerprint === fp && gate?.passed && normalizeParallaxPlanes(s.visual).length >= 2;
+    const cachedFail = gate?.fingerprint === fp && gate?.fallback === true && !pCfg.retry;
+    if (!hasAuthorPlanes && !cachedPass && !cachedFail) {
+      const outDir = join(projDir, "assets", "parallax", s.id);
+      const res = unstackStillToPlanes({
+        imagePath: join(projDir, s.visual.asset),
+        outDir,
+        projDir,
+        size: pCfg.size || "2K",
+        fgDesc: pCfg.fg_desc,
+        bgDesc: pCfg.bg_desc,
+        midDesc: pCfg.mid_desc,
+        twoPass: Boolean(pCfg.two_pass),
+      });
+      s.visual._parallax_gate = {
+        passed: res.ok,
+        fallback: res.fallback,
+        calls: res.calls,
+        est_usd: res.est_usd,
+        fingerprint: fp,
+        ...(res.reason ? { reason: res.reason } : {}),
+      };
+      if (res.ok) {
+        s.visual._parallax_planes = res.planes;
+        save();
+        process.stderr.write(
+          `  ${s.id}: parallax-2.5d unstacked ${res.planes.length} planes via nb3.py (~$${res.est_usd.toFixed(2)})\n`,
+        );
+      } else if (pCfg.fallback_to_flat === false) {
+        throw new Error(`${s.id}: parallax-2.5d unstack failed: ${res.reason}`);
+      } else {
+        delete s.visual._parallax_planes;
+        save();
+        process.stderr.write(
+          `  ${s.id}: parallax-2.5d unstack gate failed (${res.reason}); falling back to flat still\n`,
+        );
+      }
+    }
   }
 
   // sfx — generate one-shots from briefs (s.sfx: string[]) → s._sfx (paths)

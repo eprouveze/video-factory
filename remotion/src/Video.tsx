@@ -69,11 +69,11 @@ export const Video = ({ manifest, format }: any) => {
         <Audio src={asset(masterAudio)} volume={musicVolume} />
       ) : null}
       <Series>
-        {scenes.map((s: any) => {
+        {scenes.map((s: any, idx: number) => {
           const dur = sceneDurationFrames(s, fps);
           return (
             <Series.Sequence key={s.id} durationInFrames={dur}>
-              <Scene scene={s} brand={manifest?.brand} format={format} mode={manifest?.mode} />
+              <Scene scene={s} sceneIndex={idx} brand={manifest?.brand} format={format} mode={manifest?.mode} />
             </Series.Sequence>
           );
         })}

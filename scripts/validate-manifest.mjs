@@ -35,6 +35,11 @@ import {
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
 import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
 import {
+  isParallaxVisual,
+  normalizeParallaxTitle,
+  validateParallaxVisual,
+} from "./lib/parallax.mjs";
+import {
   TEXT_GRAPHIC_KINDS,
   VERTICAL_SAFE_ZONE,
   minReadingTimeMs,
@@ -182,11 +187,14 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     }
   }
 
-  // ── ids ────────────────────────────────────────────────────────────────────────────
+  // ── ids & parallax-2.5d ────────────────────────────────────────────────────────────
   const seen = new Set();
   for (const s of scenes) {
     if (seen.has(s.id)) err("ids", s.id, `duplicate scene id "${s.id}"`);
     seen.add(s.id);
+    const pAudit = validateParallaxVisual(s);
+    errors.push(...pAudit.errors);
+    warnings.push(...pAudit.warnings);
     for (const g of s.graphics ?? []) {
       if (!GRAPHIC_KINDS.includes(g.kind))
         err(
@@ -214,10 +222,12 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       const cardText =
         v.source === "code" && (p.headline || p.value || p.eyebrow || p.quote);
       const overlay = !!v.overlay;
+      const pTitle = isParallaxVisual(v) ? normalizeParallaxTitle(first) : null;
+      const parallaxTitle = Boolean(pTitle && (pTitle.revealAtS ?? 0) <= 1.0);
       const earlyGraphic = (first.graphics ?? []).some(
         (g) => anchorMs(first, g) <= 1000,
       );
-      if (!cardText && !overlay && !earlyGraphic)
+      if (!cardText && !overlay && !parallaxTitle && !earlyGraphic)
         err(
           "hook",
           first.id,
@@ -281,7 +291,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       sceneMs(s),
     ].sort((a, b) => a - b);
     const gap = Math.max(...marks.slice(1).map((t, i) => t - marks[i]));
-    if (gap > rules.max_static_ms && !s.stillness && v.source !== "clip" && !isDialogueScene(s))
+    if (gap > rules.max_static_ms && !s.stillness && v.source !== "clip" && !isParallaxVisual(v) && !isDialogueScene(s))
       warn(
         "pacing",
         s.id,
