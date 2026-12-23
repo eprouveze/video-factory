@@ -532,7 +532,8 @@
                 "mid_desc": { "type": "string" },
                 "bg_desc": { "type": "string" },
                 "two_pass": { "type": "boolean", "default": false },
-                "fallback_to_flat": { "type": "boolean", "default": true }
+                "fallback_to_flat": { "type": "boolean", "default": true },
+                "retry": { "type": "boolean", "default": false }
               }
             },
             "_parallax_planes": {

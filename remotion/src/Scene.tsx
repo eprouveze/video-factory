@@ -11,7 +11,12 @@ import {
 import { components } from "./components";
 import { Captions } from "./Captions";
 import { GraphicsLayer } from "./Graphics";
-import { isMediaVisualSource, resolveVisualRenderer } from "./visual-routing.mjs";
+import {
+  isMediaVisualSource,
+  isParallaxVisual,
+  computeParallaxTitleState,
+  resolveVisualRenderer,
+} from "./visual-routing.mjs";
 
 // Assets are staged into remotion/public/<project>/... by the compositor adapter,
 // so they resolve via staticFile. Code-source scenes need no asset (the zero-key path).
@@ -60,11 +65,114 @@ const KenBurns = ({ src, shot, durationMs, fit, position }: any) => {
   );
 };
 
-// 2.5D NB3 Unstack Parallax: animates 2-3 depth planes (bg -> title reveal -> mid? -> fg)
-// with differential Z-push so foreground subjects occlude the title in depth.
-const Parallax25D = ({ scene, brand, durationMs }: any) => {
+// Reusable parallax title layer used by both multi-plane Parallax25D and flat KenBurns fallback.
+const ParallaxTitle = ({ scene, brand, durationMs, isFirstScene = false, zIndexOverride }: any) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  const v = scene.visual ?? {};
+  const cfg = v.parallax ?? {};
+  const accent = brand?.palette?.[1] ?? "#8b5cf6";
+  const textColor = brand?.palette?.[2] ?? "#f8fafc";
+  const font = brand?.font ?? "Inter, system-ui, sans-serif";
+  const isPortrait = height > width;
+  const overlayObj = typeof v.overlay === "string" ? { text: v.overlay } : v.overlay ?? {};
+  const headline = cfg.headline || cfg.title || overlayObj.text || v.props?.headline || v.title || "";
+  const eyebrow = cfg.eyebrow || overlayObj.eyebrow || v.props?.eyebrow || "";
+  const subtitle = cfg.subtitle || v.subtitle || v.props?.subtext || "";
+  if (!headline && !eyebrow && !subtitle) return null;
+
+  const titleZ = zIndexOverride ?? (cfg.title_position === "front" ? 5 : 2);
+  const titleAlign = cfg.title_align || "center";
+  const titleJustify = titleAlign === "upper" ? "flex-start" : titleAlign === "lower" ? "flex-end" : "center";
+  const titlePad = isPortrait
+    ? titleAlign === "upper"
+      ? "310px 136px 520px 136px"
+      : titleAlign === "lower"
+        ? "300px 136px 540px 136px"
+        : "300px 136px 520px 136px"
+    : titleAlign === "upper"
+      ? "11% 8% 6% 8%"
+      : titleAlign === "lower"
+        ? "6% 8% 12% 8%"
+        : "6% 8%";
+
+  const state = computeParallaxTitleState(frame / fps, durationMs / 1000, {
+    isFrame0: isFirstScene,
+    revealAtS: typeof cfg.title_reveal_at_s === "number" ? cfg.title_reveal_at_s : 0,
+  });
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        zIndex: titleZ,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: titleJustify,
+        padding: titlePad,
+        textAlign: "center",
+        fontFamily: font,
+        opacity: state.opacity,
+        transform: `translateY(${state.y}px) scale(${state.scale})`,
+      }}
+    >
+      {eyebrow ? (
+        <div
+          style={{
+            display: "inline-block",
+            padding: "8px 22px",
+            borderRadius: 999,
+            background: "rgba(9,13,22,0.72)",
+            border: `1.5px solid ${accent}`,
+            color: accent,
+            fontSize: isPortrait ? 20 : Math.round(width * 0.012),
+            fontWeight: 800,
+            letterSpacing: 2.5,
+            textTransform: "uppercase",
+            marginBottom: 20,
+          }}
+        >
+          {eyebrow}
+        </div>
+      ) : null}
+      {headline ? (
+        <div
+          style={{
+            color: textColor,
+            fontWeight: 900,
+            fontSize: isPortrait ? 68 : Math.round(width * 0.05),
+            lineHeight: 1.06,
+            textShadow: "0 8px 36px rgba(0,0,0,0.82)",
+            maxWidth: isPortrait ? 800 : "82%",
+          }}
+        >
+          {headline}
+        </div>
+      ) : null}
+      {subtitle ? (
+        <div
+          style={{
+            color: "#e2e8f0",
+            fontWeight: 600,
+            fontSize: isPortrait ? 26 : Math.round(width * 0.016),
+            marginTop: 18,
+            textShadow: "0 4px 20px rgba(0,0,0,0.85)",
+          }}
+        >
+          {subtitle}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+// 2.5D NB3 Unstack Parallax: animates 2-3 depth planes (bg -> title reveal -> mid? -> fg)
+// with differential Z-push so foreground subjects occlude the title in depth.
+const Parallax25D = ({ scene, brand, durationMs, isFirstScene = false }: any) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const total = Math.max(1, (durationMs / 1000) * fps);
   const p = Math.min(1, Math.max(0, frame / total));
   const v = scene.visual ?? {};
@@ -99,31 +207,6 @@ const Parallax25D = ({ scene, brand, durationMs }: any) => {
     })
     .sort((a, b) => a.depth - b.depth)
     .map((pl, idx, arr) => ({ ...pl, zIndex: idx === 0 ? 1 : arr.length === 3 && idx === 1 ? 3 : 4 }));
-
-  const accent = brand?.palette?.[1] ?? "#8b5cf6";
-  const textColor = brand?.palette?.[2] ?? "#f8fafc";
-  const font = brand?.font ?? "Inter, system-ui, sans-serif";
-  const isPortrait = height > width;
-  const overlayObj = typeof v.overlay === "string" ? { text: v.overlay } : v.overlay ?? {};
-  const headline = cfg.headline || cfg.title || overlayObj.text || v.props?.headline || v.title || "";
-  const eyebrow = cfg.eyebrow || overlayObj.eyebrow || v.props?.eyebrow || "";
-  const subtitle = cfg.subtitle || v.subtitle || v.props?.subtext || "";
-  const titleZ = cfg.title_position === "front" ? 5 : 2;
-  const titleAlign = cfg.title_align || "center";
-  const titleJustify = titleAlign === "upper" ? "flex-start" : titleAlign === "lower" ? "flex-end" : "center";
-  const titlePad = isPortrait
-    ? titleAlign === "upper"
-      ? "310px 136px 520px 136px"
-      : titleAlign === "lower"
-        ? "300px 136px 540px 136px"
-        : "300px 136px 520px 136px"
-    : titleAlign === "upper"
-      ? "11% 8% 6% 8%"
-      : titleAlign === "lower"
-        ? "6% 8% 12% 8%"
-        : "6% 8%";
-  const titleScale = interpolate(p, [0, 1], [0.96, 1.08]);
-  const titleY = interpolate(p, [0, 1], [24, -18]);
 
   return (
     <AbsoluteFill style={{ overflow: "hidden", perspective: 1200 }}>
@@ -163,70 +246,7 @@ const Parallax25D = ({ scene, brand, durationMs }: any) => {
           background: "radial-gradient(ellipse at 50% 45%, rgba(9,13,22,0.12) 0%, rgba(9,13,22,0.48) 100%)",
         }}
       />
-      {headline || eyebrow || subtitle ? (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            zIndex: titleZ,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: titleJustify,
-            padding: titlePad,
-            textAlign: "center",
-            fontFamily: font,
-            transform: `translateY(${titleY}px) scale(${titleScale})`,
-          }}
-        >
-          {eyebrow ? (
-            <div
-              style={{
-                display: "inline-block",
-                padding: "8px 22px",
-                borderRadius: 999,
-                background: "rgba(9,13,22,0.72)",
-                border: `1.5px solid ${accent}`,
-                color: accent,
-                fontSize: isPortrait ? 20 : Math.round(width * 0.012),
-                fontWeight: 800,
-                letterSpacing: 2.5,
-                textTransform: "uppercase",
-                marginBottom: 20,
-              }}
-            >
-              {eyebrow}
-            </div>
-          ) : null}
-          {headline ? (
-            <div
-              style={{
-                color: textColor,
-                fontWeight: 900,
-                fontSize: isPortrait ? 68 : Math.round(width * 0.05),
-                lineHeight: 1.06,
-                textShadow: "0 8px 36px rgba(0,0,0,0.82)",
-                maxWidth: isPortrait ? 800 : "82%",
-              }}
-            >
-              {headline}
-            </div>
-          ) : null}
-          {subtitle ? (
-            <div
-              style={{
-                color: "#e2e8f0",
-                fontWeight: 600,
-                fontSize: isPortrait ? 26 : Math.round(width * 0.016),
-                marginTop: 18,
-                textShadow: "0 4px 20px rgba(0,0,0,0.85)",
-              }}
-            >
-              {subtitle}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+      <ParallaxTitle scene={scene} brand={brand} durationMs={durationMs} isFirstScene={isFirstScene} />
     </AbsoluteFill>
   );
 };
@@ -345,11 +365,16 @@ const TechTestPlaceholder = ({ scene }: any) => {
   );
 };
 
-export const Scene = ({ scene, brand, mode }: any) => {
+export const Scene = ({ scene, sceneIndex = 0, brand, mode }: any) => {
   const v = scene.visual ?? {};
   const bg = brand?.palette?.[0] ?? "#0b0b0f";
   const hasMedia = !!v.asset && isMediaVisualSource(v.source);
   const isMusic = mode === "music";
+  const isFirstScene = sceneIndex === 0;
+  const isParallaxFallback = visualKindCheck();
+  function visualKindCheck() {
+    return isParallaxVisual(v);
+  }
 
   const visualKind = resolveVisualRenderer(scene, { mode });
   let visual: any;
@@ -370,16 +395,27 @@ export const Scene = ({ scene, brand, mode }: any) => {
       card
     );
   } else if (visualKind === "parallax_2_5d") {
-    visual = <Parallax25D scene={scene} brand={brand} durationMs={sceneMs(scene)} />;
+    visual = <Parallax25D scene={scene} brand={brand} durationMs={sceneMs(scene)} isFirstScene={isFirstScene} />;
   } else if (visualKind === "ken_burns") {
     visual = (
-      <KenBurns
-        src={asset(v.asset)}
-        shot={v.shot}
-        durationMs={sceneMs(scene)}
-        fit={v.fit}
-        position={v.objectPosition}
-      />
+      <AbsoluteFill>
+        <KenBurns
+          src={asset(v.asset)}
+          shot={v.shot}
+          durationMs={sceneMs(scene)}
+          fit={v.fit}
+          position={v.objectPosition}
+        />
+        {isParallaxFallback ? (
+          <ParallaxTitle
+            scene={scene}
+            brand={brand}
+            durationMs={sceneMs(scene)}
+            isFirstScene={isFirstScene}
+            zIndexOverride={5}
+          />
+        ) : null}
+      </AbsoluteFill>
     );
   } else if (visualKind === "video") {
     visual = (
@@ -395,11 +431,11 @@ export const Scene = ({ scene, brand, mode }: any) => {
     visual = <C text={scene.tts_script} brand={brand} />;
   }
 
-  const overlayOnMedia = hasMedia && v.overlay && visualKind !== "parallax_2_5d";
+  const overlayOnMedia = hasMedia && v.overlay && !isParallaxFallback;
   const scrim =
     hasMedia &&
     visualKind !== "parallax_2_5d" &&
-    (v.overlay || (scene.captions !== "none" && scene.word_timings?.length));
+    (v.overlay || isParallaxFallback || (scene.captions !== "none" && scene.word_timings?.length));
 
   return (
     <AbsoluteFill style={{ backgroundColor: bg }}>

@@ -8,13 +8,18 @@ import {
   isParallaxVisual,
   normalizeParallaxPlanes,
   normalizeParallaxTitle,
+  parallaxInputFingerprint,
   unstackStillToPlanes,
   NB3_UNSTACK_EST_USD,
 } from "../scripts/lib/parallax.mjs";
 import { validate } from "../scripts/validate-manifest.mjs";
 import { approvalHash } from "../scripts/lib/manifest-lib.mjs";
 import { generateHyperframesHtml } from "../providers/compositor/hyperframes.mjs";
-import { resolveVisualRenderer, isMediaVisualSource } from "../remotion/src/visual-routing.mjs";
+import {
+  computeParallaxTitleState,
+  resolveVisualRenderer,
+  isMediaVisualSource,
+} from "../remotion/src/visual-routing.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
@@ -287,20 +292,122 @@ test("hyperframes.mjs generates deterministic single-paused-GSAP-timeline HTML f
     assert.match(htmlMotion, /stage\.tl\.fromTo\("#s1-plane-0"/);
     assert.match(htmlMotion, /id="s1-parallax-title"/);
 
-    // Fallback to flat still when planes are absent
+    // Fallback to flat still when planes are absent MUST preserve authored parallax.headline
     const flatManifest = {
       ...manifest,
       scenes: [
         {
           id: "s1",
           duration_ms: 7000,
-          visual: { source: "parallax-2.5d", asset: "visuals/flat.png" },
+          visual: {
+            source: "parallax-2.5d",
+            asset: "visuals/flat.png",
+            parallax: { headline: "Fallback Headline Survives", eyebrow: "SAFE" },
+          },
         },
       ],
     };
     const htmlFallback = generateHyperframesHtml(flatManifest, "16:9", dir, join(dir, "build-fallback"));
     assert.match(htmlFallback, /id="s1-img"/);
     assert.ok(!/id="s1-parallax"/.test(htmlFallback));
+    assert.match(htmlFallback, /Fallback Headline Survives/, "default flat fallback must render parallax.headline");
+    assert.match(htmlFallback, /tl\.fromTo\("#s1-parallax-title"/);
+
+    const htmlFallbackMotion = generateHyperframesHtml(
+      { ...flatManifest, compositor_style: "motion" },
+      "16:9",
+      dir,
+      join(dir, "build-fallback-motion"),
+    );
+    assert.match(htmlFallbackMotion, /Fallback Headline Survives/, "motion flat fallback must render parallax.headline");
+    assert.match(htmlFallbackMotion, /stage\.tl\.fromTo\("#s1-parallax-title"/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("computeParallaxTitleState enforces title_reveal_at_s parity and validate-manifest enforces hook timing, mid-only rejection, and cost warning", () => {
+  // Frame 0 poster with revealAtS=0 is immediately visible at t=0
+  const f0 = computeParallaxTitleState(0, 7, { isFrame0: true, revealAtS: 0 });
+  assert.equal(f0.opacity, 1);
+
+  // Delayed reveal stays hidden before title_reveal_at_s and ramps to 1 after
+  const before = computeParallaxTitleState(1.5, 7, { isFrame0: true, revealAtS: 3 });
+  assert.equal(before.opacity, 0);
+  const after = computeParallaxTitleState(4.5, 7, { isFrame0: true, revealAtS: 3 });
+  assert.equal(after.opacity, 1);
+
+  // Hook gate must reject a scene 0 parallax title delayed past 1.0s
+  const lateHook = validate({
+    version: "1",
+    title: "late-hook",
+    format: ["16:9"],
+    hook: { type: "visual_shock", text: "Late title." },
+    rules: { through_line: false, graphic_per_sentence: false },
+    scenes: [
+      {
+        id: "s1",
+        duration_ms: 7000,
+        visual: {
+          source: "parallax-2.5d",
+          asset: "hero.png",
+          parallax: { headline: "Late title.", title_reveal_at_s: 3 },
+        },
+      },
+    ],
+  });
+  assert.ok(lateHook.errors.some((e) => e.gate === "hook"));
+
+  // mid-only shorthand is rejected and does not mask _parallax_planes
+  const midOnly = validate({
+    version: "1",
+    title: "mid-only",
+    format: ["16:9"],
+    hook: { type: "visual_shock", text: "Mid only." },
+    rules: { through_line: false, graphic_per_sentence: false },
+    scenes: [
+      {
+        id: "s1",
+        duration_ms: 7000,
+        visual: {
+          source: "parallax-2.5d",
+          asset: "hero.png",
+          parallax: { mid: "mid.png", headline: "Mid only." },
+        },
+      },
+    ],
+  });
+  assert.ok(midOnly.errors.some((e) => e.gate === "parallax" && /mid alone/.test(e.message)));
+
+  // two_pass + mid_desc emits cost ceiling warning
+  const costly = validate({
+    version: "1",
+    title: "costly",
+    format: ["16:9"],
+    hook: { type: "visual_shock", text: "Costly." },
+    rules: { through_line: false, graphic_per_sentence: false },
+    scenes: [
+      {
+        id: "s1",
+        duration_ms: 7000,
+        visual: {
+          source: "parallax-2.5d",
+          asset: "hero.png",
+          parallax: { headline: "Costly.", two_pass: true, mid_desc: "middle layer" },
+        },
+      },
+    ],
+  });
+  assert.ok(costly.warnings.some((w) => w.gate === "parallax" && /\$0\.14/.test(w.message)));
+
+  // parallaxInputFingerprint detects changes in still bytes or unstack config
+  const dir = mkdtempSync(join(tmpdir(), "vf-fp-"));
+  try {
+    writeFileSync(join(dir, "hero.png"), TINY_PNG);
+    const s = { id: "s1", visual: { source: "parallax-2.5d", asset: "hero.png", parallax: { size: "2K", fg_desc: "person" } } };
+    const fp1 = parallaxInputFingerprint(s, dir);
+    const fp2 = parallaxInputFingerprint({ ...s, visual: { ...s.visual, parallax: { size: "4K", fg_desc: "person" } } }, dir);
+    assert.notEqual(fp1, fp2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -328,6 +435,9 @@ test("Remotion visual-routing and Scene.tsx maintain parity for parallax-2.5d an
 
   const sceneTsx = readFileSync(join(ROOT, "remotion/src/Scene.tsx"), "utf8");
   assert.match(sceneTsx, /const Parallax25D =/);
+  assert.match(sceneTsx, /const ParallaxTitle =/);
+  assert.match(sceneTsx, /computeParallaxTitleState/);
+  assert.match(sceneTsx, /isParallaxFallback \?/);
   assert.match(sceneTsx, /visualKind === "parallax_2_5d"/);
 
   const remotionAdapter = readFileSync(join(ROOT, "providers/compositor/remotion.mjs"), "utf8");

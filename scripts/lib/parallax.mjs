@@ -1,6 +1,7 @@
 // 2.5D NB3 Unstack Parallax visual mode helpers.
 // Shared across manifest validation, producer unstacking, HyperFrames, and Remotion.
-import { existsSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, relative } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -40,10 +41,10 @@ export function normalizeParallaxPlanes(visual) {
   let raw = [];
   if (Array.isArray(cfg.planes) && cfg.planes.length) {
     raw = cfg.planes;
-  } else if (cfg.bg || cfg.fg || cfg.mid) {
-    if (cfg.bg) raw.push({ role: "bg", path: cfg.bg, depth: 0 });
+  } else if (cfg.bg && cfg.fg) {
+    raw.push({ role: "bg", path: cfg.bg, depth: 0 });
     if (cfg.mid) raw.push({ role: "mid", path: cfg.mid, depth: 0.5 });
-    if (cfg.fg) raw.push({ role: "fg", path: cfg.fg, depth: 1 });
+    raw.push({ role: "fg", path: cfg.fg, depth: 1 });
   } else if (Array.isArray(visual._parallax_planes) && visual._parallax_planes.length) {
     raw = visual._parallax_planes;
   }
@@ -152,12 +153,12 @@ export function validateParallaxVisual(scene) {
         });
       }
     }
-  } else if (cfg.bg || cfg.fg) {
+  } else if (cfg.bg || cfg.fg || cfg.mid) {
     if (!cfg.bg || !cfg.fg) {
       errors.push({
         gate: "parallax",
         scene: scene.id,
-        message: "visual.parallax shorthand requires both bg and fg paths",
+        message: "visual.parallax shorthand requires both bg and fg paths (mid alone is invalid)",
       });
     }
   } else if (!v.asset && planes.length < 2) {
@@ -184,7 +185,36 @@ export function validateParallaxVisual(scene) {
     });
   }
 
+  if (cfg.two_pass && cfg.mid_desc) {
+    warnings.push({
+      gate: "parallax",
+      scene: scene.id,
+      message: `two_pass + mid_desc uses 4 NB3 calls (~$${(4 * NB3_UNSTACK_EST_USD).toFixed(2)}), exceeding the $0.14/video target`,
+    });
+  }
+
   return { errors, warnings };
+}
+
+export function parallaxInputFingerprint(scene, projDir) {
+  const v = scene?.visual ?? {};
+  const cfg = v.parallax && typeof v.parallax === "object" ? v.parallax : {};
+  const h = createHash("sha256");
+  h.update(
+    JSON.stringify({
+      asset: v.asset || "",
+      size: cfg.size || "2K",
+      fg_desc: cfg.fg_desc || "",
+      bg_desc: cfg.bg_desc || "",
+      mid_desc: cfg.mid_desc || "",
+      two_pass: Boolean(cfg.two_pass),
+    }),
+  );
+  if (v.asset && projDir) {
+    const abs = resolve(projDir, v.asset);
+    if (existsSync(abs)) h.update(readFileSync(abs));
+  }
+  return h.digest("hex");
 }
 
 export function resolveNb3Script() {

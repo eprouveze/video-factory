@@ -77,10 +77,40 @@ function escHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function buildParallaxTitleHtml(s, { dim, accent1, textColor, isPortrait, zIndexOverride }) {
+  const title = s.parallaxTitle;
+  if (!title) return "";
+  const headlineSize = isPortrait ? 68 : dim.width > 1200 ? 96 : 64;
+  const eyebrowSize = isPortrait ? 20 : dim.width > 1200 ? 22 : 16;
+  const subSize = isPortrait ? 26 : dim.width > 1200 ? 30 : 22;
+  const titleJustify =
+    title.align === "upper"
+      ? "flex-start"
+      : title.align === "lower"
+        ? "flex-end"
+        : "center";
+  const titlePad = isPortrait
+    ? title.align === "upper"
+      ? "310px 136px 520px 136px"
+      : title.align === "lower"
+        ? "300px 136px 540px 136px"
+        : "300px 136px 520px 136px"
+    : title.align === "upper"
+      ? "11% 8% 6% 8%"
+      : title.align === "lower"
+        ? "6% 8% 12% 8%"
+        : "6% 8%";
+  const zIdx = zIndexOverride ?? title.zIndex;
+  return `          <div id="${s.id}-parallax-title" class="vf-parallax-title" style="position:absolute;inset:0;z-index:${zIdx};display:flex;flex-direction:column;align-items:center;justify-content:${titleJustify};padding:${titlePad};text-align:center;pointer-events:none;will-change:transform,opacity;">
+            ${title.eyebrow ? `<div class="vf-parallax-eyebrow" style="display:inline-block;padding:8px 22px;border-radius:999px;background:rgba(9,13,22,0.72);border:1.5px solid ${accent1};color:${accent1};font-size:${eyebrowSize}px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:20px;text-shadow:0 2px 12px rgba(0,0,0,0.65);">${escHtml(title.eyebrow)}</div>` : ""}
+            ${title.headline ? `<h1 class="vf-parallax-headline" style="font-size:${headlineSize}px;font-weight:900;line-height:1.06;letter-spacing:-0.03em;color:${textColor};text-shadow:0 8px 36px rgba(0,0,0,0.82),0 2px 10px rgba(0,0,0,0.75);max-width:${isPortrait ? "800px" : "82%"};">${escHtml(title.headline)}</h1>` : ""}
+            ${title.subtitle ? `<p class="vf-parallax-subtitle" style="font-size:${subSize}px;font-weight:600;color:#e2e8f0;margin-top:18px;text-shadow:0 4px 20px rgba(0,0,0,0.85);max-width:${isPortrait ? "760px" : "68%"};">${escHtml(title.subtitle)}</p>` : ""}
+          </div>`;
+}
+
 function buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait }) {
   const fit = s.visual?.fit === "contain" ? "contain" : "cover";
   const objPos = s.visual?.objectPosition || "center";
-  const title = s.parallaxTitle;
   const planeLayers = (s.parallaxPlanes || [])
     .map(
       (p, pIdx) => `          <div id="${s.id}-plane-${pIdx}" class="vf-parallax-plane" data-role="${escHtml(p.role)}" data-depth="${p.depth}" style="position:absolute;inset:-4%;width:108%;height:108%;z-index:${p.zIndex};will-change:transform;pointer-events:none;">
@@ -89,33 +119,7 @@ function buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait }) {
     )
     .join("\n");
 
-  const headlineSize = isPortrait ? 68 : dim.width > 1200 ? 96 : 64;
-  const eyebrowSize = isPortrait ? 20 : dim.width > 1200 ? 22 : 16;
-  const subSize = isPortrait ? 26 : dim.width > 1200 ? 30 : 22;
-  const titleJustify =
-    title?.align === "upper"
-      ? "flex-start"
-      : title?.align === "lower"
-        ? "flex-end"
-        : "center";
-  const titlePad = isPortrait
-    ? title?.align === "upper"
-      ? "310px 136px 520px 136px"
-      : title?.align === "lower"
-        ? "300px 136px 540px 136px"
-        : "300px 136px 520px 136px"
-    : title?.align === "upper"
-      ? "11% 8% 6% 8%"
-      : title?.align === "lower"
-        ? "6% 8% 12% 8%"
-        : "6% 8%";
-  const titleHtml = title
-    ? `          <div id="${s.id}-parallax-title" class="vf-parallax-title" style="position:absolute;inset:0;z-index:${title.zIndex};display:flex;flex-direction:column;align-items:center;justify-content:${titleJustify};padding:${titlePad};text-align:center;pointer-events:none;will-change:transform,opacity;">
-            ${title.eyebrow ? `<div class="vf-parallax-eyebrow" style="display:inline-block;padding:8px 22px;border-radius:999px;background:rgba(9,13,22,0.72);border:1.5px solid ${accent1};color:${accent1};font-size:${eyebrowSize}px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:20px;text-shadow:0 2px 12px rgba(0,0,0,0.65);">${escHtml(title.eyebrow)}</div>` : ""}
-            ${title.headline ? `<h1 class="vf-parallax-headline" style="font-size:${headlineSize}px;font-weight:900;line-height:1.06;letter-spacing:-0.03em;color:${textColor};text-shadow:0 8px 36px rgba(0,0,0,0.82),0 2px 10px rgba(0,0,0,0.75);max-width:${isPortrait ? "800px" : "82%"};">${escHtml(title.headline)}</h1>` : ""}
-            ${title.subtitle ? `<p class="vf-parallax-subtitle" style="font-size:${subSize}px;font-weight:600;color:#e2e8f0;margin-top:18px;text-shadow:0 4px 20px rgba(0,0,0,0.85);max-width:${isPortrait ? "760px" : "68%"};">${escHtml(title.subtitle)}</p>` : ""}
-          </div>`
-    : "";
+  const titleHtml = buildParallaxTitleHtml(s, { dim, accent1, textColor, isPortrait });
 
   return `        <div id="${s.id}-parallax" class="vf-parallax-stage" data-layout-allow-overflow style="position:absolute;inset:0;overflow:hidden;z-index:1;perspective:1200px;">
 ${planeLayers}
@@ -377,7 +381,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
   } else {
       const parallaxEngineTweens = sceneLayouts
         .map((s, idx) =>
-          s.parallaxPlanes?.length >= 2
+          s.parallaxPlanes?.length >= 2 || s.parallaxTitle
             ? buildParallaxGsapTweens(s, { tlVar: "stage.tl", isFrame0: idx === 0 && parseFloat(s.startS) <= 0.01 })
             : "",
         )
@@ -412,7 +416,7 @@ ${parallaxEngineTweens}
     const mediaHtml = s.parallaxPlanes?.length >= 2
       ? buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait })
       : (s.visual.source === "image" || s.visual.source === "still" || isParallaxVisual(s.visual)) && s.stagedAsset
-        ? `<img src="${s.stagedAsset}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${s.visual.fit === "contain" ? "contain" : "cover"};object-position:${s.visual.objectPosition || "center"};opacity:0.86;" alt="" />`
+        ? `<img src="${s.stagedAsset}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${s.visual.fit === "contain" ? "contain" : "cover"};object-position:${s.visual.objectPosition || "center"};opacity:0.86;" alt="" />${s.parallaxTitle ? buildParallaxTitleHtml(s, { dim, accent1, textColor, isPortrait, zIndexOverride: 5 }) : ""}`
         : (s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset
           ? `<video src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.86;" muted playsinline></video>`
           : `<div class="vf-card-center">
@@ -600,7 +604,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
         innerVisual = `
           <div id="${s.id}-image-container" style="position: absolute; inset: 0; overflow: hidden; z-index: 1;">
             <img id="${s.id}-img" src="${s.stagedAsset}" style="width: 100%; height: 100%; object-fit: ${fit}; object-position: ${objPos};" alt="" />
-          </div>`;
+          </div>${s.parallaxTitle ? `\n${buildParallaxTitleHtml(s, { dim, accent1, textColor, isPortrait, zIndexOverride: 5 })}` : ""}`;
       } else if ((s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset) {
         innerVisual = `
           <div id="${s.id}-video-container" style="position: absolute; inset: 0; overflow: hidden; z-index: 1;">
@@ -659,7 +663,7 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       if (document.getElementById("${s.id}-sub")) tl.from("#${s.id}-sub", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, ${start + 0.6});
       if (document.getElementById("${s.id}-captions")) tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});`;
       const hasParallax = s.parallaxPlanes?.length >= 2;
-      const parallaxTweens = hasParallax
+      const parallaxTweens = hasParallax || s.parallaxTitle
         ? buildParallaxGsapTweens(s, { tlVar: "tl", isFrame0 })
         : "";
       const sectionTween = hasParallax

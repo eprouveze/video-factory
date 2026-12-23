@@ -222,7 +222,8 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       const cardText =
         v.source === "code" && (p.headline || p.value || p.eyebrow || p.quote);
       const overlay = !!v.overlay;
-      const parallaxTitle = isParallaxVisual(v) && Boolean(normalizeParallaxTitle(first));
+      const pTitle = isParallaxVisual(v) ? normalizeParallaxTitle(first) : null;
+      const parallaxTitle = Boolean(pTitle && (pTitle.revealAtS ?? 0) <= 1.0);
       const earlyGraphic = (first.graphics ?? []).some(
         (g) => anchorMs(first, g) <= 1000,
       );
