@@ -43,7 +43,7 @@ function creativeView(manifest) {
       }
       if (k === "visual") {
         // a SUPPLIED asset is a creative choice; a generated one is a product
-        const { asset, _generated, _last_frame, ...v } = s.visual ?? {};
+        const { asset, _generated, _last_frame, _parallax_planes, _parallax_gate, ...v } = s.visual ?? {};
         o.visual = _generated ? v : { ...v, asset };
       } else o[k] = s[k];
     }

@@ -483,8 +483,66 @@
           "additionalProperties": false,
           "properties": {
             "source": {
-              "enum": ["code", "image", "clip", "screen_rec", "avatar", "placeholder"],
-              "description": "code = Remotion-animated (zero-key); image = generated still; clip = generative video; screen_rec = supplied recording; avatar = talking head; placeholder = internal QA tech-test only."
+              "enum": ["code", "image", "still", "parallax-2.5d", "clip", "screen_rec", "avatar", "placeholder"],
+              "description": "code = Remotion-animated (zero-key); image/still = generated or supplied still; parallax-2.5d = 2.5D NB3 unstacked multi-plane parallax; clip = generative video; screen_rec = supplied recording; avatar = talking head; placeholder = internal QA tech-test only."
+            },
+            "mode": {
+              "enum": ["flat", "parallax-2.5d"],
+              "description": "Optional visual mode override (e.g. 'parallax-2.5d' on an image/still scene)."
+            },
+            "parallax": {
+              "type": "object",
+              "description": "2.5D NB3 unstack parallax configuration (2-3 transparent PNG planes animated on a single paused GSAP timeline with Z-depth push-in and between-plane title reveal).",
+              "additionalProperties": false,
+              "properties": {
+                "bg": { "type": "string", "description": "Shorthand path to background plane." },
+                "mid": { "type": "string", "description": "Optional shorthand path to midground alpha PNG plane." },
+                "fg": { "type": "string", "description": "Shorthand path to foreground alpha PNG plane." },
+                "planes": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": ["path"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "role": { "enum": ["bg", "mid", "fg"] },
+                      "path": { "type": "string" },
+                      "depth": { "type": "number", "minimum": 0, "maximum": 1 },
+                      "scale_from": { "type": "number" },
+                      "scale_to": { "type": "number" },
+                      "x_from": { "type": "number" },
+                      "x_to": { "type": "number" },
+                      "y_from": { "type": "number" },
+                      "y_to": { "type": "number" }
+                    }
+                  }
+                },
+                "eyebrow": { "type": "string" },
+                "headline": { "type": "string" },
+                "title": { "type": "string" },
+                "subtitle": { "type": "string" },
+                "title_position": { "enum": ["between", "front"], "default": "between" },
+                "title_align": { "enum": ["upper", "center", "lower"], "default": "center" },
+                "title_reveal_at_s": { "type": "number", "minimum": 0 },
+                "push_strength": { "type": "number", "exclusiveMinimum": 0 },
+                "size": { "enum": ["1K", "2K", "4K"], "default": "2K" },
+                "fg_desc": { "type": "string" },
+                "mid_desc": { "type": "string" },
+                "bg_desc": { "type": "string" },
+                "two_pass": { "type": "boolean", "default": false },
+                "fallback_to_flat": { "type": "boolean", "default": true }
+              }
+            },
+            "_parallax_planes": {
+              "type": "array",
+              "description": "Produced: unstacked plane paths written by nb3.py unstack during produce.mjs.",
+              "items": { "type": "object" }
+            },
+            "_parallax_gate": {
+              "type": "object",
+              "description": "Produced: NB3 unstack gate result (passed, calls, est_usd, fallback)."
             },
             "visual_brief": {
               "type": "string",

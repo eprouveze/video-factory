@@ -11,6 +11,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { anchorMs, sceneMs } from "../../scripts/lib/manifest-lib.mjs";
 import { dialogueCombinedScript, isDialogueScene } from "../../scripts/lib/dialogue.mjs";
+import {
+  isParallaxVisual,
+  normalizeParallaxPlanes,
+  normalizeParallaxTitle,
+} from "../../scripts/lib/parallax.mjs";
 import { resolveShaderConfig, buildShaderFallbackCss, stagePaperShadersModule, safeInlineJson } from "./paper-shaders.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +75,84 @@ function escHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait }) {
+  const fit = s.visual?.fit === "contain" ? "contain" : "cover";
+  const objPos = s.visual?.objectPosition || "center";
+  const title = s.parallaxTitle;
+  const planeLayers = (s.parallaxPlanes || [])
+    .map(
+      (p, pIdx) => `          <div id="${s.id}-plane-${pIdx}" class="vf-parallax-plane" data-role="${escHtml(p.role)}" data-depth="${p.depth}" style="position:absolute;inset:-4%;width:108%;height:108%;z-index:${p.zIndex};will-change:transform;pointer-events:none;">
+            <img src="${p.stagedSrc}" style="width:100%;height:100%;object-fit:${fit};object-position:${objPos};" alt="" />
+          </div>`,
+    )
+    .join("\n");
+
+  const headlineSize = isPortrait ? 68 : dim.width > 1200 ? 96 : 64;
+  const eyebrowSize = isPortrait ? 20 : dim.width > 1200 ? 22 : 16;
+  const subSize = isPortrait ? 26 : dim.width > 1200 ? 30 : 22;
+  const titleJustify =
+    title?.align === "upper"
+      ? "flex-start"
+      : title?.align === "lower"
+        ? "flex-end"
+        : "center";
+  const titlePad = isPortrait
+    ? title?.align === "upper"
+      ? "310px 136px 520px 136px"
+      : title?.align === "lower"
+        ? "300px 136px 540px 136px"
+        : "300px 136px 520px 136px"
+    : title?.align === "upper"
+      ? "11% 8% 6% 8%"
+      : title?.align === "lower"
+        ? "6% 8% 12% 8%"
+        : "6% 8%";
+  const titleHtml = title
+    ? `          <div id="${s.id}-parallax-title" class="vf-parallax-title" style="position:absolute;inset:0;z-index:${title.zIndex};display:flex;flex-direction:column;align-items:center;justify-content:${titleJustify};padding:${titlePad};text-align:center;pointer-events:none;will-change:transform,opacity;">
+            ${title.eyebrow ? `<div class="vf-parallax-eyebrow" style="display:inline-block;padding:8px 22px;border-radius:999px;background:rgba(9,13,22,0.72);border:1.5px solid ${accent1};color:${accent1};font-size:${eyebrowSize}px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;margin-bottom:20px;text-shadow:0 2px 12px rgba(0,0,0,0.65);">${escHtml(title.eyebrow)}</div>` : ""}
+            ${title.headline ? `<h1 class="vf-parallax-headline" style="font-size:${headlineSize}px;font-weight:900;line-height:1.06;letter-spacing:-0.03em;color:${textColor};text-shadow:0 8px 36px rgba(0,0,0,0.82),0 2px 10px rgba(0,0,0,0.75);max-width:${isPortrait ? "800px" : "82%"};">${escHtml(title.headline)}</h1>` : ""}
+            ${title.subtitle ? `<p class="vf-parallax-subtitle" style="font-size:${subSize}px;font-weight:600;color:#e2e8f0;margin-top:18px;text-shadow:0 4px 20px rgba(0,0,0,0.85);max-width:${isPortrait ? "760px" : "68%"};">${escHtml(title.subtitle)}</p>` : ""}
+          </div>`
+    : "";
+
+  return `        <div id="${s.id}-parallax" class="vf-parallax-stage" data-layout-allow-overflow style="position:absolute;inset:0;overflow:hidden;z-index:1;perspective:1200px;">
+${planeLayers}
+          <div class="vf-parallax-scrim" style="position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 45%, rgba(9,13,22,0.12) 0%, rgba(9,13,22,0.48) 100%);"></div>
+${titleHtml}
+        </div>`;
+}
+
+function buildParallaxGsapTweens(s, { tlVar, isFrame0 }) {
+  const start = parseFloat(s.startS);
+  const dur = parseFloat(s.durS);
+  const lines = [];
+  (s.parallaxPlanes || []).forEach((p, pIdx) => {
+    lines.push(
+      `      if (document.getElementById("${s.id}-plane-${pIdx}")) ${tlVar}.fromTo("#${s.id}-plane-${pIdx}", { scale: ${p.scaleFrom}, xPercent: ${p.xFrom}, yPercent: ${p.yFrom} }, { scale: ${p.scaleTo}, xPercent: ${p.xTo}, yPercent: ${p.yTo}, duration: ${dur}, ease: "none" }, ${start});`,
+    );
+  });
+  if (s.parallaxTitle) {
+    const revealAt = Math.min(Math.max(0, s.parallaxTitle.revealAtS || 0), Math.max(0, dur - 0.8));
+    if (isFrame0 && revealAt <= 0.01) {
+      // Frame 0 opens on a finished layered poster and glides smoothly upward between planes
+      lines.push(
+        `      if (document.getElementById("${s.id}-parallax-title")) ${tlVar}.fromTo("#${s.id}-parallax-title", { opacity: 1, y: 24, scale: 0.96 }, { opacity: 1, y: -18, scale: 1.08, duration: ${dur}, ease: "none" }, ${start});`,
+      );
+    } else {
+      const revealDur = Math.min(0.85, Math.max(0.35, dur * 0.18));
+      const driftStart = +(start + revealAt + revealDur).toFixed(3);
+      const driftDur = Math.max(0.2, +(dur - revealAt - revealDur).toFixed(3));
+      lines.push(
+        `      if (document.getElementById("${s.id}-parallax-title")) {`,
+        `        ${tlVar}.fromTo("#${s.id}-parallax-title", { opacity: 0, y: 42, scale: 0.92 }, { opacity: 1, y: 0, scale: 1.0, duration: ${revealDur}, ease: "power3.out" }, ${(start + revealAt).toFixed(3)});`,
+        `        ${tlVar}.to("#${s.id}-parallax-title", { y: -16, scale: 1.07, duration: ${driftDur}, ease: "none" }, ${driftStart});`,
+        `      }`,
+      );
+    }
+  }
+  return lines.join("\n");
 }
 
 function buildExplainerData(manifest, format, sceneLayouts, totalDurationS) {
@@ -292,7 +375,15 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
       window.VFOverlays.mount(stage);
       stage.finalize();`;
   } else {
-    stageInitScript = `
+      const parallaxEngineTweens = sceneLayouts
+        .map((s, idx) =>
+          s.parallaxPlanes?.length >= 2
+            ? buildParallaxGsapTweens(s, { tlVar: "stage.tl", isFrame0: idx === 0 && parseFloat(s.startS) <= 0.01 })
+            : "",
+        )
+        .filter(Boolean)
+        .join("\n");
+      stageInitScript = `
       const stage = window.ExplainerStage.create("main", { duration: ${totalDurationS}, width: ${dim.width}, height: ${dim.height} });
       window.__vfStage = stage;
       window.__timelines = window.__timelines || {};
@@ -310,6 +401,7 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
         stage.tl.to(el, { autoAlpha: 0, y: -16, duration: 0.3, ease: "power2.in" }, Math.max(sc.start + 0.45, sc.end - 0.3));
         stage.camTo(sc.start, { x: (idx % 2 === 0 ? 18 : -18), y: (idx % 3 === 0 ? -10 : 10), scale: idx % 2 === 0 ? 1.03 : 0.99, dur: Math.max(0.8, (sc.end - sc.start) * 0.8) });
       });
+${parallaxEngineTweens}
       window.VFOverlays.mount(stage);
       stage.finalize();`;
   }
@@ -317,11 +409,13 @@ function generateEngineHtml({ manifest, format, sceneLayouts, totalDurationS, au
   const sceneEls = style === "illustrated"
     ? ""
     : sceneLayouts.map((s, idx) => {
-    const mediaHtml = (s.visual.source === "image" || s.visual.source === "still") && s.stagedAsset
-      ? `<img src="${s.stagedAsset}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${s.visual.fit === "contain" ? "contain" : "cover"};object-position:${s.visual.objectPosition || "center"};opacity:0.86;" alt="" />`
-      : (s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset
-        ? `<video src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.86;" muted playsinline></video>`
-        : `<div class="vf-card-center">
+    const mediaHtml = s.parallaxPlanes?.length >= 2
+      ? buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait })
+      : (s.visual.source === "image" || s.visual.source === "still" || isParallaxVisual(s.visual)) && s.stagedAsset
+        ? `<img src="${s.stagedAsset}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:${s.visual.fit === "contain" ? "contain" : "cover"};object-position:${s.visual.objectPosition || "center"};opacity:0.86;" alt="" />`
+        : (s.visual.source === "clip" || s.visual.source === "screen_rec") && s.stagedAsset
+          ? `<video src="${s.stagedAsset}" data-start="${s.startS}" data-duration="${s.durS}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.86;" muted playsinline></video>`
+          : `<div class="vf-card-center">
              <div class="vf-pill" data-layout-ignore>${escHtml(manifest.title || "EXPLAINER")}</div>
              <h1>${escHtml(s.visual.props?.headline || s.visual.title || s.title)}</h1>
              ${s.visual.props?.label || s.visual.subtitle ? `<p>${escHtml(s.visual.props?.label || s.visual.subtitle)}</p>` : ""}
@@ -431,6 +525,21 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       stagedAsset = stageAsset(assetSrc, buildDir, `assets/${s.id}.${ext}`);
     }
 
+    let parallaxPlanes = [];
+    let parallaxTitle = null;
+    if (isParallaxVisual(s.visual)) {
+      const rawPlanes = normalizeParallaxPlanes(s.visual);
+      parallaxPlanes = rawPlanes
+        .map((p, pIdx) => {
+          const planeSrc = resolve(projDir, p.path);
+          const ext = p.path.split(".").pop() || "png";
+          const stagedSrc = stageAsset(planeSrc, buildDir, `assets/${s.id}-parallax-${p.role}-${pIdx}.${ext}`);
+          return stagedSrc ? { ...p, stagedSrc } : null;
+        })
+        .filter(Boolean);
+      parallaxTitle = normalizeParallaxTitle(s);
+    }
+
     return {
       id: s.id || `s${idx + 1}`,
       title: s.title || `Scene ${idx + 1}`,
@@ -442,6 +551,8 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       durMs,
       stagedAudio,
       stagedAsset,
+      parallaxPlanes,
+      parallaxTitle,
       visual: s.visual || {},
       wordTimings: s.word_timings || [],
       dialogueTimings: s._dialogue_timings || [],
@@ -481,7 +592,9 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
     .map((s, i) => {
       const trackIdx = i + 1;
       let innerVisual = "";
-      if ((s.visual.source === "image" || s.visual.source === "still") && s.stagedAsset) {
+      if (s.parallaxPlanes?.length >= 2) {
+        innerVisual = buildParallaxSceneHtml(s, { dim, accent1, textColor, isPortrait });
+      } else if ((s.visual.source === "image" || s.visual.source === "still" || isParallaxVisual(s.visual)) && s.stagedAsset) {
         const fit = s.visual.fit === "contain" ? "contain" : "cover";
         const objPos = s.visual.objectPosition || "center";
         innerVisual = `
@@ -545,9 +658,17 @@ export function generateHyperframesHtml(manifest, format, projDir, buildDir) {
       if (document.getElementById("${s.id}-headline")) tl.from("#${s.id}-headline", { y: 25, opacity: 0, duration: 0.7, ease: "power3.out" }, ${start + 0.3});
       if (document.getElementById("${s.id}-sub")) tl.from("#${s.id}-sub", { y: 20, opacity: 0, duration: 0.6, ease: "power3.out" }, ${start + 0.6});
       if (document.getElementById("${s.id}-captions")) tl.from("#${s.id}-captions", { opacity: 0, y: 15, duration: 0.4, ease: "power2.out" }, ${start + 0.2});`;
+      const hasParallax = s.parallaxPlanes?.length >= 2;
+      const parallaxTweens = hasParallax
+        ? buildParallaxGsapTweens(s, { tlVar: "tl", isFrame0 })
+        : "";
+      const sectionTween = hasParallax
+        ? `      tl.set("#${s.id}", { scale: 1 }, ${start});`
+        : `      tl.fromTo("#${s.id}", { scale: ${isFrame0 ? 1 : 0.98} }, { scale: 1.03, duration: ${dur}, ease: "sine.inOut" }, ${start});`;
       return `
-      tl.fromTo("#${s.id}", { scale: ${isFrame0 ? 1 : 0.98} }, { scale: 1.03, duration: ${dur}, ease: "sine.inOut" }, ${start});
+${sectionTween}
 ${entryTweens}
+${parallaxTweens}
       if (document.getElementById("${s.id}-img")) tl.fromTo("#${s.id}-img", { scale: 1.04 }, { scale: 1.10, duration: ${dur}, ease: "sine.inOut" }, ${start});
 ${wordTweens}`;
     })

@@ -130,6 +130,11 @@ async function main() {
   for (const s of manifest.scenes ?? []) {
     stage(projDir, s._audio);
     stage(projDir, s.visual?.asset);
+    stage(projDir, s.visual?.parallax?.bg);
+    stage(projDir, s.visual?.parallax?.mid);
+    stage(projDir, s.visual?.parallax?.fg);
+    (s.visual?.parallax?.planes ?? []).forEach((p) => stage(projDir, p?.path));
+    (s.visual?._parallax_planes ?? []).forEach((p) => stage(projDir, p?.path));
     stage(projDir, s.music);
     (s._sfx ?? []).forEach((p) => stage(projDir, p));
   }

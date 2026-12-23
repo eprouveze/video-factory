@@ -1,13 +1,26 @@
 // Pure visual routing helpers shared by Remotion Scene/Graphics and Node unit tests.
-// Keeps still-image handling aligned with providers/compositor/hyperframes.mjs
-// (which accepts both visual.source === "image" and visual.source === "still").
+// Keeps still-image and parallax-2.5d handling aligned with providers/compositor/hyperframes.mjs
+// (which accepts visual.source === "image" | "still" | "parallax-2.5d" or visual.mode === "parallax-2.5d").
 
 export function isStillVisualSource(source) {
   return source === "image" || source === "still";
 }
 
+export function isParallaxVisual(visual) {
+  if (!visual || typeof visual !== "object") return false;
+  return visual.source === "parallax-2.5d" || visual.mode === "parallax-2.5d";
+}
+
+export function hasParallaxPlanes(visual) {
+  const cfg = visual?.parallax;
+  if (Array.isArray(cfg?.planes) && cfg.planes.filter((p) => p?.path).length >= 2) return true;
+  if (cfg?.bg && cfg?.fg) return true;
+  if (Array.isArray(visual?._parallax_planes) && visual._parallax_planes.filter((p) => p?.path).length >= 2) return true;
+  return false;
+}
+
 export function isMediaVisualSource(source) {
-  return isStillVisualSource(source) || source === "clip";
+  return isStillVisualSource(source) || source === "parallax-2.5d" || source === "clip";
 }
 
 export function resolveVisualRenderer(scene, { mode } = {}) {
@@ -23,7 +36,10 @@ export function resolveVisualRenderer(scene, { mode } = {}) {
   if (v.source === "code") {
     return "code";
   }
-  if (v.asset && isStillVisualSource(v.source)) {
+  if (isParallaxVisual(v) && hasParallaxPlanes(v)) {
+    return "parallax_2_5d";
+  }
+  if (v.asset && (isStillVisualSource(v.source) || isParallaxVisual(v))) {
     return "ken_burns";
   }
   if (v.asset) {
