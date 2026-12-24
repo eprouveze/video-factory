@@ -49,7 +49,7 @@ code. Full design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 /plugin install video-factory
 
 /video-factory:setup             # configure providers (skippable for the zero-key core)
-/video-factory:new explainer     # scaffold a narration project (or: music-video, event-recap)
+/video-factory:new explainer     # scaffold a narration project (or: quick-explainer, music-video, event-recap)
 /video-factory:video             # author -> review -> produce -> compose
 /video-factory:music-video       # song-led music-video pipeline (Phases 0 to 13)
 ```
@@ -194,9 +194,13 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
 - [Architecture](docs/ARCHITECTURE.md) · [Roadmap & deferred features](docs/ROADMAP.md) ·
   [Component contracts](providers/CONTRACTS.md)
 - [Real footage to comedy short (phone clips + voice memo)](skills/real-footage/SKILL.md) ·
+  [Talking-head recording to short](skills/talking-head-short/SKILL.md) ·
+  [Making-of from a finished project's leftovers](skills/making-of/SKILL.md) ·
+  [Identity sheets](skills/identity-sheet/SKILL.md) ·
   [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
   [Portable `/video` skill](skills/video/SKILL.md)
 - [Geometry blockout (3D set) route for consistent stills](docs/blockout-set-route.md) ·
+  [Image-to-video clips: failures, prompts, rescue order](docs/image-to-video-clips.md) ·
   [Rough-cut and render checks](docs/rough-cut-tools.md) ·
   [YouTube delivery](docs/youtube-delivery.md) ·
   [Project telemetry](docs/telemetry.md)

@@ -15,6 +15,12 @@ For the scene under review:
   fail.
 - **Technical checks:** silence ≤ gate; WPM in window; no identity/morph drift vs
   `continuity_refs`; framing is motivated (not default center-medium); captions readable.
+- **Clips get two passes** on a dense sheet (12-16 frames), next to the start frame. First people: same
+  count, faces, hair and clothes from first to last frame, nobody new. Then objects only: who holds what,
+  what lifts, what vanishes. If the fault is at one end, suggest a trim before a regeneration
+  (`docs/image-to-video-clips.md`).
+- **Judge likeness against the character sheet**, never against another generated picture.
+- **Say what you checked.** You see frames, not motion or sound; never report a clip as "watched".
 - **Frame 0 is the thumbnail.** On the first scene, extract and Read frame 0 (`ffmpeg -i film.mp4 -frames:v 1 frame0.png`). It must be a finished poster (hook, brand, key visual fully visible); a wipe, fade, black or flat colour, or an element still animating in, is a `regenerate`. See quality-rules 15.
 - **Verdict:** `pass` or `regenerate`. On regenerate, write a CONCRETE improved brief — what
   was wrong and the specific change — not "try again". Write the verdict + score to project.json.

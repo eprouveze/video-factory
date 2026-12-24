@@ -22,13 +22,19 @@ Whether invoked in Claude Code (`/video-factory:video`, `/video-factory:music-vi
 |---|---|---|---|
 | **Explainer / Launch / Event Recap / Narrative** | [`commands/video.md`](../../commands/video.md) | **TTS-first** (`mode: "narration"`): real measured audio duration drives scene timing | Product films, explainers, keynote recaps, social cuts (`16:9`, `9:16`, `1:1`) |
 | **Quick 60–75s Explainer (Zero-Key)** | `templates/quick-explainer/` + `compositor_style` | **TTS-first** (`kokoro` local or paid TTS) | Topic, URL, or codebase turned into a 60–75s HyperFrames `motion` / `illustrated` / `3d` explainer |
+| **Real clips + voice memo → short** | [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) | The recorded voice | Your own phone footage as a short, funny edit |
+| **One talking-head recording → short** | [`skills/talking-head-short/SKILL.md`](../talking-head-short/SKILL.md) | The recording's waveform | `9:16` and `16:9` social cuts |
+| **Making-of a finished film** | [`skills/making-of/SKILL.md`](../making-of/SKILL.md) | Captions or a short narration | 2–4 minutes built from the project's own leftovers |
 | **Song-Led Music Video** | [`commands/music-video.md`](../../commands/music-video.md) | **Master-audio-first** (`mode: "music"`): shots tile `[0, audio_master_duration_ms]` on the beat map | Full music videos with lyrics, auditions, stems, animatic, i2v takes, and lip-sync QC |
 
 Companion skills in this plugin:
 - [`skills/manifest/SKILL.md`](../manifest/SKILL.md) — `manifest.json` lifecycle, schema (`skills/manifest/schema/manifest.schema.json`), approval hash, and ear-vs-eye phonetic decoupling (`tts_phonetic`).
-- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 14 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, one graphic per sentence, through-line device, beat grid).
+- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 15 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
 - [`skills/camera-movements/SKILL.md`](../camera-movements/SKILL.md) — 46-move AI cinematography library (`moves.json`) + 5-slot camera prompt grammar (`Camera / Movement / Speed / Framing / End`) + first-frame reference lock assembly.
+- [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md) — 20-shot character sheet from one photo, and how to check every still against it before any clip.
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.
+- [`skills/talking-head-short/SKILL.md`](../talking-head-short/SKILL.md) — One raw talking-head recording → a short, cut in the silences of its waveform.
+- [`skills/making-of/SKILL.md`](../making-of/SKILL.md) — A finished project's superseded stills, rejected takes and rough cuts → a making-of. Generates nothing new.
 - [`skills/remotion-compose/SKILL.md`](../remotion-compose/SKILL.md) — Remotion & HyperFrames composition and rendering.
 
 ---
@@ -48,6 +54,20 @@ During **storyboard and cut-list creation** (Phase A of `/video`, Phase 3 of `/m
    - **Raw human tension or vertigo:** `handheld-shot` (`23`) or `snorricam` (`24`).
    - **Surreal or scale transitions:** `fpv` (`S1`), `tilt-shift` (`S2`), `infinite-zoom` (`S3`), `earth-zoom-out` (`S4`), `time-lapse` (`S5`), or `pass-through` (`S6`).
 4. **Separate start-still composition from clip camera motion.** When using reference-frame lock (`ref_lock: true` or Phase 5 start stills), keep the image generation prompt static and clean; apply the 5-slot camera prompt (`visual.shot.move` / `node scripts/camera-move.mjs build`) only to the video clip generation call.
+
+---
+
+## 2a. Character Films: Order of Work
+
+For any film with recurring people or places, work in this order. Each step is cheaper than redoing the next one.
+
+1. **Set:** when shots share a place, or something crosses rooms, build one 3D set and cut every still from it → [`docs/blockout-set-route.md`](../../docs/blockout-set-route.md).
+2. **Stills:** attach the character sheets to every generation, then check **every** still against the sheets at full size, group shots first → [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md).
+3. **Rough cut** from the stills at the final length, and keep that length in every version → [`docs/rough-cut-tools.md`](../../docs/rough-cut-tools.md).
+4. **Clips:** three hard ones first, locked camera in crowded rooms, trim before regenerating. Includes making clips by hand in a web app → [`docs/image-to-video-clips.md`](../../docs/image-to-video-clips.md).
+5. **Review twice** (people, then objects) and say whether it was checked in still frames or watched at normal speed with sound.
+6. **Deliver:** choose the size before upscaling, put the title on screen, make the thumbnail on purpose, upload private. A YouTube file cannot be replaced: a fix means a new link → [`docs/youtube-delivery.md`](../../docs/youtube-delivery.md).
+7. **Keep every rejected take and superseded still.** Move them to an archive folder; they are the making-of.
 
 ---
 

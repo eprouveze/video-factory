@@ -8,8 +8,8 @@ allowed-tools: Bash, Read
 
 Run the project's `compositor` adapter over its `manifest.json`. The manifest's `compositor` field
 picks it: `remotion` is the default (`providers/providers.json`, `scripts/render-manifest.mjs`) and
-`hyperframes` is experimental. Graphics and the through-line render in Remotion only
-(`validate-manifest.mjs` warns otherwise).
+`hyperframes` is the alternative. Graphics and the through-line render in Remotion, or in HyperFrames
+with `compositor_style: "motion"` (`validate-manifest.mjs` warns when no style is set).
 
 ## Steps
 1. Resolve the project dir and the format(s) (from `$ARGUMENTS`, else every entry in the

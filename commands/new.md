@@ -1,6 +1,6 @@
 ---
 description: Scaffold a new video project from a template (manifest skeleton + Remotion project + working folders).
-argument-hint: "<template> [project-name]   templates: explainer | reel | product-demo | talking-head | faceless-story | event-recap | music-video"
+argument-hint: "<template> [project-name]   templates: explainer | quick-explainer | event-recap | music-video"
 allowed-tools: Bash, Read, Write
 ---
 
@@ -9,8 +9,9 @@ allowed-tools: Bash, Read, Write
 Scaffold a project directory the rest of the pipeline operates on.
 
 ## Steps
-1. Resolve the template from `$ARGUMENTS` (default `explainer`). Valid: `explainer`, `reel`,
-   `product-demo`, `talking-head`, `faceless-story`, `event-recap`, `music-video`. If unknown, list the options and stop.
+1. Resolve the template from `$ARGUMENTS` (default `explainer`). Valid: `explainer`,
+   `quick-explainer`, `event-recap`, `music-video` (the folders in `templates/`). If unknown, list the options and stop.
+   - `quick-explainer` is a 60-75 s narrated explainer on the HyperFrames compositor, zero-key.
    - `music-video` is song-led: `mode: "music"` with placeholder shots on a placeholder master;
      next step is `/video-factory:music-video`, not `:video`.
    - `event-recap` recaps a REAL talk/session/launch — its manifest `$comment` carries the method

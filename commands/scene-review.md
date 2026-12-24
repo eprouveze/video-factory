@@ -11,7 +11,9 @@ The quality gate that no open-source pipeline does well: **Claude as art-directo
 ## Steps
 1. Load the scene from the project's `manifest.json` and its produced `asset`.
 2. **Inspect the actual asset**, don't trust the filename:
-   - Image/clip: extract a frame or two (`ffmpeg -ss ... -vframes 1`) and Read them.
+   - Image: Read it at full size, next to the character sheet if people are in it.
+   - Clip: extract 12-16 frames across its length and Read them, once for people (count, faces, clothes)
+     and once for objects (held, lifted, vanished). See `docs/image-to-video-clips.md`.
    - Audio: `ffprobe` for duration, leading/trailing silence, and compute words-per-minute
      from the `tts_script` word count ÷ duration.
 3. Score against the scene's `quality_gate` and the `skills/quality-rules`:

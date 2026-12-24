@@ -9,6 +9,20 @@ allowed-tools: Bash, Read, Write, Edit, Task
 Drive the full pipeline. The order is deliberate: **all creative + cheap work and a human
 gate come BEFORE any expensive generation call.**
 
+## Pick the type first
+
+| The user has or wants | Go to |
+|---|---|
+| A topic, product, URL or story to narrate | this command, template `explainer` or `quick-explainer` (60-75 s, zero-key) |
+| A real talk, launch or event to recap | this command, template `event-recap` (quality-rules 9) |
+| A song | `/video-factory:music-video` |
+| Phone clips and a voice memo | `skills/real-footage/SKILL.md` |
+| One raw recording of someone speaking | `skills/talking-head-short/SKILL.md` |
+| A finished film and its leftovers (making-of, behind the scenes, bloopers) | `skills/making-of/SKILL.md` |
+
+If the film has recurring people or places, also follow "Character Films: Order of Work" in
+`skills/video/SKILL.md`.
+
 ## Phase A — Creative (cheap, no paid APIs)
 1. Invoke the **director** and **screenwriter** agents (Task tool) on the project brief.
    They produce the manifest: `intent`, `hook` (must work muted), per-scene `tts_script`
@@ -45,12 +59,14 @@ Run the **producer** agent. Per scene, in this order:
      and `visual.fit:"contain"` shows poster/cover art whole on the brand field.
 5. **Reference-frame lock** (if `visual.source` is `clip`): `image` adapter → a still that
    fixes composition/look (keep the still brief free of camera-motion words), passed as
-   `ref_frame` to the clip step. (40%→80%+ first-try.)
+   `ref_frame` to the clip step. (40%→80%+ first-try.) Check each still against the character
+   sheets before its clip (`skills/identity-sheet/SKILL.md`).
 6. **Visual**: `clip` / `image` / `avatar` adapter per `visual.source`, seeded by the brief
    (+ `continuity_refs` from prior scenes). When `visual.shot.move` is set on a `clip` scene,
    `scripts/produce.mjs` resolves the 5-slot camera prompt (`Camera / Movement / Speed / Framing / End`
    from `skills/camera-movements`, or via `node scripts/camera-move.mjs build`) and prepends it
-   with the first-frame preservation note.
+   with the first-frame preservation note. Clip prompts, known failures and the rescue order (trim
+   before regenerating): `docs/image-to-video-clips.md`.
 7. **Per-scene review** (editor agent / `:scene-review`): score the asset against
    `visual_brief`. Below `min_semantic_score` → regenerate, don't continue silently.
 8. **Captions**: if `word_timings` empty, recover via `stt`. **Music/SFX** per scene.

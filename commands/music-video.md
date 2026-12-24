@@ -251,7 +251,7 @@ with no picture at all.
 12. **GATE 7.** Owner chooses takes in sequence. Record with take-record.mjs set
     --verdict usable|redo|missing|dropped and owner reason taste|continuity|technical|cost
     for redo or dropped. First try trimming, optical reframing, a local repair, another
-    angle or a planned hold. Keep failed rows marked missing or redo. Three takes is
+    angle or a planned hold (rescue order and known clip failures: `docs/image-to-video-clips.md`). Keep failed rows marked missing or redo. Three takes is
     a ceiling. A fourth requires explicit per-shot permission and --allow-extra.
     Require a changed hypothesis and remaining authorization for each retry.
     Block dispatch on missing or stale evidence, failed dependencies or pending approval.
