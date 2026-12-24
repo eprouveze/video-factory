@@ -260,7 +260,7 @@ test("hyperframes.mjs generates deterministic single-paused-GSAP-timeline HTML f
               bg: "visuals/bg.png",
               mid: "visuals/mid.png",
               fg: "visuals/fg.png",
-              eyebrow: "SCENEVERSO",
+              eyebrow: "DEPTH TEST",
               headline: "2.5D Depth From One Still",
             },
           },

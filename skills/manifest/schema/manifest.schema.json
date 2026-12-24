@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://sceneverso.com/schemas/manifest.v1.schema.json",
+  "$id": "https://github.com/eprouveze/video-factory/blob/master/skills/manifest/schema/manifest.schema.json",
   "title": "Video Factory Manifest",
   "description": "Declarative, human-reviewable source of truth for one video. The Director/Screenwriter agents SERIALIZE their creative work into this; it is reviewed by a human BEFORE any expensive generation call; then the Producer/Editor agents consume and UPDATE it in place as assets are produced. If output is wrong, fix the manifest, not the code.",
   "type": "object",

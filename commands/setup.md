@@ -19,7 +19,7 @@ repo**.
 ## Steps
 
 1. **Probe the core.** Check `node --version` and that `remotion/` deps install. Report the
-   zero-key core as ✅ ready or list what's missing (Node ≥ 18).
+   zero-key core as ✅ ready or list what's missing (Node 24, see `.nvmrc`).
    Optionally offer local zero-key neural voice (`bash scripts/setup-local-voice.sh` — installs
    Kokoro-82M TTS + Parakeet word-level alignment in an isolated venv, no API keys needed).
 
@@ -30,19 +30,21 @@ repo**.
    | Tier | Unlocks | Needs |
    |---|---|---|
    | Voice | natural narration + word-timed captions | `ELEVENLABS_API_KEY` |
-   | B-roll + images | generative clips & stills | `FAL_KEY` |
-   | Captions (precise) | best word timings | `DEEPGRAM_API_KEY` (or local WhisperX) |
+   | Images | stills, reference frames, identity sheets | `OPENAI_API_KEY` (default), `GEMINI_API_KEY` or `MINIMAX_API_KEY` |
+   | Video clips | generated shots, lip-sync, b-roll | `MINIMAX_API_KEY` (default), `GEMINI_API_KEY`, `OPENROUTER_API_KEY` or `KLING_API_KEY` |
+   | Captions (precise) | best word timings | `ELEVENLABS_API_KEY` (Scribe, default), `OPENAI_API_KEY`, or local Parakeet (no key) |
    | Music + SFX | score + sound design | `ELEVENLABS_API_KEY` (shared) |
-   | Avatar | your-own-avatar talking head | `HEYGEN_API_KEY`+`HEYGEN_AVATAR_ID`, or `SYNC_API_KEY` |
+
+   Offer only adapters whose file exists under `providers/`. `providers.json` also lists planned ones
+   (for example the avatar, `fal-*`, `deepgram` and `whisperx` entries) that are not written yet.
 
    If `$ARGUMENTS` names a capability, configure only that one.
 
 4. **Collect + validate each key the user provides.** Write to `.video-factory/config.json`,
    then **ping** to confirm it works before claiming success:
    - ElevenLabs: `GET https://api.elevenlabs.io/v1/user`
-   - fal.ai: a cheap whoami / model list call
-   - HeyGen: list avatars; confirm `HEYGEN_AVATAR_ID` exists
-   - Deepgram: `GET https://api.deepgram.com/v1/projects`
+   - The others: the provider's free model-list or account call. If it has none, report "saved, not
+     tested". Never test a key with a paid generation.
    Report ✅/❌ per provider with the failure reason if any.
 
 5. **Set defaults.** For ElevenLabs, also record a **default voice id** into

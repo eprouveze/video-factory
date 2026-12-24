@@ -3,6 +3,21 @@
 Small scripts that sit next to the freezedetect and blackdetect checks in
 `commands/music-video.md` (Phase 11). All take paths as arguments.
 
+## Habits that make rough cuts useful
+
+- **Same total length for every version.** Fix the length with the first cut and take the time for a new
+  shot from its neighbour. The same second can then be compared across versions, notes keep their
+  timecodes, and the audio never moves. One film kept exactly 300.0 s from the first cut to the last.
+- **Build the cut from a list, not by hand:** shot order, clean frame range per clip, speed. Most fixes are
+  then one number. Join by frame number, not by seconds.
+- **One switch for all review overlays** (shot numbers, timecode, draft labels), off for the final render.
+- **Decide the delivery size before upscaling.** Ask where people will watch. On one film 26 stills had been
+  upscaled to 4K before the owner chose 1080p; the clips were 720p anyway.
+- **Say how a cut was reviewed.** Still frames find wrong faces, props and text. They miss jerky motion,
+  bad joins and sound; those need someone watching at normal speed. Short transitions and end cards need
+  their own dense strip, because evenly spaced frames skip them:
+  `ffmpeg -ss <start> -t 2 -i film.mp4 -vf "fps=8,scale=320:-1,tile=4x4" -frames:v 1 strip.jpg`.
+
 | Script | Purpose | Dependencies |
 |---|---|---|
 | `scripts/stray_frame_check.py` | Finds shots of 1 or 2 frames in a rendered film. Exit 1 if any. | ffmpeg, ffprobe |

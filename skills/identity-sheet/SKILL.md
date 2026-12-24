@@ -28,10 +28,10 @@ is: references, not a model.
 ## Run it
 
 ```bash
-# the default adapter: gpt-image-2.6-sunburst, ~$0.02/image -> ~$0.40 for the sheet
+# the default adapter: gpt-image-2.6-sunburst, ~0.02 USD/image -> ~0.40 USD for the sheet
 node scripts/identity-sheet.mjs --source photo.jpg --out identity/me
 
-# 2K alternative (Nano Banana Pro, ~$0.134/image -> ~$2.68 for the full sheet)
+# 2K alternative (Nano Banana Pro, ~0.134 USD/image -> ~2.68 USD for the full sheet)
 node scripts/identity-sheet.mjs --source photo.jpg --out identity/me --adapter nano-banana-pro
 
 # a subset, or a redo after swapping one prompt
@@ -73,6 +73,23 @@ Generation success is not identity success. Open the sheet and check, in this or
    against the previous shot.
 4. **Wardrobe drift.** Every prompt varies framing, angle and expression only. If clothing
    changes, the sheet will drag that change into the film.
+
+## Check every still against the sheet
+
+Do this before any clip is made: a drifted face in a start still is paid for again in every take.
+
+- **Attach the sheets to every generation**, wide and group shots included.
+- **Never use an earlier generated picture as the identity reference**, and never judge likeness against
+  one. The new picture copies the drift, then passes the comparison. Compare with the sheet only.
+- **Check all of them at full size, not a sample.** In one audit 15 of 56 stills had drifted, almost all
+  of them group shots. One- and two-person shots held.
+- **Group shots: redraw in close-up tiles.** Small faces come out smooth and generic (under about 60 px
+  tall in that audit). Crop the wide into tiles with a few people each, edit each tile with the sheet
+  faces attached and "same position and size, will be pasted back", then stitch with soft edges along
+  walls or gaps.
+- **For one wrong detail, paste back only the corrected area** onto the approved still. A full repaint
+  changes things nobody asked for.
+- **Look at hands, glasses and props too**, and fix them before upscaling: upscaling sharpens a mistake.
 
 ## When not to use this
 

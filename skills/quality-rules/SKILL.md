@@ -40,10 +40,17 @@ Music ducking targets: **−20 to −25 dB** under voice; **−8 to −12 dB** i
 impact for hard). Change the track per narrative chapter — don't loop one bed. Silence is a
 tool: 0.5-1s before a key line forces attention.
 
+**Audition voices by ear.** Have each candidate voice read the same two or three real lines, in files named
+after the voice, and let the owner pick. An agent can measure length and loudness; it cannot judge a voice.
+Then listen to every generated line and effect once before the mix.
+
 ## 5. Captions — the clearest slop tell when done wrong
 Word-by-word highlight from **real STT timestamps** (not character estimates). Bold/color the
 spoken word, dim the rest. Mobile-first 36-42pt @1080p, high-contrast stroke/shadow. Break
 lines at breath pauses, not character counts. ≤1 contextual emoji per 5-7 words.
+
+**9:16 safe zone:** on a 1080x1920 frame keep all text inside x 120-960, y 260-1440. Phone interfaces
+cover the rest (`VERTICAL_SAFE_ZONE` in `scripts/lib/reading-safezone.mjs`).
 
 ## 6. Color consistency
 AI clips drift in temperature/gamma across prompts. Lock a brand **LUT** before scene-specific

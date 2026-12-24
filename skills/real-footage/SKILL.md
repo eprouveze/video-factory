@@ -14,10 +14,10 @@ cuts came out of it in an afternoon:
 
 - **"4-Star Efficiency"** (29 s, 9:16): the real clips, dressed as a mission-control
   telemetry readout, a fake heavenly reveal, a record scratch, a forensic audit of the
-  cutlery, a verdict stamp. About $0.09 of API spend (SFX + transcription).
+  cutlery, a verdict stamp. About 0.09 USD of API spend (SFX + transcription).
 - **"Capybara Spa"** (22 s, 16:9): the same setup, then the dishwasher opens on onsen steam
   and a capybara in a hotel bathrobe steps out and stares at the camera. One generated shot
-  grounded on a real photo of the room. About $2.65.
+  grounded on a real photo of the room. About 2.65 USD.
 
 The pipeline is the same for both. The Blender rebuild and the generative insert are optional layers.
 
@@ -37,7 +37,7 @@ the edit the way `manifest.json` is for a narrated explainer.
   the choir starts on the latch click, captions highlight the spoken word.
 - **Bespoke SFX** sell the joke more than any visual. Generate them per beat (ElevenLabs
   sound effects): a tension riser, a heavenly choir, a record scratch, a metallic *ting*, a
-  stamp thud. Five sounds, 9 s total, about $0.08.
+  stamp thud. Five sounds, 9 s total, about 0.08 USD.
 - If one spoken line is unusable, re-voice just that line with a voice clone, EQ it toward
   the room (gentle low-mid warmth, rolled-off highs, a little early reflection) and lay it
   over room tone cut from a real clip. The seam disappears.
@@ -89,8 +89,8 @@ For a surreal turn (the capybara), generate **one** shot and cut it between real
 - Do **not** feed a 3D pre-vis render as `reference_video` to restyle it: it is billed for
   input + output seconds and keeps the CG look.
 - Downscale phone photos first (48 MP is over the 5760 px side limit; 1920×1080 is plenty).
-- Try styles cheap, then commit: three 6 s takes on the Lite model (~$0.24 each) side by side,
-  then one 10 s take of the winner on the full model (~$0.80).
+- Try styles cheap, then commit: three 6 s takes on the Lite model (~0.24 USD each) side by side,
+  then one 10 s take of the winner on the full model (~0.80 USD).
 - Ask the model for native audio (latch click, steam hiss, a soft chime): it often beats
   stock SFX for that shot.
 - Prompt shape that worked: camera move · the trigger (door opens by itself) · the
@@ -142,19 +142,19 @@ viewer cannot finish reading is not funny. This is the most common note on a fir
 - `python3 scripts/stray_frame_check.py film.mp4` — no 1–2 frame shots at joins.
 - Duration equals the beat sheet (± half a second).
 - Loudness around −14 LUFS integrated, true peak under −1 dBTP (`ebur128`).
-- `scripts/contact-sheet.sh film.mp4` and **look at every frame**: clipped text, overlapping
-  captions, missing glyphs, safe zones (X and Facebook crop the sides of 9:16).
+- `node scripts/review-video.mjs film.mp4` (18-frame sheet, no manifest needed) and **look at every
+  frame**: clipped text, overlapping captions, missing glyphs, safe zones (X and Facebook crop the sides of 9:16).
 - Listen to the full mix once, end to end.
 
 ## Cost reference
 
 | Item | Typical spend |
 |---|---|
-| Word-level transcription, ~40 s of audio | < $0.01 |
-| 5 bespoke SFX | ~$0.08 |
-| One re-voiced line (voice clone) | ~$0.01 |
-| 3 style tests (6 s, Lite) | ~$0.72 |
-| One 10 s generated hero shot | ~$0.80 |
+| Word-level transcription, ~40 s of audio | < 0.01 USD |
+| 5 bespoke SFX | ~0.08 USD |
+| One re-voiced line (voice clone) | ~0.01 USD |
+| 3 style tests (6 s, Lite) | ~0.72 USD |
+| One 10 s generated hero shot | ~0.80 USD |
 | 8 s Blender render on a cloud GPU | GPU time only (free on an existing Colab plan) |
 
 Plus the Claude subscription. Everything else (ffmpeg, Playwright, HTML, Blender) is free.

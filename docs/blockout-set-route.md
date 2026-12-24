@@ -38,10 +38,42 @@ came out fully right, the third improved.
 4. Watch for new flaws the repaint adds (for example reflections on a ceiling that should be dry).
 
 A first and last repainted frame can then feed a clip in first/last-frame mode: the camera travels
-between two geometry-true positions and the video model draws only the motion between them. Rendering
-the camera move itself as a reference video for the model is a separate route; it followed the camera
-but the look drifted back to the raw render in the second half, so treat it as unproven. First/last
-frame and reference inputs cannot be mixed in one request.
+between two geometry-true positions and the video model draws only the motion between them. This is the
+route to use. Rendering the camera move itself as a reference video for the model is unproven: in one
+test the look drifted back to the raw render in the second half; in another the path and the furniture
+held but the people changed faces and places. First/last frame and reference inputs cannot be mixed in
+one request.
+
+For a long camera move, chain short clips with a repainted picture at both ends of each
+(`docs/image-to-video-clips.md`, "Long moves").
+
+## One continuous set when something crosses rooms
+
+If an object, a person or the camera goes from one room to another, build **all the rooms in one set**,
+joined by their real openings, before drawing the first still. Stills drawn room by room disagree. On one
+film a long piece of furniture had to run through two doorways, but the wide stills had been drawn as cutaways, so it
+passed in front of the walls and the wides had to be redrawn from a shared set.
+
+- **Fix the sizes first:** make each opening wider than what passes through it.
+- **One object, one instance.** A vehicle or a large prop is the same object in every camera.
+- **Simple stand-in people** at their real places, in each character's main colour, so the image model
+  knows who sits where. They are layout only: the final look comes from the character sheets.
+- **Named cameras in one table** in the script (name, position, target, lens) and small variants by flag
+  (a prop hidden, a chair empty), so a still can be re-rendered exactly.
+- **Cheap to repeat:** plain 1280x720 frames took about 1 second each, so test the path as a video
+  before repainting anything.
+
+**To show an object going through an opening, look straight through that opening.** From the side or the
+front the opening is edge-on, and the video model slides the object in front of the wall. Put the camera
+in line with it and give a correct start picture and a correct end picture.
+
+**Redrawing finished stills over the set:** attach the set render as the layout reference and the finished
+stills as the look references. A render you did not attach guides nothing: keep a list of what each
+generation received.
+
+**Story check:** follow the furniture and the people from scene to scene in the set. If the layout changes
+between two scenes, add a short shot that shows the change (3 to 4 seconds were enough) and take the time
+from its neighbour, so the total length stays the same.
 
 ## Practical notes
 
@@ -59,6 +91,8 @@ frame and reference inputs cannot be mixed in one request.
 ## Verify stills before paying for video
 
 Stills are cheap, clips are not. Before any paid clip: put the repainted stills on a contact sheet
-next to the renders, compare positions and sizes element by element, reject (do not patch) stills
-with stray elements, and get the owner's explicit approval of each still as a reference (Gate 5 in
+next to the renders, compare positions and sizes element by element, compare every face with its
+character sheet (`skills/identity-sheet/SKILL.md`), reject (do not patch) stills
+with stray elements or wrong positions (one wrong small detail can be fixed locally, see the identity-sheet
+skill), and get the owner's explicit approval of each still as a reference (Gate 5 in
 `commands/music-video.md`). A wrong element in a start still is paid for again in every take.

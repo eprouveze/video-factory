@@ -3,6 +3,19 @@
 Delivery is a human decision. The upload script defaults to **private**; making a film public is a
 separate step the owner takes.
 
+## Before the first upload
+
+- **A video file cannot be replaced.** YouTube lets you change the title, description, thumbnail, captions
+  and privacy, but a corrected film is a new upload with a **new link**. Collect all corrections before
+  sharing the link, and tell the owner when a fix will change it.
+- **The title belongs in the film.** The upload title field does not put it on screen. Ask whether the
+  owner wants a title card, and where; it can sit over the first seconds of picture and needs no extra time.
+- **Make the thumbnail on purpose** (`--thumbnail F.jpg`): one clear picture and a short title, readable at
+  phone size.
+- **A person watches the final file at normal speed with sound.** Say which checks used still frames only.
+- **Look for an existing uploader, token or channel before saying an upload is impossible.** The scripts
+  below may already be configured.
+
 ## Captions
 
 - `scripts/srt-from-words.mjs` writes the SRT/VTT from measured word times.
@@ -37,8 +50,9 @@ python3 scripts/yt_upload.py film.mp4 --title "..." --description-file desc.txt 
   --srt subs.srt --srt-lang en --srt-name Lyrics --channel-id UC...
 ```
 
-Private by default (`--privacy unlisted|public` to change), category Music, not made for kids,
-synthetic media declared. With `--channel-id` (or `YOUTUBE_CHANNEL_ID`) the token is checked against
+Private by default (`--privacy unlisted|public` to change), not made for kids, synthetic media declared
+(`--not-synthetic` turns that off, only when it is true). **The category defaults to Music (10)**: pass
+`--category-id 1` for a narrative film or animation. `--thumbnail F.jpg` works in the same call. With `--channel-id` (or `YOUTUBE_CHANNEL_ID`) the token is checked against
 the channel and the upload is refused on a mismatch. `--only-caption VIDEO_ID --srt F` adds a caption
 track later; `--only-thumbnail VIDEO_ID --thumbnail F.jpg` sets a thumbnail.
 
