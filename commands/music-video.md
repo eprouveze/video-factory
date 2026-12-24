@@ -77,6 +77,7 @@ with no picture at all.
 - **Audition plan.** Fewest runs that answer the question: all styles with one voice, then the
   voices on the style that won. Show the number of runs and their cost.
 - **GATE 0a (per run):** the owner approves each generation run. Read the balance first.
+- **Take audio only through the generator's official download or export.** Never extract protected streams.
 - **Record every take** as one line in `$P/song/auditions.jsonl`: lyrics file, style file,
   generator and served model, take id, cost, and the owner's verdict in their words. Keep the
   raw download untouched (some formats carry a line-timing track that a re-encode destroys).
@@ -178,7 +179,7 @@ with no picture at all.
      planar travel, parallax, overlays and crops. Flat art cannot reveal a hidden side.
      Render the new angle from geometry and approve a new anchor when needed.
    - Generate fresh backgrounds or isolated new elements only. For a nearby pose,
-     use the image-edit model from the routing table with the approved anchor and
+     use an image adapter with `"refs": true` in `providers/providers.json`, with the approved anchor and
      prior approved pose as context. Composite only the changed region through a local
      mask onto the master. Generative edits can redraw everything. Never carry an
      entire repainted frame forward indefinitely. Rebase each derivative on the master.
@@ -303,6 +304,8 @@ with no picture at all.
     the freeze and black checks miss (see `docs/rough-cut-tools.md`).
     Expect freezes only where a still is held on purpose (and a freeze at the very end of a
     clip means it ran out: re-time it).
+    Measure lip-sync again on each sung shot cut from the finished film, and on its source clip the same way
+    (Phase 7). Equal lags mean the model caused it; different lags mean the edit moved the picture.
 22. Contact sheet: `bash scripts/contact-sheet.sh $P/manifest.json $P/output/film.mp4 --out $P/output/sheet.jpg`;
     look at it. Per-shot table: `node scripts/shot-table.mjs --dir $P/takes --manifest $P/manifest.json --out $P/output/shot-table.md`.
 23. Continuity: `node scripts/take-record.mjs list --dir $P/takes`, read the `continuity`
@@ -324,6 +327,9 @@ with no picture at all.
     (`docs/youtube-delivery.md`). Deliver the film, the clips, the sheets, the shot table and the subtitle files. Keep
     video out of git. Write the report: audio MD5, duration check, QA results, total recorded
     spend (the sum of take costs), and the list of what is still a candidate.
+
+At every gate, put the whole working set where the reviewer looks: cut, stills, rejected takes, prompts with
+their references, cut list and costs.
 
 Throughout: when credit runs out, stop, ask once, then do the free work (timing, overlays,
 B-roll placement) and list what waits on credit.

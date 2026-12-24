@@ -18,7 +18,8 @@ Per scene, in order:
 5. **Captions** (recover via `stt` if `word_timings` empty), **music/sfx** per scene.
 6. Update `project.json` after each scene so a crash resumes, not restarts.
 
-Rules: read provider choices from `providers.json` (per-scene `provider_assignments` win).
+Rules: read provider choices from `providers.json` (per-scene `provider_assignments` win,
+except that `produce.mjs` sends text-like `source:image` briefs to `gpt-image`).
 Adapters take JSON on stdin, return JSON on stdout (see `providers/CONTRACTS.md`). If a tier
 isn't configured, use the core fallback and note it — don't fail the run. Never put a secret
 on a command line.

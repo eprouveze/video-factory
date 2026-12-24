@@ -45,7 +45,8 @@ visuals to the **real** audio duration — never estimate. This is what prevents
   `tts_phonetic` (e.g. "claud-dot-m-d", "slash-usage") for the audio engine, while keeping
   `tts_script` formatted with proper punctuation and spelling for on-screen typography and captions.
 - **Fact-Check Gate**: For technical and explainer videos, generate `fact-check.md` linking every
-  claim to its documentation source before triggering voice synthesis.
+  claim to its documentation source before triggering voice synthesis. Recount the figures the requester
+  gave you too, from the system they come from, and check that each caption counts what its words say.
 
 ## Authoring checklist
 - `intent` set; `hook` works muted; `format` chosen.

@@ -46,6 +46,10 @@ problems, and weak on fine generative artifacts. In internal rough-cut calibrati
 caught 5 of 34 director notes (15%), below a 50% automation bar, so "no
 `high` left" means "the whole-film defects it can see are fixed", never "approved". A human still signs off. Timestamps are approximate (about 0.5 s).
 
+Run the critic on the animatic too, before any paid clip. It reads a 720p proxy, so confirm each visual flag
+on the full-size source before regenerating anything. A reviewer that sees only the script and the on-screen
+text can check facts and pacing, not layout or overlap.
+
 ### Loop: critique, edit, re-render, re-critique (max 3 rounds)
 
 1. `node scripts/critique-video.mjs film.mp4 --brief brief.md --out crit/r1`

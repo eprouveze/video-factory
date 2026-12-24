@@ -2,11 +2,17 @@
 
 How to get usable clips out of an image-to-video (i2v) model, whether an adapter makes the call or a
 person makes it by hand in a web app. The figures come from one 5-minute film (65 shots, 69 clips
-made, 42 used). They show scale; they are not thresholds.
+made, 42 used). About half of the generated shots needed a second or third take, and one multi-room
+camera flight used 13 takes. They show scale; they are not thresholds.
 
 Before any clip: check every still against its character sheet (`skills/identity-sheet/SKILL.md`)
 and against its neighbours. The model animates what the still shows, mistakes included: a clumsy
 hand or an implausible effect in the still gives a clumsy or implausible clip.
+
+## Decide which shots need a clip
+
+Mark every shot clip or still before the batch. Spend generations where someone must act. Scenery, simple
+beats and wide shots full of small faces can stay stills with an eased push or pan from the same shot list.
 
 ## Pilot first
 
@@ -30,16 +36,23 @@ Use the 5-slot camera block (`skills/camera-movements/SKILL.md`), then the actio
 
 - **Name each visible person and what they do**, including "stays seated". Unnamed people improvise.
 - **Say who owns each prop and how many there are**: "there is one [prop], and it stays in her left hand".
+- **Say the state of every door, window and lid**: "the door stays fully closed for the whole clip". A door
+  left unspecified opened, and extra people came with it.
 - **State what must not change**: "The room and its light do not change. Nobody new enters. No text."
 - **For a move that must stay whole**: "one continuous shot, no fade, no dissolve, no cut", and
   "people leave only by sliding past the edge of the frame".
 - **Never give a size by comparison.** Comparison nouns get drawn: "no bigger than a coin" put a
   coin in the picture. Write "tiny".
-- **Shorten after a failure.** One action and the limits work better than a paragraph of detail.
+- **Bound every small effect** (sparks, steam, a splash): what appears, that it stays tiny, when it is gone
+  and what must not happen ("nothing solid falls into the glass, the flame never grows").
+- **Shorten after a failure.** One action and the limits work better than a paragraph of detail. Cut
+  description, keep the limits.
 
-**Crowded shots: lock the camera and add the push-in in the edit.** Any camera move in a full room
-made the model invent people or cut them off. Eleven shots were retaken with a still camera, using the
-block below, and all eleven went into the film.
+**Crowded shots: prefer a locked camera and add the push-in in the edit.** Always lock it for a retake, and
+from the first take when the move would uncover space the still does not show. Camera moves in full rooms
+often made the model invent people or cut them off, though not always: one short, fully specified dolly-in
+on a crowded shot was used whole. Twelve faulty shots were retaken with the block below: eleven went into
+the film whole and the twelfth after a trim.
 
 ```text
 Camera: locked tripod, static shot. Movement: none. Speed: none.
@@ -108,6 +121,8 @@ clips-to-make/
     prompt.txt             the exact text to paste; keep the old one as prompt-take1.txt
 ```
 
+- **Write for the operator's own machine and browser.** Ask which ones before giving a command or a link.
+- **List what only a person can do** before starting: sign-in, captcha, the system file window, save prompts.
 - **Write the settings once** at the top of the index: model, aspect, length, one output per run.
 - **Before the first run,** check the signed-in account and the cost shown on the button. Credits
   were spent on the wrong account once.
@@ -119,7 +134,8 @@ clips-to-make/
   `ffprobe` or `node scripts/accept-clip.mjs --clip <file>`, then log shot, take, cost and verdict
   (`scripts/take-record.mjs`).
 - **A retake list names only the shots that changed**, each with its new prompt.
-- A sign-in page or captcha goes to the person. Do not work around it.
+- **Copy prompts, start pictures and clips to the project archive the same day**, not at the end.
+- Never work around a sign-in page or captcha; it goes to the person.
 
 **Record what each generation received**: start picture, end picture, references, video. A render or
 sheet that was not attached guided nothing, however often the prompt mentions it.

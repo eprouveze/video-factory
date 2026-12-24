@@ -21,6 +21,9 @@ python3 scripts/yt_analytics.py --video-id <id> --project projects/demo
 node scripts/telemetry.mjs compare projects/demo/telemetry/summary.json projects/other/telemetry/summary.json
 ```
 
+Write `rules.json` before the first piece of work, and add each decision event in the turn it happens, not
+in a batch later.
+
 ## Files, all inside `<project>/telemetry/`
 
 | File | Written by | What |

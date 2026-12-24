@@ -25,6 +25,8 @@ We take the second. It needs no new provider, no training step, and it produces 
 files that `refs[]` and `visual.asset` already understand. It also stays honest about what it
 is: references, not a model.
 
+**Consent first.** Build a sheet of a real person only with their consent, and record it.
+
 ## Run it
 
 ```bash
@@ -59,6 +61,9 @@ clip adapter   ->  clips/s3.mp4    (ref_frame: frames/s3.png)
 Three to five angles is usually enough per generation. More refs is not automatically better:
 each one competes for attention, and two conflicting angles can produce a face that is an
 average of both.
+
+List the planned close-ups (hands, feet, props) and crowd shots before generating, and make references for
+those too. The 20 shots cover one person, not a prop or a group.
 
 ## Verify before you trust the sheet
 

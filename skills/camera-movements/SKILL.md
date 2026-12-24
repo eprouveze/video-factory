@@ -50,8 +50,10 @@ Why all 5 slots matter:
 Do not shorten it to one line. "Smooth, slow move to the right" let the camera travel too far and made the
 model invent a second room; the 5-slot version with a small move did not.
 
-**In a crowded room use `static-shot` and add the push-in in the edit.** Any camera move there makes the
-model invent people or crop them. The locked-camera block and the other clip rules are in
+**In a crowded room prefer `static-shot` and add the push-in in the edit,** and always use it for a retake.
+Camera moves there often make the model invent people or crop them. **Orbits and wide arcs** (`14` to `15B`)
+show sides the start still does not: in an image-to-video call the model invents them, so give a verified end
+picture or use a 3D set (`docs/blockout-set-route.md`). The locked-camera block and the other clip rules are in
 [`docs/image-to-video-clips.md`](../../docs/image-to-video-clips.md).
 
 ---

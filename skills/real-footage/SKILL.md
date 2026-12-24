@@ -112,7 +112,8 @@ What it gives you:
 - **A fixed geometry** every other shot agrees with: the same room from any angle, so stills
   and generated shots stop drifting (see `docs/blockout-set-route.md`).
 - **A camera blueprint**: animate any of the 46 camera moves (`skills/camera-movements`) on the
-  3D set, then hand the render to a video model as a motion reference to lock the camera path.
+  3D set and repaint its first and last frames as the two ends of a clip. Handing the render to a video
+  model as a motion reference is less reliable (`docs/blockout-set-route.md`).
 
 How to run it:
 1. **Inventory the photos into a spec** (what is where, sizes, materials, colours) before any
@@ -127,7 +128,8 @@ How to run it:
    left running.
 4. **Check duration and stray frames** like any other clip before it enters the edit.
 
-Use the 3D render as a **reference video** when you want to keep its camera path and layout;
+Use the 3D render as a **reference video** only to keep its camera path and layout, and check people and look
+afterwards: in tests the path held but the look or the faces changed;
 use a **real photo** as first frame when you want the shot to look like the real place. A
 reference video is usually billed for its own seconds too, and the model keeps its CG look.
 

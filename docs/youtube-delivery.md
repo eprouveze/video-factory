@@ -13,6 +13,7 @@ separate step the owner takes.
 - **Make the thumbnail on purpose** (`--thumbnail F.jpg`): one clear picture and a short title, readable at
   phone size.
 - **A person watches the final file at normal speed with sound.** Say which checks used still frames only.
+- **Update whatever the film or its description links to** before publishing.
 - **Look for an existing uploader, token or channel before saying an upload is impossible.** The scripts
   below may already be configured.
 
@@ -31,6 +32,9 @@ separate step the owner takes.
 
 Upload the deaf-friendly caption version, not the plain lyrics file: keep a short allowlist of the
 subtitle files that may go up and pass it with `--srt-allowlist`.
+
+Mark sung lines with a note sign (♪) and label the speaker at each change. After the upload, check on
+YouTube itself that the right tracks are there and the colours survived, and delete superseded tracks.
 
 ## Credentials
 

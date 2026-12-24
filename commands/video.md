@@ -24,6 +24,8 @@ If the film has recurring people or places, also follow "Character Films: Order 
 `skills/video/SKILL.md`.
 
 ## Phase A — Creative (cheap, no paid APIs)
+0. **Story films only:** if the story is not written yet, write it with the owner first: one question at a
+   time, their words recorded, then a one-page treatment they approve. No script before that approval.
 1. Invoke the **director** and **screenwriter** agents (Task tool) on the project brief.
    They produce the manifest: `intent`, `hook` (must work muted), per-scene `tts_script`
    (exact narration) and `visual_brief` (semantic art direction, never a keyword).
@@ -96,7 +98,9 @@ Run the **producer** agent. Per scene, in this order:
     When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
     Report paths + total cost.
 
-Throughout: read provider choices from `providers.json` (per-scene overrides win). If a
+Throughout: keep one page that says what is decided now (title, story, what is kept or cut, what is open)
+and update it in the same turn as each decision. Read provider choices from `providers.json`; per-scene
+overrides win, except that a text-like image brief always goes to `gpt-image` (`agents/screenwriter.md`). If a
 required tier isn't configured, say so and offer the core fallback (e.g. `say` TTS,
 code-animated visuals) rather than failing.
 

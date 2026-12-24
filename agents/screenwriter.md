@@ -41,6 +41,9 @@ returns even when the visuals are clean.
   captions carry the words.
 - **Text-heavy stills** (`source: image` with charts, labels, diagrams, numbers) — set that
   scene's `provider_assignments.image: "gpt-image"`; it renders readable text far better than
-  the default.
+  the other adapters.
+- **Words that switch the adapter.** For `source: image`, words such as text, label, sign, title, number or
+  screen in the brief or in `brand.style_suffix`, even in "no text", make `produce.mjs` use `gpt-image` and
+  override the scene's own choice. Leave them out when a scene must stay on another adapter.
 
 Output: the updated manifest.

@@ -34,7 +34,7 @@ Companion skills in this plugin:
 - [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md) — 20-shot character sheet from one photo, and how to check every still against it before any clip.
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.
 - [`skills/talking-head-short/SKILL.md`](../talking-head-short/SKILL.md) — One raw talking-head recording → a short, cut in the silences of its waveform.
-- [`skills/making-of/SKILL.md`](../making-of/SKILL.md) — A finished project's superseded stills, rejected takes and rough cuts → a making-of. Generates nothing new.
+- [`skills/making-of/SKILL.md`](../making-of/SKILL.md) — A finished project's superseded stills, rejected takes and rough cuts → a making-of that tells the story of one recurring problem. Generates nothing new.
 - [`skills/remotion-compose/SKILL.md`](../remotion-compose/SKILL.md) — Remotion & HyperFrames composition and rendering.
 
 ---
