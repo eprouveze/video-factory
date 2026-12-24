@@ -107,12 +107,12 @@ MIT prior art. The volatile surface — provider churn (e.g. Sora API sunset) �
 behind the adapter contracts, so a provider change is a one-file swap, on our timeline. This
 keeps the maintenance surface small, owned, and bounded.
 
-## Known limitations (v0.1)
+## Known limitations
 
 - Asset-scene rendering stages files into `remotion/public/`; very large projects should move
   to an R2/HTTPS asset host (planned).
 - No semantic b-roll *retrieval* yet (the embedding library) — `visual_brief` drives
   generation + review, not vector search over a clip library (Phase 0.4).
-- `davinci` finishing adapter is a stub (Phase 0.5).
+- The `davinci` finishing adapter is not written yet (Phase 0.5).
 - Remotion's license requires a paid company seat above a revenue/headcount threshold — note
   it if you deploy commercially.

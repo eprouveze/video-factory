@@ -112,7 +112,6 @@ tracked separately, outside this repo.)
 - 🔭 Publish/schedule (YouTube/TikTok/Reels) + auto multi-format
 
 ## Deferred / maybe (not committed)
-- 🔭 HyperFrames (HeyGen, Apache-2.0) as an alternative overlay layer
 - 🔭 Local-LLM script authoring for fully-offline operation
 - 🔭 Batch "series" generation (niche lanes, scheduled cadence)
 - 🔭 Marketplace publish of the open-source plugin (after dogfooding hardens it)

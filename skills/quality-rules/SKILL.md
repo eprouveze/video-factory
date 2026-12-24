@@ -34,6 +34,9 @@ movement that flows into the next shot. Heavy transitions (wipes/morphs) only on
 or reveals — never as filler. *(This is the field's #1 unsolved problem; the `visual_brief` +
 Editor review is how we beat it.)*
 
+A video made from an article must add a story, a visual change or real motion. If it only turns the bullets
+and charts into text cards, do not make it.
+
 ## 4. Sound design — the biggest human/AI gap
 Music ducking targets: **−20 to −25 dB** under voice; **−8 to −12 dB** in montage; drop to
 **−25 dB or silence 0.5-1s before a reveal/hit**. SFX on hard cuts (soft whoosh for smooth,
@@ -42,7 +45,8 @@ tool: 0.5-1s before a key line forces attention.
 
 **Audition voices by ear.** Have each candidate voice read the same two or three real lines, in files named
 after the voice, and let the owner pick. An agent can measure length and loudness; it cannot judge a voice.
-Then listen to every generated line and effect once before the mix.
+Then listen to every generated line and effect once before the mix, names and foreign words above all.
+Compare seconds per character between lines: an outlier often means invented or repeated speech.
 
 ## 5. Captions — the clearest slop tell when done wrong
 Word-by-word highlight from **real STT timestamps** (not character estimates). Bold/color the
@@ -50,7 +54,8 @@ spoken word, dim the rest. Mobile-first 36-42pt @1080p, high-contrast stroke/sha
 lines at breath pauses, not character counts. ≤1 contextual emoji per 5-7 words.
 
 **9:16 safe zone:** on a 1080x1920 frame keep all text inside x 120-960, y 260-1440. Phone interfaces
-cover the rest (`VERTICAL_SAFE_ZONE` in `scripts/lib/reading-safezone.mjs`).
+cover the rest (`VERTICAL_SAFE_ZONE` in `scripts/lib/reading-safezone.mjs`). Plan a picture for every
+scene: a dark, mostly empty vertical frame can pass every mechanical check.
 
 ## 6. Color consistency
 AI clips drift in temperature/gamma across prompts. Lock a brand **LUT** before scene-specific
@@ -70,7 +75,7 @@ height (eye + one low/high). Mix static / push / handheld.
 ## 8. Script & on-screen text — strip the AI tells
 
 The narration (`tts_script`), hook, and on-screen copy are where slop creeps back in even when
-the visuals are clean. Run every line through **`/deslop`** (a 22-pattern AI-writing check)
+the visuals are clean. Run every line through **`/deslop`** (an AI-writing check)
 before the manifest is locked. If `/deslop` isn't installed, apply this BLOCK-level subset:
 
 - **AI-tell words** — delve, landscape, realm, leverage (verb), robust, utilize, elevate,
@@ -83,7 +88,7 @@ before the manifest is locked. If `/deslop` isn't installed, apply this BLOCK-le
 - **Corrective antithesis / negation framing** ("It's not X, it's Y", "isn't just about…")
   → state the positive directly.
 
-Spoken copy especially: write for the ear, not the textbook. (Full skill + the other 16
+Spoken copy especially: write for the ear, not the textbook. (Full skill and the other
 patterns: `/deslop`, MIT — github.com/eprouveze/claude-skills.)
 
 ## 9. Recaps of real events — ground truth beats invention
@@ -163,7 +168,7 @@ Design it BEFORE the scenes: if you cannot name the device, the video has no spi
 Every on-screen text block (caption card, HUD line, stamp, intertitle, end card) holds for at
 least **`max(2.5 s, words / 3 + 1 s)` after its entry animation settles**. Multi-line end cards
 and stat banners hold **3.5-4 s**. Count from the moment the text stops moving, not from its
-first frame. Applies to every format (9:16, 16:9, 1:1). Too-short text is the most frequent note
+first frame. Show one callout at a time. Applies to every format (9:16, 16:9, 1:1). Too-short text is the most frequent note
 on a first cut: viewers who cannot finish reading feel cheated, and a punchline they cannot read
 does not land.
 

@@ -203,6 +203,7 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
   [Image-to-video clips: failures, prompts, rescue order](docs/image-to-video-clips.md) ·
   [Rough-cut and render checks](docs/rough-cut-tools.md) ·
   [YouTube delivery](docs/youtube-delivery.md) ·
+  [Optional v2 review backend](docs/review-v2.md) ·
   [Project telemetry](docs/telemetry.md)
 
 ## Credits & license

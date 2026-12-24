@@ -26,6 +26,8 @@ Scaffold a project directory the rest of the pipeline operates on.
    - for `music-video`, also empty `song/ timing/ refs/ prompts/ takes/` (the layout
      `/video-factory:music-video` reads), and leave the template's `README.md` behind if the
      target repository does not accept documents.
+   Prompts, takes, reports and names stay in the project's own private folder or repository; only generic
+   tooling belongs in this one.
 3. Tell the user the project path and the next step:
    - Fill in the brief, then `/video-factory:video` to author + produce, **or** hand-edit
      `manifest.json` and run `/video-factory:render` for the zero-key path.

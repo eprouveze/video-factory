@@ -22,6 +22,7 @@ import {
 } from "./lib/dialogue.mjs";
 import { resolveContinuityRef, recordClipLastFrame } from "./lib/continuity.mjs";
 import { buildProducerClipRequest, shouldGenerateRefLock } from "./lib/clip-request.mjs";
+import { producedAsset } from "./lib/asset-path.mjs";
 import {
   isParallaxVisual,
   normalizeParallaxPlanes,
@@ -361,7 +362,7 @@ for (let i = 0; i < scenes.length; i++) {
       );
       refsSent(ir, fr.refs, s.id);
       refFrame = ir.image_path;
-      lookCheck(s, `frames/${s.id}.png`);
+      lookCheck(s, producedAsset(projDir, ir.image_path, `frames/${s.id}.png`));
       process.stderr.write(`  ${s.id}: ref-frame via ${iprov}\n`);
     }
 
@@ -436,7 +437,7 @@ for (let i = 0; i < scenes.length; i++) {
     );
     refsSent(ir, sr.refs, s.id);
     if (sr.refs) s.visual._refs_used = sr.refs.length;
-    s.visual.asset = `assets/${s.id}.png`;
+    s.visual.asset = producedAsset(projDir, ir.image_path, `assets/${s.id}.png`);
     s.visual._generated = true;
     lookCheck(s, s.visual.asset);
     save();
