@@ -191,6 +191,36 @@ extracts frame 0 on every run, fails a flat colour (every channel's stddev <= 35
 near-black frame, and saves `frame0.png`; read that image yourself, since a check cannot tell
 a good poster from a bad one.
 
+## 16. The director check: what a person notices on the first watch
+
+These are the defects people pointed at in a film that had passed every mechanical check. Look for each one
+three times: on the start pictures BEFORE paying for clips, on each clip when it arrives, on the final film.
+
+1. **Picture and words agree.** The thing said is shown while it is said. Every sentence ends. Anything odd on
+   screen gets a reason. Reread each line for a second meaning (a play fight that sounds like a quarrel).
+2. **Every sound has its action, at the same instant,** and every visible event that should make a sound has one.
+   Flash, finger and shutter are one event.
+3. **A sound must sound like the thing.** A clink that reads as a phone alert fails, whatever its file name.
+4. **Names are said right, the same way every time.** Write how each is said in the facts file.
+5. **Nothing pops in.** Compare first, middle and last frame of each shot: people, chairs, walls.
+6. **A face stays the same face** through the whole shot and into the next. Large camera moves break it first.
+7. **Adults are adult-sized.** Check heights between neighbours.
+8. **Hands do the job:** fingers on the keys, spoon the right way round, sticks on the drum and not on a plate.
+9. **One room, one plan.** Same sofa, table, doors and walls in every shot, also when seen through a door. Make
+   all shots of a room from one approved picture; rendering a 3D plan and then repainting each view separately
+   lets the furniture drift.
+10. **People look at what they react to** and enter from the side they should come from.
+11. **Objects join correctly:** set into, on top of, behind. Say which one in the prompt.
+12. **A jump in time or place is readable** without the voice, and the film ends on a closing picture or card.
+
+Run it: `node scripts/director-check.mjs <film> --script film.srt --facts facts.md`. It asks all of this about every
+12 seconds of the film, looks at hands and faces at full size, then compares the shots of each place side by side. Its findings are leads: confirm each one
+in the film. The facts file holds what only the maker knows: hair, age and height of each person, how names are said,
+what stands where in each room, which oddities are intended. Check that file with the people who know, first.
+
+**Still a human's call:** whether a voice is moving or strange, whether a line is too private or can hurt someone,
+whether a person looks like themselves, what the ending should say. Ask those as separate questions.
+
 ## The audit
 
 `node scripts/validate-manifest.mjs <project>` runs all of the above as gates. Run it after
