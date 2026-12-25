@@ -13,7 +13,8 @@ Scaffold a project directory the rest of the pipeline operates on.
    `quick-explainer`, `launch-30s`, `event-recap`, `music-video` (the folders in `templates/`). If unknown, list the options and stop.
    - `quick-explainer` is a 60-75 s narrated explainer on the HyperFrames compositor, zero-key.
    - `launch-30s` is a 30 s launch film for an existing website, in 16:9, 9:16 and 1:1. Its
-     `project.json` note lists the two site captures to make first (`scripts/capture.mjs`).
+     `project.json` note lists the two site captures to make first (`scripts/capture.mjs`). It cannot
+     render until both files exist.
    - `music-video` is song-led: `mode: "music"` with placeholder shots on a placeholder master;
      next step is `/video-factory:music-video`, not `:video`.
    - `event-recap` recaps a REAL talk/session/launch — its manifest `$comment` carries the method

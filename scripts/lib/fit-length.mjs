@@ -4,8 +4,8 @@
 // Otherwise the beat holds are dropped and the difference is spread evenly over the scenes.
 import { sceneMs } from "./anchors.mjs";
 
-// under the 2.5 s static stretch that review-video.mjs reports as a freeze
-export const MAX_END_HOLD_MS = 2400;
+// review-video.mjs reports 2.5 s without change as a freeze; the last spoken word is still too
+export const MAX_END_HOLD_MS = 2000;
 // what snap-grid allows a scene to hold
 export const MAX_SPREAD_HOLD_MS = 900;
 
