@@ -1,0 +1,57 @@
+# Pitch pack
+
+The stage before the plan, for a launch video proposed to a prospect. It makes two styleframes
+from a capture of the prospect's site and puts them next to the pitch message, so the look can
+be agreed before anyone writes a manifest. It writes files only; a person sends the message.
+
+## Steps
+
+1. Capture the site into the project: `node scripts/capture.mjs <site-url> <project>/pitch/site.png`.
+2. Write `<project>/pitch.json`:
+
+```json
+{
+  "site": { "url": "https://example.com", "capture": "pitch/site.png" },
+  "aspect": "16:9",
+  "styleframes": [
+    { "id": "opening", "brief": "a paper parcel on a workshop bench at dawn, soft side light" },
+    { "id": "product", "brief": "hands lifting the lid of the parcel, close view, warm light" }
+  ],
+  "message": {
+    "subject": "A 40-second film for your spring launch",
+    "body": "Your site explains the kit in six steps. A short film can show them in one take.",
+    "call_to_action": "Shall I send a one-page plan this week?"
+  }
+}
+```
+
+3. Run `node scripts/pitch-pack.mjs <project>`.
+
+The site's colours are read from the capture. Set `site.palette` (a list of `#rrggbb`) when a
+photo or a banner on the page skews them. `palette_min_score` defaults to 60, as in the producer.
+
+## Output
+
+`pitch/pitch-pack.json` and `pitch/message.md`. The `status` is one of:
+
+| status | meaning |
+|---|---|
+| `mock` | checks passed on placeholder pictures; not for sending |
+| `ready` | checks passed on real pictures |
+| `failed` | a frame is off the palette, the two frames look alike, or the capture was not used (exit 1) |
+| `incomplete` | the run stopped part-way; run it again |
+
+Copy `plan_seed` into the manifest: `brand.palette`, and with real frames `brand.look_ref`.
+
+## Paid adapters
+
+The default adapter is `mock`: local, free, flat blocks of colour. To use a real one, set
+`"adapter": "gpt-image"` (or another image adapter with `refs`) and `"budget": { "cap_usd": 0.5 }`
+in `pitch.json`, show the request to the person who pays, and record their yes:
+
+`node scripts/pitch-pack.mjs <project> --approve --by "<their name>"`
+
+The stage refuses a paid call without that approval, and the approval lapses when the briefs, the
+capture, the palette, the aspect, the adapter or the cap change. Calls go through the project's
+`ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. A frame
+already made is reused; `--remake <id>` makes one again, within the same cap.

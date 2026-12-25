@@ -200,6 +200,7 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
   [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
   [Portable `/video` skill](skills/video/SKILL.md)
 - [Geometry blockout (3D set) route for consistent stills](docs/blockout-set-route.md) ·
+  [Pitch pack: two styleframes and a message before the plan](docs/pitch-pack.md) ·
   [Image-to-video clips: failures, prompts, rescue order](docs/image-to-video-clips.md) ·
   [Rough-cut and render checks](docs/rough-cut-tools.md) ·
   [YouTube delivery](docs/youtube-delivery.md) ·
