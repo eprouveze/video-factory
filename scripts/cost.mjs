@@ -157,13 +157,19 @@ function useRows(project, takesDir) {
   };
   const rows = own.filter((r) => r.kind === "use").map(settle);
   const failed = [];
-  const seen = new Set(rows.map((r) => r.request_id).filter(Boolean));
+  // One call written down in two places counts once, with the price that is known best.
+  const sure = ["billed", "computed", "plan", "estimate", "unknown"];
+  const seen = new Map(rows.filter((r) => r.request_id).map((r) => [r.request_id, r]));
   const once = (row) => {
-    if (row.request_id && seen.has(row.request_id)) return;
-    if (row.request_id) seen.add(row.request_id);
     const r = settle(row);
+    const twin = r.request_id && seen.get(r.request_id);
+    if (twin) {
+      if (sure.indexOf(r.basis) < sure.indexOf(twin.basis)) Object.assign(twin, { usd: r.usd, basis: r.basis });
+      return;
+    }
+    if (r.request_id && !r.failed) seen.set(r.request_id, r);
     // A failed call may or may not have been billed: it is counted apart, never priced from an estimate.
-    if (r.failed && r.basis !== "billed" && r.basis !== "computed") failed.push(r);
+    if (r.failed && !settled.has(r.id)) failed.push(r);
     else rows.push(r);
   };
   if (existsSync(takesDir))
@@ -241,7 +247,7 @@ export function analyse(project, { takesDir = join(resolve(project), "takes"), t
     if (paid && !rate) problems.push(`${provider}: a payment falls between two balances, so add --usd-per-unit to compare them`);
     const used = first.value - end.value + (rate ? paid / rate : 0);
     const logged = by.get(provider)?.usd ?? 0;
-    const row = { provider, unit: first.unit, from: first.value, to: end.value, used: round(used), used_usd: rate ? round(used * rate) : null, logged_usd: round(logged) };
+    const row = { provider, unit: first.unit, from: first.value, to: end.value, used: paid && !rate ? null : round(used), used_usd: rate ? round(used * rate) : null, logged_usd: round(logged) };
     if (rate) {
       row.gap_usd = round(row.used_usd - logged);
       if (Math.abs(row.gap_usd) > Math.max(0.1, 0.05 * Math.abs(row.used_usd)))
@@ -269,8 +275,10 @@ export function analyse(project, { takesDir = join(resolve(project), "takes"), t
       let usd = 0;
       for (const m of t?.by_model_harness ?? []) {
         const p = tokenPrices[m.model];
-        if (!p) tokens.unpriced_models.push(m.model);
-        else usd += (m.input_tokens * p.input + m.output_tokens * p.output + m.cache_read_input_tokens * p.cache_read + m.cache_creation_input_tokens * p.cache_write) / 1e6;
+        const parts = [["input_tokens", "input"], ["output_tokens", "output"], ["cache_read_input_tokens", "cache_read"], ["cache_creation_input_tokens", "cache_write"]]
+          .filter(([count]) => m[count]);
+        if (!p || parts.some(([, price]) => typeof p[price] !== "number")) tokens.unpriced_models.push(m.model);
+        else usd += parts.reduce((n, [count, price]) => n + m[count] * p[price], 0) / 1e6;
       }
       tokens.api_price_usd = round(usd, 2);
     }
@@ -304,7 +312,7 @@ export function render(a) {
     "", `PAID IN WHILE MAKING IT ${usd(a.paid_in.usd)} (cash flow; includes credit this video did not use)`,
     ...a.paid_in.payments.map((p) => `  ${p.at.slice(0, 10)} ${p.provider} ${usd(p.usd)}${p.currency ? ` (${p.amount} ${p.currency})` : ""}  ${p.evidence}`),
   ];
-  if (a.balances.length) out.push("", "BALANCE CHECK", ...a.balances.map((b) => `  ${b.provider}: ${b.used} ${b.unit} used${b.used_usd == null ? "" : ` = ${usd(b.used_usd)}, rows say ${usd(b.logged_usd)}`}`));
+  if (a.balances.length) out.push("", "BALANCE CHECK", ...a.balances.map((b) => `  ${b.provider}: ${b.used ?? "unknown"} ${b.unit} used${b.used_usd == null ? "" : ` = ${usd(b.used_usd)}, rows say ${usd(b.logged_usd)}`}`));
   if (a.tokens?.total) {
     const x = a.tokens.total;
     out.push("", `AGENT TOKENS  written ${x.output_tokens}, read ${x.input_tokens + x.cache_read_input_tokens + x.cache_creation_input_tokens}` +

@@ -96,13 +96,29 @@ test("producer calls and take records are read too, and one call is counted once
   assert.equal(analyse(project).used_by_this_video.usd, 0.7);
 });
 
+test("the better known price wins when a call is written down twice", () => {
+  const project = fresh();
+  commands.add({ project, provider: "p", what: "job", unknown: true, "request-id": "j1" });
+  writeFileSync(join(project, "ledger.jsonl"), JSON.stringify({ capability: "clip", provider: "p", est_usd: 4, real_usd: 2, request_id: "j1" }) + "\n");
+  const u = analyse(project).used_by_this_video;
+  assert.deepEqual([u.usd, u.unknown], [2, 0]);
+});
+
+test("a top-up of credits with no known price gives no figure instead of a wrong one", () => {
+  const project = fresh();
+  commands.balance({ project, provider: "p", value: 100, unit: "credits", at: at(1) });
+  commands.payment({ project, provider: "p", usd: 10, evidence: "receipt", at: at(2) });
+  commands.balance({ project, provider: "p", value: 800, unit: "credits", at: at(3) });
+  assert.equal(analyse(project).balances[0].used, null);
+});
+
 test("a failed call is not priced from its estimate, but it is shown", () => {
   const project = fresh();
   writeFileSync(join(project, "ledger.jsonl"), JSON.stringify({ capability: "clip", provider: "p", est_usd: 4, real_usd: null, status: "failed" }) + "\n");
   const a = analyse(project);
   assert.equal(a.used_by_this_video.usd, 0);
   assert.match(render(a), /not counted: 1 failed call/);
-  commands.settle({ project, id: "ledger:1", usd: 3, basis: "billed", evidence: "bill" });
+  commands.settle({ project, id: "ledger:1", usd: 3, basis: "estimate", evidence: "asked support" });
   assert.equal(analyse(project).used_by_this_video.usd, 3);
 });
 
@@ -122,6 +138,8 @@ test("token prices are shown beside the cost, and a model without a price is nam
   const price = { m1: { input: 1, output: 5, cache_read: 0.1, cache_write: 1.25 } };
   assert.equal(analyse(project, { tokenPrices: price }).tokens.api_price_usd, 6);
   assert.equal(analyse(project, { tokenPrices: price }).used_by_this_video.usd, 0);
+  const noCache = { m1: { input: 1, output: 5 } }; // no cache tokens were used, so no cache price is needed
+  assert.equal(analyse(project, { tokenPrices: noCache }).tokens.api_price_usd, 6);
   tokens(project, "m2");
   assert.deepEqual(analyse(project, { tokenPrices: price }).tokens.unpriced_models, ["m2"]);
 });
