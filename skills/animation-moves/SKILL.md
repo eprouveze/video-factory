@@ -89,12 +89,14 @@ fonts, the layout and the timing curves would have to be made again in the final
 | Depth | A camera that travels through layers, cards that turn, things that overlap or cast shadows on each other |
 | Physics | Something falls, bounces, folds or pours |
 | Hand-drawn characters | Grease Pencil |
-| An AI video tool as the next step | A rough Blender move guides the clip (`docs/blockout-set-route.md`) |
+| An AI video tool as the next step | A rough Blender move guides the clip, best through its first and last frames (`docs/blockout-set-route.md`) |
 
 Why the difference: a 3D blockout helps because image models do not keep positions in space from one
 picture to the next. A flat drawing made in code does not have that problem.
 
-Restraint, the same as for the camera:
+### Restraint
+
+The same as for the camera:
 
 - **One lead per moment.** Two things that move at once share the attention, and the viewer keeps neither.
   A second element may move only if it is quieter and marked `role: "support"`.
@@ -152,6 +154,9 @@ for frames in any order. No CSS transitions, no `setTimeout`, no random numbers 
 **Safe zones.** Drawn content stays inside x 120 to 960 and y 260 to 1440 in 9:16 (on 1080 x 1920), and
 leaves the top for the through-line and the bottom for the captions in 16:9. `region` picks a part of that
 area: `full`, `upper`, `lower`, `left`, `right`. Do not use `left` and `right` in 9:16; they are too narrow.
+
+**In 9:16, draw over a picture.** The plain stage suits a diagram on a wide screen. On a phone, a dark and
+mostly empty frame looks broken, even when every check passes.
 
 ---
 
