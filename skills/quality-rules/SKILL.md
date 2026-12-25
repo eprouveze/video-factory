@@ -48,6 +48,13 @@ after the voice, and let the owner pick. An agent can measure length and loudnes
 Then listen to every generated line and effect once before the mix, names and foreign words above all.
 Compare seconds per character between lines: an outlier often means invented or repeated speech.
 
+**Every sound stays on its own track.** Save one full-length file per layer, all with the same start: narrator, each
+other voice, music (as mixed, and once at full level), effects, real recordings, sounds taken from generated clips.
+Never keep only the finished mix. Check that the layers added together equal the mix.
+- A generated clip comes with ONE soundtrack. Ask for "no music" and name the exact sounds wanted in every clip
+  prompt that returns audio; music inside a clip cannot be muted later, only separated (`demucs`) or replaced.
+- Listen to a clip's own sound when it arrives and note baked-in music in its take record.
+
 ## 5. Captions — the clearest slop tell when done wrong
 Word-by-word highlight from **real STT timestamps** (not character estimates), showing the **script's own
 words**: recognition misspells names. Uploads carry a caption file built from the script (`docs/youtube-delivery.md`). Bold/color the
