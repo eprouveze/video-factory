@@ -22,6 +22,11 @@
       "items": { "enum": ["16:9", "9:16", "1:1"] },
       "minItems": 1
     },
+    "target_duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Optional fixed length of the finished film, for a slot such as 30 s. After measuring the narration the producer holds the scenes to land on it, and stops when the narration is too long or too short. Not used in music mode, where the audio master sets the length."
+    },
     "review": {
       "type": "object",
       "description": "Optional review backend. `local` (default) is scripts/review-server.mjs; `v2` uses scripts/review-v2.mjs. `private: true` means nothing uploads without the owner's recorded approval.",

@@ -1,0 +1,115 @@
+{
+  "version": "1",
+  "title": "launch-30s",
+  "intent": "REPLACE-ME: who should visit the site after watching, and what they should do there.",
+  "format": ["16:9", "9:16", "1:1"],
+  "fps": 30,
+  "target_duration_s": 30,
+  "brand": {
+    "palette": ["#0b0b0f", "#ffd24a", "#f8fafc"],
+    "font": "Inter, system-ui, sans-serif",
+    "tone": "confident, plain",
+    "music_style": "light modern pulse with a clear kick, no vocals"
+  },
+  "hook": {
+    "type": "bold_claim",
+    "text": "Your next customer looks you up first."
+  },
+  "through_line": {
+    "kind": "tag",
+    "label": "visitor",
+    "position": "tr",
+    "states": [
+      { "scene": "s1", "value": "searching" },
+      { "scene": "s2", "value": "arrived" },
+      { "scene": "s3", "value": "reading" },
+      { "scene": "s4", "value": "calling" }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "Hook",
+      "tts_script": "Your next customer looks you up before they ever call.",
+      "duration_estimate_s": 5,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "TitleCard",
+        "props": { "headline": "Your next customer looks you up first." }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "strike", "anchor": "looks", "props": { "text": "Call first" } }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "The site opens",
+      "tts_script": "So the first page answers three questions: what you do, where you are, and how to reach you.",
+      "duration_estimate_s": 7,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "image",
+        "asset": "assets/site-home.png",
+        "objectPosition": "top",
+        "shot": { "motion": "push" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "checklist", "anchor": "three", "props": { "items": ["What", "Where", "How"] } },
+        { "kind": "tally", "anchor": "where", "props": { "count": 3, "lit": 3, "label": "questions answered" } }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "One page that sells",
+      "tts_script": "Every service gets its own page, with a real photo and a clear price, on a phone or a laptop.",
+      "duration_estimate_s": 7,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "image",
+        "asset": "assets/site-service.png",
+        "objectPosition": "top",
+        "shot": { "motion": "pan" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "tag", "anchor": "service", "props": { "class": "page", "text": "One service, one page" } },
+        { "kind": "label", "anchor": "photo", "props": { "text": "Real photos" } }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "The action",
+      "tts_script": "And when they are ready, one button starts the call.",
+      "duration_estimate_s": 5,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "StatCard",
+        "props": { "value": "1 tap", "label": "to call you" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "chat", "anchor": "they", "props": { "messages": [{ "from": "Visitor", "text": "Are you open today?" }] } }
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "End card",
+      "tts_script": "See the demo site today, and picture your own name on it.",
+      "duration_estimate_s": 6,
+      "provider_assignments": { "tts": "kokoro" },
+      "visual": {
+        "source": "code",
+        "component": "CTA",
+        "props": { "headline": "See the demo site", "url": "REPLACE-ME.example" }
+      },
+      "captions": "auto",
+      "graphics": [
+        { "kind": "stamp", "anchor": "today", "props": { "text": "Your name here" } }
+      ]
+    }
+  ]
+}

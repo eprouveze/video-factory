@@ -13,6 +13,7 @@ import { makeSpend, SpendRefused } from "./lib/spend.mjs";
 import { lookOf } from "./palette-score.mjs";
 import { beatMap } from "./beat-map.mjs";
 import { snapToGrid } from "./snap-grid.mjs";
+import { fitLength } from "./lib/fit-length.mjs";
 import { buildClipPrompt } from "./lib/camera-moves.mjs";
 import { runAdapter, resolveTtsFallbackChain } from "./lib/run-adapter.mjs";
 import {
@@ -169,6 +170,9 @@ const tts = (req) => {
 const scenes = manifest.scenes || [];
 for (let i = 0; i < scenes.length; i++) {
   const s = scenes[i];
+
+  // narration about to be measured again: the length kept from an earlier take is stale
+  if (!s._audio && (s.tts_script || s.tts_phonetic || s.voiceover || isDialogueScene(s))) delete s.audio_ms;
 
   // real-voice voiceover — a scene can supply a pre-recorded clip (e.g. the speaker's ACTUAL
   // voice pulled from a recording via scripts/extract-voice.mjs) instead of TTS. Use it as the
@@ -553,6 +557,23 @@ if (manifest.music && !manifest.grid) {
   } catch (e) {
     process.stderr.write(`  grid skipped: ${String(e).slice(0, 120)}\n`);
   }
+}
+
+// a fixed-length film: hold the scenes so the measured narration lands on target_duration_s
+if (manifest.target_duration_s != null && manifest.mode !== "music") {
+  const fit = fitLength(manifest);
+  if (!fit.ok) {
+    delete manifest.grid; // the next run measures new narration, so it must snap again
+    save();
+    process.stderr.write(
+      `produce: ${fit.message}.\n` +
+        `  Edit the script, remove "_audio" from each scene you changed, get the plan approved again and re-run.\n`,
+    );
+    process.exit(5);
+  }
+  process.stderr.write(
+    `  length: ${manifest.target_duration_s} s · ${fit.held_ms}ms held ${fit.how === "end" ? "on the last scene" : "across all scenes"}\n`,
+  );
 }
 
 save();
