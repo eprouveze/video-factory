@@ -67,8 +67,8 @@ if not (a.video or a.only_caption or a.only_thumbnail):
 if a.video and not (a.only_caption or a.only_thumbnail) and not a.srt and not (a.no_captions or "").strip():
     ap.error("no caption file: YouTube would guess the words and misspell names. Build one from the script "
              "(scripts/srt-from-script.mjs) and pass --srt, or pass --no-captions REASON if nothing is spoken or sung")
-if a.srt and not os.path.getsize(a.srt):
-    ap.error(f"{a.srt} is empty")
+if a.srt and not (os.path.isfile(a.srt) and os.path.getsize(a.srt)):
+    ap.error(f"caption file {a.srt} is missing or empty")
 if a.srt and a.srt_allowlist:
     allowed = [os.path.abspath(l.strip()) for l in open(a.srt_allowlist) if l.strip() and not l.startswith("#")]
     if os.path.abspath(a.srt) not in allowed:
