@@ -19,6 +19,16 @@ separate step the owner takes.
 
 ## Captions
 
+**Never leave speech to YouTube's automatic captions.** Without a caption file YouTube runs speech
+recognition on the sound, and it misspells names, places and foreign words ("Dora Aman" for Doraemon). We
+wrote the narration, so we already have the exact words. **Words come from the script; speech recognition
+may supply times only.** `yt_upload.py` refuses a film without `--srt` unless `--no-captions REASON` says why.
+
+- `scripts/srt-from-script.mjs` builds the SRT/VTT for narrated films, from the project's `manifest.json`
+  or from a list of lines with their place in the final film (`[{"start":1.5,"end":7.1,"text":"..."}]`, in
+  seconds). It splits long lines, refuses overlaps, and `--gap-label "[music]"` marks long passages without speech.
+- If a line was respelled so the voice says it right (`tts_phonetic`), the caption uses the normal spelling.
+- Narration re-cut or re-ordered after recording: time the captions from the final mix, not the recording.
 - `scripts/srt-from-words.mjs` writes the SRT/VTT from measured word times.
 - `scripts/srt_to_srv3.py IN.srt OUT.srv3` makes YouTube timed text with one colour per speaker (same
   words and times). A line starting `NAME:` or `NAME (note):` sets the speaker for the cue;
@@ -34,7 +44,8 @@ Upload the deaf-friendly caption version, not the plain lyrics file: keep a shor
 subtitle files that may go up and pass it with `--srt-allowlist`.
 
 Mark sung lines with a note sign (♪) and label the speaker at each change. After the upload, check on
-YouTube itself that the right tracks are there and the colours survived, and delete superseded tracks.
+YouTube itself that the right tracks are there (a track whose kind is `standard`, not only `asr`), read the
+names in the downloaded track, check the colours survived, and delete superseded tracks.
 
 ## Credentials
 
@@ -51,13 +62,13 @@ No token or client secret lives in the repo or in arguments.
 
 ```
 python3 scripts/yt_upload.py film.mp4 --title "..." --description-file desc.txt \
-  --srt subs.srt --srt-lang en --srt-name Lyrics --channel-id UC...
+  --srt subs.srt --srt-lang en --channel-id UC...
 ```
 
 Private by default (`--privacy unlisted|public` to change), not made for kids, synthetic media declared
 (`--not-synthetic` turns that off, only when it is true). **The category defaults to Music (10)**: pass
 `--category-id 1` for a narrative film or animation. `--thumbnail F.jpg` works in the same call. With `--channel-id` (or `YOUTUBE_CHANNEL_ID`) the token is checked against
-the channel and the upload is refused on a mismatch. `--only-caption VIDEO_ID --srt F` adds a caption
+the channel and the upload is refused on a mismatch. `--srt-name` labels the track (for a song: `Lyrics`). `--only-caption VIDEO_ID --srt F` adds a caption
 track later; `--only-thumbnail VIDEO_ID --thumbnail F.jpg` sets a thumbnail.
 
 The upload is resumable: the access token is refreshed before it expires, and a 5xx response or a

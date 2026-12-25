@@ -15,7 +15,7 @@ Per scene, in order:
 3. **Visual:** the adapter for `visual.source`, seeded by `visual_brief` + `continuity_refs`.
 4. Hand the asset to the Editor (`:scene-review`). On `regenerate`, apply its improved brief
    and retry — cap retries (e.g. 3) then surface to the human.
-5. **Captions** (recover via `stt` if `word_timings` empty), **music/sfx** per scene.
+5. **Captions** (recover the times via `stt` if `word_timings` empty; the words come from the script), **music/sfx** per scene.
 6. Update `project.json` after each scene so a crash resumes, not restarts.
 
 Rules: read provider choices from `providers.json` (per-scene `provider_assignments` win,

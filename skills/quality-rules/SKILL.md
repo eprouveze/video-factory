@@ -49,7 +49,8 @@ Then listen to every generated line and effect once before the mix, names and fo
 Compare seconds per character between lines: an outlier often means invented or repeated speech.
 
 ## 5. Captions — the clearest slop tell when done wrong
-Word-by-word highlight from **real STT timestamps** (not character estimates). Bold/color the
+Word-by-word highlight from **real STT timestamps** (not character estimates), showing the **script's own
+words**: recognition misspells names. Uploads carry a caption file built from the script (`docs/youtube-delivery.md`). Bold/color the
 spoken word, dim the rest. Mobile-first 36-42pt @1080p, high-contrast stroke/shadow. Break
 lines at breath pauses, not character counts. ≤1 contextual emoji per 5-7 words.
 
