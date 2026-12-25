@@ -90,7 +90,8 @@ process.stdout.write(JSON.stringify({
 test("produce: the template lands on 30 s at a normal pace, stops at a slow one, and can be resumed", () => {
   const dir = mkdtempSync(join(tmpdir(), "vf-fit-"));
   try {
-    for (const d of ["scripts", "providers"]) cpSync(join(ROOT, d), join(dir, d), { recursive: true });
+    // remotion/src: the audit may read the font loader
+    for (const d of ["scripts", "providers", "remotion/src"]) cpSync(join(ROOT, d), join(dir, d), { recursive: true });
     writeFileSync(join(dir, "providers/tts/fake.mjs"), FAKE_TTS);
     const regPath = join(dir, "providers/providers.json");
     const reg = JSON.parse(readFileSync(regPath, "utf8"));
@@ -120,7 +121,7 @@ test("produce: the template lands on 30 s at a normal pace, stops at a slow one,
 
     const slow = run("slow", 120);
     assert.equal(slow.status, 5, slow.stderr);
-    assert.match(slow.stderr, /cut at least 4\.\d\d s of narration/);
+    assert.match(slow.stderr, /cut at least 5\.00 s of narration/);
     // shorten nothing, re-record faster: every scene is measured again
     const again = run("slow", 150, (m) => {
       m.grid = { snapped: false };
