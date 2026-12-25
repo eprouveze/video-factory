@@ -7,7 +7,7 @@
   "brand": { "palette": ["#10141f", "#ffb43a", "#f5f1e8"], "font": "Inter, system-ui, sans-serif", "tone": "calm, practical" },
   "hook": { "type": "bold_claim", "text": "Good bread is mostly waiting." },
   "through_line": {
-    "kind": "counter", "label": "hours of rest", "suffix": " h", "position": "tr",
+    "kind": "counter", "label": "hours of rest", "suffix": " h", "position": "bl",
     "states": [
       { "scene": "s1", "value": 0 },
       { "scene": "s2", "value": 2 },

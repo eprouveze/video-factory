@@ -85,7 +85,7 @@ export function stageBox(W, H, region = "full") {
   const portrait = H > W;
   const b = portrait
     ? { x: (120 / 1080) * W, y: (260 / 1920) * H, w: (840 / 1080) * W, h: (1180 / 1920) * H }
-    : { x: 0.07 * W, y: 0.13 * H, w: 0.86 * W, h: 0.71 * H };
+    : { x: 0.07 * W, y: 0.17 * H, w: 0.86 * W, h: 0.66 * H };
   const gap = 0.04;
   if (region === "upper") return { ...b, h: b.h * (0.5 - gap / 2) };
   if (region === "lower") return { ...b, y: b.y + b.h * (0.5 + gap / 2), h: b.h * (0.5 - gap / 2) };
