@@ -115,6 +115,31 @@ node scripts/camera-move.mjs build \
 During production (`scripts/produce.mjs`), start-still image generation stays clean and static
 while the 5-slot camera prompt is attached only to the video clip call (`visual.shot.move`).
 
+## 39 Animation Moves for everything you draw
+
+The camera library is for shots a video model makes. For text, charts, diagrams, interfaces, code,
+comparisons, transitions and flat pictures, [`skills/animation-moves/`](skills/animation-moves/SKILL.md) has
+39 named animations in 9 categories. Each entry says what the motion tells the viewer, when not to use it,
+how long it takes at 24 and 30 fps, and how long the result must stay on screen.
+
+![Two frames of each animation: moving, then at rest](examples/animation-moves/contact-sheet.jpg)
+
+```bash
+node scripts/animation-move.mjs list
+node scripts/animation-move.mjs get before-after-wipe
+node scripts/animation-move.mjs build --move arrow-point --anchor "clock"          # block for manifest.json
+node scripts/animation-move.mjs build --move line-draw --target html --out line.html  # or remotion, python
+node scripts/animation-demo.mjs                                                    # render the whole reel
+```
+
+In a manifest they are `scene.animations[]` and `scene.transition_in`, tied to spoken words and checked by the
+validator (reading time, one lead per moment, safe zones). A narrated example is in
+[`examples/animation-moves/`](examples/animation-moves/manifest.json). The same drawing code runs in Remotion
+and in a standalone or HyperFrames HTML page.
+
+**Grey boxes first.** `node scripts/render-manifest.mjs <project> --grey-box` renders the film with plain boxes
+for pictures, so you can judge the rhythm in motion before you make or buy one.
+
 ## Music videos (song-led, Phases 0 to 13)
 
 A finished song (or a song created in Phase 0) can lead instead of a voiceover: the audio master
@@ -200,6 +225,7 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
   [Making-of from a finished project's leftovers](skills/making-of/SKILL.md) ·
   [Identity sheets](skills/identity-sheet/SKILL.md) ·
   [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
+  [Animation moves library (39 moves)](skills/animation-moves/SKILL.md) ·
   [Portable `/video` skill](skills/video/SKILL.md)
 - [Geometry blockout (3D set) route for consistent stills](docs/blockout-set-route.md) ·
   [Image-to-video clips: failures, prompts, rescue order](docs/image-to-video-clips.md) ·
@@ -213,7 +239,9 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
 MIT (see [LICENSE](LICENSE)). The grid, graphic-per-line, through-line, and audit rules are
 adapted from the production notes published at [claudia.gallery](https://claudia.gallery/wiki/)
 (Claudia is an open character by anabology). The 46-move camera taxonomy is inspired by Dan Kieft
-([aicameramovements.com](https://aicameramovements.com/)). Patterns vendored with thanks from the
+([aicameramovements.com](https://aicameramovements.com/)). Several motion principles in `skills/animation-moves`
+come from Emil Kowalski's MIT-licensed [web animation skills](https://github.com/emilkowalski/skills),
+re-thought for film. Patterns vendored with thanks from the
 MIT [claude-code-video-toolkit](https://github.com/digitalsamba/claude-code-video-toolkit),
 [petergyang/video-explainer](https://github.com/petergyang/video-explainer) (MIT — HyperFrames
 motion/illustrated/3D engines, local Kokoro/Parakeet voice loop, web capture/Wikimedia media

@@ -22,6 +22,13 @@ API key. It renders the manifest into one MP4 per `format`. Code lives in `remot
   - `image` → `<Img src={asset}>`; `clip`/`avatar`/`screen_rec` → `<OffthreadVideo src={asset}>`.
   - `<Audio src={tts asset}>` for narration; music bed as a lower-volume track with ducking.
   - `captions = auto` → `<Captions>` reads `word_timings`, highlighting the active word.
+  - `scene.animations[]` → `<AnimationsLayer>` (`src/Animations.tsx`) draws the named moves of
+    `skills/animation-moves`, on the empty `AnimationStage` or over a picture.
+- `scene.transition_in` → `<SceneTransition>` plays over the frozen last frame of the scene before,
+  inside the first moments of its own scene. Lengths, cuts and sound do not change.
+
+Do not write a new component for a motion that has a name there. In a custom component, use
+`<AnimationMove>` or the timing maths of `scripts/lib/motion.mjs`, not a second set of easings.
 
 ## Run
 ```bash
@@ -30,6 +37,11 @@ echo '{"manifest_path":"../projects/<p>/manifest.json","format":"16:9","out_path
   | node ../providers/compositor/remotion.mjs
 # or preview: npx remotion studio
 ```
+
+## Grey-box pass
+`node scripts/render-manifest.mjs <project> --grey-box` renders the same film at half size with plain boxes
+instead of pictures and clips. Timing, text, animations and narration are the real ones. Watch it in motion
+before you make or buy the pictures (`skills/animation-moves`, section 2).
 
 ## Degrade gracefully
 A scene with no produced `asset` renders its `code` fallback (a title card from `tts_script`/

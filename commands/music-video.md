@@ -111,6 +111,9 @@ with no picture at all.
    exactly, with variety of angle and size, and cuts on beats from the beat map.
    - Choose a motivated camera intent from skills/camera-movements, including static-shot.
      Mark its execution as local, rigged or generated. Several rows may share one source.
+   - Drawn shots (lyrics on screen, diagrams, comparisons, a still that moves in the edit) take a named move
+     from skills/animation-moves, with at_ms taken from the beat map or the measured lyrics. Make a grey-box version first and watch it on
+     the real master (scripts/render-manifest.mjs --grey-box).
    Check the total length against the master first.
    - Shot spec (before any paid still): turn the cut list into one structured record per shot.
      Why (the beat or gag it delivers); where (place, set, time of day, weather, layout plate);
@@ -226,6 +229,7 @@ with no picture at all.
        request metadata under $P before the call. Use scripts/camera-move.mjs build
        with --move, --brief and optional --ref-context for generated moves only.
        It writes text. Supply actual images separately. Keep lettering in post.
+       Local punches, holds and slides have names and timings in skills/animation-moves.
     2. Generated sources only (skip for local sources): dry-build the request with the
        selected provider's builder without dispatch, for MiniMax buildMinimaxRequest(req,cfg)
        in providers/clip/minimax.mjs. Check resolved RefPacks, roles, model, aspect, duration and

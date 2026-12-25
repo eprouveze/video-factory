@@ -34,6 +34,9 @@ face), and review them before the batch. If the pilot fails, change the method, 
 
 Use the 5-slot camera block (`skills/camera-movements/SKILL.md`), then the action, then the limits.
 
+A still that only needs a slow push, a pan or a zoom on a detail does not need a video model at all: use a
+"Camera on a Still" move from `skills/animation-moves/SKILL.md`. It is free and nothing can drift.
+
 - **Name each visible person and what they do**, including "stays seated". Unnamed people improvise.
 - **Say who owns each prop and how many there are**: "there is one [prop], and it stays in her left hand".
 - **Say the state of every door, window and lid**: "the door stays fully closed for the whole clip". A door

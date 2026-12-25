@@ -80,6 +80,21 @@ height (eye + one low/high). Mix static / push / handheld.
   - Separate optical focal changes (`slow-zoom-in`, `fast-zoom-in`, `crash-zoom-in`) from physical 3D camera translation (`dolly-in`, `truck-right`, `push-past`, `tracking-shot`).
   - Keep start-still (`ref_frame`) image briefs free of camera motion; apply the 5-slot camera prompt (`Camera / Movement / Speed / Framing / End` via `node scripts/camera-move.mjs`) only to the video clip generation call.
 
+## 7b. Drawn motion says one thing (`skills/animation-moves`)
+Everything we draw takes a named move from the 39 in `skills/animation-moves` (`scene.animations[]`,
+`scene.transition_in`), chosen by what it says to the viewer, not by how it looks.
+
+- **One lead per moment.** Two things that move at once lose both. At most three animations in a scene.
+- **On the word.** `anchor` starts it, `item_anchors` bring each later beat. No word, no animation.
+- **Group items overlap and speed up.** Even gaps read as a machine. Exits are shorter and simpler than
+  entrances, and the cut is the usual exit.
+- **A plain cut is the default join.** One transition for the film, one more for its chapters at the most.
+- **Grey boxes first, Blender only for depth or physics.** Render the film with plain boxes in the final
+  tool (`node scripts/render-manifest.mjs <project> --grey-box`), watch it in motion, and fix rhythm, order
+  and reading time before any real picture is made.
+- **Overused for no reason:** everything fades up, a bounce on a sentence, a count-up on "3 reasons",
+  highlight plus underline plus circle.
+
 ## 8. Script & on-screen text — strip the AI tells
 
 The narration (`tts_script`), hook, and on-screen copy are where slop creeps back in even when
@@ -141,6 +156,8 @@ interface) is drawn in code on top, so it is exact and lands on time.
   `timeline`.
 - **Vary it.** Never the same kind three times running, and at least six kinds across a
   video. Real numbers and real sources, never decoration.
+- **A named animation counts.** A drawn scene can use `scene.animations[]` (`skills/animation-moves`) in
+  place of a graphic: it covers the sentence it is anchored in, and each of its `item_anchors`.
 - **Never ask a generator for text.** Briefs for `image` / `clip` stay textless.
 
 ## 11. The through-line device

@@ -20,7 +20,11 @@ Responsibilities:
   grounded beats calm (`static-shot`, `slider-right`, `slow-zoom-in`), use motivated physical moves
   (`dolly-in`, `dolly-out`, `push-past`, `low-tracking`, `reverse-tracking`, `follow-shot`) to
   drive progression, and reserve high-kinetic moves (`crash-zoom-in`, `whip-pan-right`, `snorricam`,
-  `orbit-clockwise`, `crane-up`) for earned turns and reveals. Decide where b-roll is
+  `orbit-clockwise`, `crane-up`) for earned turns and reveals. For every scene that we **draw** (text, chart,
+  diagram, interface, comparison) or a still that must hold the screen, choose from the 39 moves in
+  `skills/animation-moves` instead: write the sentence the motion must say, take the move that says it, and
+  set `animations[]` with an `anchor`. One lead per moment, three in a scene at the most, `transition_in`
+  only where a chapter changes. Decide where b-roll is
   *motivated* (a named concept with a concrete visual referent), not inserted on a timer.
 - **Pacing:** map cut rhythm to the emotional arc; place a pattern interrupt around 25-35s.
 - **Through-line device (before the scenes):** name the ONE object every frame carries and how
@@ -29,6 +33,9 @@ Responsibilities:
   its `kind`, the word it enters on, where it sits (quality-rules §10). Vary the kinds.
 - **Audit:** run `node scripts/validate-manifest.mjs <project>` and fix every error before the
   plan goes to a person.
+- **Grey boxes first:** for a film with drawn motion, ask for a grey-box render before any picture is made
+  (`node scripts/render-manifest.mjs <project> --grey-box`) and judge rhythm, order and reading time in
+  motion. Blender only for depth, physics, hand-drawn characters or a guide for an AI clip.
 
 **Code-component props** (for `visual.source: "code"`, put copy in `visual.props` — the
 components render ONLY these; do not invent other prop names, and never rely on the scene
@@ -39,6 +46,7 @@ components render ONLY these; do not invent other prop names, and never rely on 
 - `QuoteCard` — `quote`, `author`, `role` · `FeatureSplit` — `headline`, `features[]` ·
   `ComparisonCard` — `headline`, `leftTitle`/`leftText`, `rightTitle`/`rightText` ·
   `CTA` — `headline`, `subtext`, `url`.
+- `AnimationStage` — an empty stage for `scene.animations[]`; it takes no copy of its own.
 - The first scene needs explicit card copy (`headline` / `value`): the hook must be readable
   inside the first second.
 

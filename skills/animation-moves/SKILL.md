@@ -60,6 +60,40 @@ the other. A Ken Burns push on top of a generated dolly makes two cameras fight.
    write down.
 5. **Tie it to a word** (section 3). An animation without a word is decoration.
 
+### Grey boxes first, Blender only for depth or physics
+
+**1. Make the grey-box version in the final tool.** Before you build a 2D animation for real, make it with
+plain rectangles in place of the pictures: same code, same timing library, real timing, real narration or
+music, low resolution. **Watch it in motion**, with the sound on, not as still frames. Judge three things:
+the rhythm, the order in which things arrive, and whether there is time to read. Fix those while a change
+costs nothing. Then put the real pictures into the same code. Nothing is thrown away.
+
+```bash
+# the whole film: half size, boxes for pictures and clips, everything else real
+node scripts/render-manifest.mjs <project> --grey-box
+# one move, as a page to open in a browser
+node scripts/animation-move.mjs build --move zoom-to-detail --target html --grey-box --out zoom.html
+```
+
+It works before any picture exists: a planned scene shows its `visual_brief` on the box. If the narration is
+recorded, the words fall where they will fall in the film; if not, they are spread evenly, so judge the
+rhythm again after `produce`. The sound inside a clip is not in this version.
+
+**2. Do not prototype flat 2D motion in Blender.** Code already puts everything in an exact place, and the
+fonts, the layout and the timing curves would have to be made again in the final tool.
+
+**3. Go to Blender when the "2D" animation has one of these:**
+
+| It has | For example |
+|---|---|
+| Depth | A camera that travels through layers, cards that turn, things that overlap or cast shadows on each other |
+| Physics | Something falls, bounces, folds or pours |
+| Hand-drawn characters | Grease Pencil |
+| An AI video tool as the next step | A rough Blender move guides the clip (`docs/blockout-set-route.md`) |
+
+Why the difference: a 3D blockout helps because image models do not keep positions in space from one
+picture to the next. A flat drawing made in code does not have that problem.
+
 Restraint, the same as for the camera:
 
 - **One lead per moment.** Two things that move at once share the attention, and the viewer keeps neither.
@@ -214,6 +248,7 @@ the packages in `remotion/`; it makes no paid call. `--only arrow-point,word-swa
 |---|---|
 | Timing maths | `scripts/lib/motion.mjs`: `ease`, `progress`, `staggerOffsets`, `landOn`, `msToFrames`. No dependencies, safe in Remotion, Node and the browser |
 | The same maths in Python | `scripts/motion_easing.py`: `ease`, `progress`, `stagger_offsets`, `land_on`. A test holds the two to the same numbers |
+| Grey boxes | `scripts/lib/grey-box.mjs`: `greyBoxManifest`, `greyBoxAnimation` |
 | Drawings | `scripts/lib/animation-draw.mjs`: time in, element tree out |
 | When things start | `scripts/lib/animation-schedule.mjs`: anchors, cues, rest time |
 | Remotion | `remotion/src/Animations.tsx`: `<AnimationMove>`, `<SceneTransition>` |
@@ -329,6 +364,7 @@ The reading hold is 2.5 s or more at rest for every move that shows text (sectio
 
 ## 8. Mistakes seen often
 
+- **Real pictures before the rhythm works.** Make the grey-box version first (section 2).
 - **Everything fades up.** One entrance for the whole film is a template, not a choice. The variety gate
   counts named animations as kinds.
 - **The animation is still building when the scene ends.** The last item needs its reading time too.

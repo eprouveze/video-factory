@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { animationAssets } from "../../scripts/lib/animation-schedule.mjs";
+import { greyBoxManifest, greyBoxSvg } from "../../scripts/lib/grey-box.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REMOTION = resolve(HERE, "../../remotion");
@@ -26,6 +27,20 @@ function stage(projDir, relPath) {
   const dst = join(PUBLIC, relPath);
   mkdirSync(dirname(dst), { recursive: true });
   copyFileSync(src, dst);
+}
+
+// Writes each box once under remotion/public/grey-box/ and returns its public path.
+function stageGreyBox() {
+  const made = new Map();
+  mkdirSync(join(PUBLIC, "grey-box"), { recursive: true });
+  return (name, opts) => {
+    const svg = greyBoxSvg(name, opts);
+    if (!made.has(svg)) {
+      made.set(svg, `grey-box/${made.size + 1}.svg`);
+      writeFileSync(join(PUBLIC, made.get(svg)), svg);
+    }
+    return made.get(svg);
+  };
 }
 
 export function computePreviewSamples(manifest, { samples = 1, at = null } = {}) {
@@ -118,7 +133,9 @@ async function main() {
   const req = readStdin();
   const manifestPath = resolve(req.manifest_path);
   const projDir = dirname(manifestPath);
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const source = JSON.parse(readFileSync(manifestPath, "utf8"));
+  // grey-box pass: same film, plain boxes for pictures
+  const manifest = req.grey_box ? greyBoxManifest(source, stageGreyBox()) : source;
   const format = req.format || manifest.format?.[0] || "16:9";
   // resolution: scale the composition. scale 2 on 1920x1080 → 3840x2160 (4K).
   // (Code/text stays crisp; generated b-roll is capped by its source res — set

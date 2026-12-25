@@ -14,6 +14,7 @@ import {
   ROOT, knownProps, listAnimations, loadCatalogue, manifestRecipe, missingProps, pythonRecipe, remotionRecipe, requireAnimation,
 } from "./lib/animation-moves.mjs";
 import { buildAnimationPage } from "./lib/animation-html.mjs";
+import { greyBoxAnimation, greyBoxDataUri } from "./lib/grey-box.mjs";
 
 const USAGE = `Usage:
   node scripts/animation-move.mjs list [--category <category>] [--json]
@@ -22,6 +23,7 @@ const USAGE = `Usage:
        [--props '<json>'] [--anchor "<spoken word>" | --at <ms>] [--duration <ms>] [--easing <name>]
        [--region full|upper|lower|left|right] [--exit <slug> --hold <ms>]
        [--fps 30] [--format 16:9|9:16|1:1] [--palette "#bg,#accent,#text"] [--out <file>]
+       [--grey-box]   html only: plain boxes instead of the pictures, to judge the timing first
 `;
 const SIZES = { "16:9": [1920, 1080], "9:16": [1080, 1920], "1:1": [1080, 1080] };
 const TARGETS = ["manifest", "remotion", "html", "python"];
@@ -89,6 +91,7 @@ export function build(o) {
     props, fps, anchor: o.anchor, easing: o.easing, region: o.region, exit: exit?.slug,
     atMs: number(o.at, "at"), durationMs: number(o.duration, "duration"), holdMs: number(o.hold, "hold"),
   };
+  if (o["grey-box"] && target !== "html") throw new Error("--grey-box goes with --target html; for a whole film use scripts/render-manifest.mjs --grey-box");
   if (target === "python") return pythonRecipe(entry, opts);
   if (target === "remotion") return remotionRecipe(entry, opts);
   const { field, value } = manifestRecipe(entry, opts);
@@ -98,7 +101,7 @@ export function build(o) {
   if (!width) throw new Error(`--format must be one of ${Object.keys(SIZES).join(", ")}`);
   // an anchor needs a narration to be found in; a page made for one move starts it at once
   const { anchor, ...anim } = value;
-  return buildAnimationPage([anim], {
+  return buildAnimationPage([o["grey-box"] ? greyBoxAnimation(anim, greyBoxDataUri) : anim], {
     width, height, fps, title: entry.name,
     brand: o.palette ? { palette: o.palette.split(",").map((s) => s.trim()) } : {},
     assetBase: props ? "" : pathToFileURL(resolve(ROOT, "examples/animation-moves")).href + "/",
@@ -109,7 +112,7 @@ function main() {
   const { values: o, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      json: { type: "boolean" }, help: { type: "boolean", short: "h" },
+      json: { type: "boolean" }, help: { type: "boolean", short: "h" }, "grey-box": { type: "boolean" },
       ...Object.fromEntries(["category", "move", "target", "props", "anchor", "at", "duration", "easing", "region", "exit", "hold", "fps", "format", "palette", "out"].map((k) => [k, { type: "string" }])),
     },
   });

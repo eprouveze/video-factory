@@ -22,6 +22,10 @@ For the scene under review:
 - **Judge likeness against the character sheet**, never against another generated picture.
 - **Say what you checked.** You see frames, not motion or sound; never report a clip as "watched".
 - **Frame 0 is the thumbnail.** On the first scene, extract and Read frame 0 (`ffmpeg -i film.mp4 -frames:v 1 frame0.png`). It must be a finished poster (hook, brand, key visual fully visible); a wipe, fade, black or flat colour, or an element still animating in, is a `regenerate`. See quality-rules 15.
+- **Drawn scenes:** take one frame while the animation moves and one at rest. At rest: is everything readable,
+  inside the frame and the phone safe zone, and does the mark sit on the detail it points at? Does the move
+  say what the line says (`skills/animation-moves`, "It says to the viewer")? You cannot judge rhythm from
+  frames; say so.
 - **Verdict:** `pass` or `regenerate`. On regenerate, write a CONCRETE improved brief — what
   was wrong and the specific change — not "try again". Write the verdict + score to project.json.
 
