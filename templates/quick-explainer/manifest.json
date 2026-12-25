@@ -74,7 +74,7 @@
     {
       "id": "s3",
       "title": "Measure First",
-      "tts_script": "Audio sets the clock while every chart enters on the exact spoken word. Lock alignment before rendering.",
+      "tts_script": "Audio sets the clock while every chart enters on the exact spoken word. Lock alignment before rendering a single final frame.",
       "duration_estimate_s": 8,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
