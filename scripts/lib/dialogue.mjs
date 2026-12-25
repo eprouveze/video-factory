@@ -241,10 +241,10 @@ export function alignTurnDisplayWords(displayText, heardTimings) {
   if (!shown.length || !heardTimings?.length) return heardTimings || [];
   const n = shown.length;
   const m = heardTimings.length;
-  if (n === m) return heardTimings.map((t, i) => ({ ...t, word: shown[i] }));
 
-  // Different counts: a respelled or misheard name ("Dora Aman" for "Doraemon"). Anchor on the
-  // words both sides share (longest common subsequence), then spread only the words in between.
+  // Recognition misspells, drops and invents words ("Dora Aman" for "Doraemon"), so positions and
+  // even equal counts prove nothing. Anchor on the words both sides share (longest common
+  // subsequence), then place only the words in between.
   const norm = (w) => String(w ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   const a = shown.map(norm);
   const b = heardTimings.map((t) => norm(t.word));
@@ -257,6 +257,10 @@ export function alignTurnDisplayWords(displayText, heardTimings) {
   const spread = (i0, i1, j0, j1) => {
     const count = i1 - i0;
     if (count <= 0) return;
+    if (count === j1 - j0) {
+      for (let k = 0; k < count; k++) out[i0 + k] = { ...heardTimings[j0 + k], word: shown[i0 + k] };
+      return;
+    }
     // no heard word in this gap: share the pause between the two anchors
     const from = j1 > j0 ? heardTimings[j0].start_ms : j0 > 0 ? heardTimings[j0 - 1].end_ms : heardTimings[0].start_ms;
     const to = j1 > j0 ? heardTimings[j1 - 1].end_ms : j1 < m ? heardTimings[j1].start_ms : heardTimings[m - 1].end_ms;

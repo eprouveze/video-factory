@@ -24,6 +24,16 @@ test("a word recognition missed still gets a place, in order", () => {
   for (let i = 1; i < 4; i++) assert.ok(got[i].start_ms >= got[i - 1].start_ms && got[i].end_ms >= got[i].start_ms);
 });
 
+test("equal word counts do not hide a dropped word plus an invented one", () => {
+  const got = alignTurnDisplayWords("one two three four five", heard("one three four surprise five"));
+  assert.equal(got[2].start_ms, 100);
+  assert.equal(got[3].start_ms, 200);
+  assert.equal(got[4].start_ms, 400);
+  for (const w of got) assert.ok(w.end_ms > w.start_ms);
+  const zero = alignTurnDisplayWords("one two", [{ word: "one", start_ms: 0, end_ms: 0 }, { word: "two", start_ms: 100, end_ms: 200 }]);
+  assert.ok(zero.every((w) => w.end_ms > w.start_ms));
+});
+
 test("words dropped at the start, middle or end get time on screen, in order", () => {
   const flush = (text) => text.split(" ").map((word, i) => ({ word, start_ms: i * 100, end_ms: i * 100 + 100 }));
   for (const spoken of ["one two three", "three four five six", "one two five six", "four"]) {
