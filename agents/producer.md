@@ -19,7 +19,7 @@ Per scene, in order:
 6. Update `project.json` after each scene so a crash resumes, not restarts.
 
 Before the first paid picture of a film with drawn motion, render the grey-box version
-(`node scripts/render-manifest.mjs <project> --grey-box`, free) and show it: rhythm and reading time are
+(`node scripts/render-manifest.mjs <project> --grey-box`, free, Remotion compositor) and show it: rhythm and reading time are
 cheaper to fix now. `animations[]` and `transition_in` need no asset call, except the pictures named in
 `props`.
 

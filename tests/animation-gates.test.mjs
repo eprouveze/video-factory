@@ -110,6 +110,9 @@ test("words that come late get their full reading time", () => {
   const stack = (ms) => film({ duration_ms: ms, tts_script: "one two", word_timings: [{ word: "one", start_ms: 0, end_ms: 200 }, { word: "two", start_ms: 10000, end_ms: 10300 }], animations: [{ move: "version-stack", item_anchors: ["one", "two"], props: { versions: [{ label: "A", text: "old" }, { label: "B", text: long }] } }] });
   hits(stack(13100), /reading-time/);
   assert.deepEqual(found(stack(17000)), []);
+  const swap = (ms) => film({ duration_ms: ms, animations: [{ move: "word-swap", at_ms: 0, props: { text: "It is slow", mark: "slow", to: long } }] });
+  hits(swap(1100 + 450 + 2600), /reading-time/);
+  assert.deepEqual(found(swap(9000)), []);
 });
 
 test("the hook needs words within a second, not a picture whose label comes later", () => {

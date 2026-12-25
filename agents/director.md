@@ -35,8 +35,8 @@ Responsibilities:
 - **Audit:** run `node scripts/validate-manifest.mjs <project>` and fix every error before the
   plan goes to a person.
 - **Grey boxes first:** for a film with drawn motion, ask for a grey-box render before any picture is made
-  (`node scripts/render-manifest.mjs <project> --grey-box`) and judge rhythm, order and reading time in
-  motion. Blender only for depth, physics, hand-drawn characters or a guide for an AI clip.
+  (`node scripts/render-manifest.mjs <project> --grey-box`, Remotion compositor) and judge rhythm, order and reading
+  time in motion. Blender only for depth, physics, hand-drawn characters or a guide for an AI clip.
 
 **Code-component props** (for `visual.source: "code"`, put copy in `visual.props` — the
 components render ONLY these; do not invent other prop names, and never rely on the scene

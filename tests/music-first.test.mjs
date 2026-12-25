@@ -154,8 +154,11 @@ test("drawn shots keep their animations and transition through every rebuild fro
       { shot_id: "s01", in_ms: 5000, out_ms: 10000, animations, transition_in: { move: "push-slide" } },
     ],
   };
-  const { scenes } = buildMusicManifest({ edl, audioDurationMs: 10000 });
+  const manifest = buildMusicManifest({ edl, audioDurationMs: 10000 });
+  const { scenes } = manifest;
+  assert.deepEqual(validate(manifest).errors, [], "the built film passes the audit");
   assert.deepEqual(scenes.map((s) => s.visual), [{ source: "code", component: "AnimationStage" }, { source: "code", component: "AnimationStage" }]);
+  assert.ok(validate({ ...manifest, scenes: [{ ...scenes[0], animations: [] }, scenes[1]] }).errors.some((e) => /title-card/.test(e.message)), "an empty stage is still refused");
   assert.deepEqual(scenes[1].animations, animations);
   assert.deepEqual(scenes[1].transition_in, { move: "push-slide" });
   assert.throws(() => buildMusicManifest({ edl: { ...edl, shots: [{ shot_id: "x", in_ms: 0, out_ms: 10000, source: "code" }] }, audioDurationMs: 10000 }), /missing video_or_image_source_path/);

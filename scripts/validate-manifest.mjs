@@ -181,7 +181,8 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
           }
         } else if ((v.source === "image" || v.source === "clip") && !v.asset) {
           err("music", s.id, `missing visual.asset for ${v.source} shot (title-card substitution is forbidden in music mode)`);
-        } else if (v.source === "code" && !s.tech_test_placeholder) {
+        } else if (v.source === "code" && !s.tech_test_placeholder && !(isStage(s) && s.animations?.length)) {
+          // a shot drawn on purpose with named animations is not a substitute for a missing picture
           err("music", s.id, "silent title-card substitution (visual.source='code') is forbidden in music mode unless marked tech_test_placeholder");
         }
       }

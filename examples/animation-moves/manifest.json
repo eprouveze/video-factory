@@ -19,15 +19,15 @@
   "scenes": [
     {
       "id": "s1",
-      "duration_ms": 4000,
+      "duration_ms": 2900,
       "tts_script": "Good bread is mostly waiting.",
       "visual": { "source": "code", "component": "AnimationStage" },
       "animations": [{ "move": "mask-reveal", "props": { "lines": ["Good bread", "is mostly waiting"], "strong": 1 } }]
     },
     {
       "id": "s2",
-      "duration_ms": 7600,
-      "tts_script": "Mix it, let it rest, shape it, bake it: four steps, and the second one does nearly all of the work for you.",
+      "duration_ms": 9100,
+      "tts_script": "You mix it all, then the dough must rest, then you shape it, and at last you bake it: the rest does most of the work.",
       "visual": { "source": "code", "component": "AnimationStage" },
       "animations": [
         { "move": "step-chain", "anchor": "mix", "item_anchors": ["mix", "rest", "shape", "bake"], "props": { "steps": ["Mix", "Rest", "Shape", "Bake"] } }
@@ -35,8 +35,8 @@
     },
     {
       "id": "s3",
-      "duration_ms": 5800,
-      "tts_script": "Look at the clock: it is ten past six, and the dough has been working since last night.",
+      "duration_ms": 4800,
+      "tts_script": "Look at the clock: ten past six, and the dough is still working.",
       "visual": { "source": "code", "component": "AnimationStage" },
       "transition_in": { "move": "push-slide" },
       "animations": [
@@ -49,7 +49,7 @@
     },
     {
       "id": "s4",
-      "duration_ms": 8000,
+      "duration_ms": 7000,
       "tts_script": "Two hours in the warm give a pale crust, one night in the cold gives a dark one that tastes of something.",
       "visual": { "source": "code", "component": "AnimationStage" },
       "transition_in": { "move": "push-slide" },
@@ -64,7 +64,7 @@
     },
     {
       "id": "s5",
-      "duration_ms": 5000,
+      "duration_ms": 4500,
       "tts_script": "Time does the work you cannot.",
       "captions": "none",
       "word_timings": [

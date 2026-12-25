@@ -96,6 +96,8 @@ const words = (v, key) => {
   if (typeof v === "object") return Object.entries(v).flatMap(([k, x]) => words(x, k));
   return [String(v)];
 };
+// Words that only show at the last beat: nobody can read them any earlier.
+export const lateText = (anim) => String({ "word-swap": anim?.props?.to, "cursor-tap": anim?.props?.result }[anim?.move] ?? "");
 export function animationText(anim) {
   const p = anim?.props ?? {};
   const only = {

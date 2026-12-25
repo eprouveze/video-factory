@@ -3,7 +3,7 @@
 import { anchorIndex, sceneMs, tokens } from "./anchors.mjs";
 import { EASINGS, MIN_MOTION_FRAMES, msToFrames } from "./motion.mjs";
 import { EXITS_THAT_STAY, REGIONS, TRANSITIONS, placePicture, splitMark, stageBox, usesWholeFrame } from "./animation-draw.mjs";
-import { STAGE_COMPONENT, animationText, isStage, itemAnchorIndexes, scheduleAnimation } from "./animation-schedule.mjs";
+import { STAGE_COMPONENT, animationText, isStage, lateText, itemAnchorIndexes, scheduleAnimation } from "./animation-schedule.mjs";
 import { bySlug, getAnimation, knownProps, missingProps, propErrors } from "./animation-moves.mjs";
 import { checkBoxInVerticalSafeZone, minReadingTimeMs } from "./reading-safezone.mjs";
 
@@ -83,12 +83,13 @@ function collide(a, b) {
 export function requiredHoldMs(item, entry, { isEndCard = false } = {}) {
   const text = entry.reading ? animationText(item.anim) : "";
   if (!text) return entry.min_hold_ms;
-  const full = minReadingTimeMs(text, { isEndCard, entrySettleMs: 0 });
+  const read = (s) => (s ? minReadingTimeMs(s, { isEndCard, entrySettleMs: 0 }) : 0);
+  const full = read(text);
   // words that were already up while the rest was still arriving have been read in that time
   // (a text that types itself has no separate last step)
   const last = entry.duration_ms ? item.spec.dur : 0;
   const building = item.poster ? 0 : Math.max(0, item.settle - last - item.textFrom);
-  return Math.max(isEndCard ? 3500 : 2500, full - building);
+  return Math.max(isEndCard ? 3500 : 2500, full - building, item.poster ? 0 : read(lateText(item.anim)));
 }
 
 export function checkAnimations(manifest, { rules = {} } = {}) {
