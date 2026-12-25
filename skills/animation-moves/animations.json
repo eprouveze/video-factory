@@ -1,0 +1,397 @@
+{
+  "version": "1",
+  "attribution": "Written for Video Factory in original prose. The ideas of one lead per moment, uneven stagger, overlap before sequence, and exits simpler than entrances come from Emil Kowalski's MIT-licensed web animation skills (github.com/emilkowalski/skills), re-worked here for rendered video.",
+  "categories": ["Entrances", "Exits", "Text", "Emphasis", "Comparison", "Data & Diagrams", "Screens & Code", "Transitions", "Camera on a Still"],
+  "animations": [
+    {
+      "id": "E1", "slug": "rise-in", "aliases": ["fade-up", "fade-in", "title-in"], "name": "Rise in", "category": "Entrances",
+      "says": "Here is the next thing. Neutral and calm; it adds no opinion of its own.",
+      "when_to_use": "The default arrival for a headline, a claim or a definition. Use it when you have no stronger reason to pick another entrance.",
+      "when_not": "The words are a punchline or a number that should hit; use stamp-land or number-count. Not for five lines in a row: that is list-wave.",
+      "duration_ms": 500, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["eyebrow", "sub"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "eyebrow": "Step one", "text": "Measure before you cut", "sub": "One minute here saves an hour at the bench" } }
+    },
+    {
+      "id": "E2", "slug": "scale-settle", "aliases": ["pop-in", "settle", "card-in"], "name": "Scale and settle", "category": "Entrances",
+      "says": "This object has been put on the table. It has weight and it is staying.",
+      "when_to_use": "One self-contained thing: a price, a badge, a product shot, a single card.",
+      "when_not": "Running text or lists: growing letters are hard to read. Not on a full-frame picture; use still-push.",
+      "duration_ms": 420, "easing": "out-back", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["sub", "image"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "12 minutes", "sub": "from flour to dough" } }
+    },
+    {
+      "id": "E3", "slug": "mask-reveal", "aliases": ["line-reveal", "slide-from-behind"], "name": "Mask reveal", "category": "Entrances",
+      "says": "A title is being unveiled. Confident, a little formal.",
+      "when_to_use": "Chapter titles and openings of two or three short lines, set large.",
+      "when_not": "Lines longer than about five words, or body text. More than once per chapter it becomes a tic.",
+      "duration_ms": 620, "easing": "out-quint", "stagger_ms": 130, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["lines"], "optional": ["strong"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "lines": ["Why bread", "needs time"], "strong": 1 } }
+    },
+    {
+      "id": "E4", "slug": "list-wave", "aliases": ["stagger-list", "bullets-in", "cascade"], "name": "List wave", "category": "Entrances",
+      "says": "These belong together, and the first one matters most.",
+      "when_to_use": "Two to five short parallel items. Name them in the narration and give item_anchors so each one arrives on its word.",
+      "when_not": "More than five items (split the scene), or items that are really steps; use step-chain.",
+      "duration_ms": 450, "easing": "out-cubic", "stagger_ms": 160, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["items"], "optional": ["title"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "title": "What you need", "items": ["Strong flour", "Cold water", "Salt", "A warm corner"] } }
+    },
+    {
+      "id": "X1", "slug": "fade-out", "aliases": ["dissolve-out"], "name": "Fade out", "category": "Exits",
+      "says": "That point is made. Nothing more to see here.",
+      "when_to_use": "The default way to clear one drawing before the next one in the same scene.",
+      "when_not": "At the end of a scene: the cut already removes everything.",
+      "duration_ms": 220, "easing": "in-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "exit" },
+      "example": { "move": "rise-in", "props": { "text": "First idea" }, "hold_ms": 2700 }
+    },
+    {
+      "id": "X2", "slug": "lift-out", "aliases": ["rise-out", "float-off"], "name": "Lift out", "category": "Exits",
+      "says": "We move on, in the same direction as before.",
+      "when_to_use": "Clearing something that arrived with rise-in or list-wave when the next item rises into the same place.",
+      "when_not": "The next element comes from the side; then opposite directions fight. Not for whole scenes.",
+      "duration_ms": 260, "easing": "in-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "exit" },
+      "example": { "move": "rise-in", "props": { "text": "Then the next one" }, "hold_ms": 2700 }
+    },
+    {
+      "id": "X3", "slug": "shrink-to-corner", "aliases": ["park-in-corner", "keep-as-reference"], "name": "Shrink to corner", "category": "Exits",
+      "says": "Keep this in mind while I show you what follows from it.",
+      "when_to_use": "The next drawing depends on this one: a formula, a goal, the question being answered. It stays, small, to the end of the scene.",
+      "when_not": "You will never point back to it. Then it is clutter; use fade-out.",
+      "duration_ms": 550, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "exit" },
+      "example": { "move": "scale-settle", "props": { "text": "Goal: 75%", "sub": "water to flour" }, "hold_ms": 2700 }
+    },
+    {
+      "id": "T1", "slug": "typewriter", "aliases": ["type-on", "typing"], "name": "Typewriter", "category": "Text",
+      "says": "Someone is writing this right now: a question, a prompt, a message.",
+      "when_to_use": "Text that a person would really type: a search, a chat prompt, a short note. Aim for under 60 characters.",
+      "when_not": "Text nobody types (a title, a quote from a book): the viewer waits for letters for no reason. For shell sessions use the terminal graphic.",
+      "duration_ms": 0, "easing": "linear", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["cps"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "how long should dough rest overnight?" } }
+    },
+    {
+      "id": "T2", "slug": "highlight-sweep", "aliases": ["marker", "highlighter"], "name": "Highlight sweep", "category": "Text",
+      "says": "In this sentence, these are the words that count.",
+      "when_to_use": "A quote or a clause the viewer must read in full, with one phrase to remember. Sweep on the spoken word (item_anchors).",
+      "when_not": "The sentence has two or more phrases to mark, or it is so short that the whole line is the point.",
+      "duration_ms": 480, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text", "mark"], "optional": [] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "Most of the flavour is made while nobody is touching the dough", "mark": "while nobody is touching" } }
+    },
+    {
+      "id": "T3", "slug": "kinetic-caption", "aliases": ["kinetic-type", "word-by-word"], "name": "Kinetic caption", "category": "Text",
+      "says": "Listen to this line. The words arrive as they are said.",
+      "when_to_use": "One key sentence with no other picture. It follows word_timings when text repeats the narration word for word. Set captions to none on that scene.",
+      "when_not": "The scene already shows captions: two moving copies of the same words. Not for a whole video.",
+      "duration_ms": 200, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["strong"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "Time does the work you cannot", "strong": ["time"] } }
+    },
+    {
+      "id": "T4", "slug": "word-swap", "aliases": ["replace-word", "word-flip"], "name": "Word swap", "category": "Text",
+      "says": "You thought it was this. It is that.",
+      "when_to_use": "A correction or a reframing that turns on one word.",
+      "when_not": "The old wording must stay visible to compare; use cross-out. Not for more than one swap in a sentence.",
+      "duration_ms": 450, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text", "mark", "to"], "optional": [] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "Good bread is a matter of strength", "mark": "strength", "to": "patience" } }
+    },
+    {
+      "id": "T5", "slug": "number-count", "aliases": ["counter", "count-up", "number-counter"], "name": "Number count", "category": "Text",
+      "says": "This quantity is big, or it changed.",
+      "when_to_use": "A number whose size is the message. Start from a real earlier value when there is one, not always from zero.",
+      "when_not": "Dates, version numbers, phone numbers, or small counts such as 3: rolling through values means nothing there.",
+      "duration_ms": 700, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": false, "cue": "start",
+      "props": { "required": ["to"], "optional": ["from", "prefix", "suffix", "decimals", "label", "roll_s"] },
+      "recipe": { "kind": "graphic", "graphic": "counter" },
+      "example": { "props": { "from": 20, "to": 480, "suffix": " g", "label": "flour in one loaf" } }
+    },
+    {
+      "id": "M1", "slug": "circle-mark", "aliases": ["circle", "pen-circle", "loop"], "name": "Circle mark", "category": "Emphasis",
+      "says": "Look exactly here. A person is pointing with a pen.",
+      "when_to_use": "One word in a line (text and mark), or one detail of a picture (image, image_size and at).",
+      "when_not": "The detail is too small to see even when circled; use zoom-to-detail. One circle at a time.",
+      "duration_ms": 520, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1500, "reading": true, "cue": "start",
+      "props": { "required": [], "one_of": [["text", "mark"], ["at"]], "optional": ["image", "image_size", "label"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.821, "y": 0.15, "w": 0.13, "h": 0.23 } } }
+    },
+    {
+      "id": "M2", "slug": "underline-draw", "aliases": ["underline"], "name": "Underline draw", "category": "Emphasis",
+      "says": "Yes, this. Lighter than a circle, closer to agreement than to alarm.",
+      "when_to_use": "The key phrase of a sentence that is already on screen, drawn as the voice says it.",
+      "when_not": "Text at the bottom of the frame, next to the captions. Never together with highlight-sweep in one sentence.",
+      "duration_ms": 420, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": [], "one_of": [["text", "mark"], ["at"]], "optional": ["image", "image_size"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "text": "Fold the dough gently, never knead it twice", "mark": "gently" } }
+    },
+    {
+      "id": "M3", "slug": "arrow-point", "aliases": ["arrow", "callout"], "name": "Arrow point", "category": "Emphasis",
+      "says": "That thing there has a name, and this is it.",
+      "when_to_use": "Naming one part of a photo, a map or a screenshot. The arrow tip lands on the spoken word.",
+      "when_not": "Three or more parts to name: show them one scene at a time, or draw the diagram instead.",
+      "duration_ms": 520, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "land",
+      "props": { "required": ["at", "label"], "optional": ["image", "image_size", "from"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.172, "y": 0.446, "w": 0.25, "h": 0.162 }, "label": "The dough", "from": "below" } }
+    },
+    {
+      "id": "M4", "slug": "cross-out", "aliases": ["strike", "strikethrough"], "name": "Cross out", "category": "Emphasis",
+      "says": "This is wrong, and you should see that it was there.",
+      "when_to_use": "A myth, an old price, a rejected option. Follow it with the right answer in the same panel (replace).",
+      "when_not": "Mocking a person or a named competitor. Not when the viewer never believed the crossed-out thing.",
+      "duration_ms": 450, "easing": "linear", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["replace"] },
+      "recipe": { "kind": "graphic", "graphic": "strike" },
+      "example": { "props": { "text": "Knead for 30 minutes", "replace": "Fold it four times" } }
+    },
+    {
+      "id": "M5", "slug": "stamp-land", "aliases": ["stamp", "slam"], "name": "Stamp land", "category": "Emphasis",
+      "says": "Verdict. The question is closed.",
+      "when_to_use": "One short verdict of one to three words, with a hit in the sound design on the same frame.",
+      "when_not": "More than once in a minute. A second stamp makes the first one a decoration.",
+      "duration_ms": 220, "easing": "linear", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["text"], "optional": ["rotate"] },
+      "recipe": { "kind": "graphic", "graphic": "stamp" },
+      "example": { "props": { "text": "Ready" } }
+    },
+    {
+      "id": "M6", "slug": "zoom-to-detail", "aliases": ["punch-in", "zoom-in-detail"], "name": "Zoom to detail", "category": "Emphasis",
+      "says": "You have seen the whole. Now see the part that decides it.",
+      "when_to_use": "A screenshot, map, document or photo where the point is small. The whole picture shows first so the viewer knows where they are.",
+      "when_not": "The source is too soft: the zoomed crop needs its own pixels (picture width at least the frame width times the zoom).",
+      "duration_ms": 900, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2000, "reading": true, "cue": "start",
+      "props": { "required": ["image", "image_size", "at"], "optional": ["label", "max_zoom"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.821, "y": 0.15, "w": 0.13, "h": 0.23 }, "label": "Ten past six" } }
+    },
+    {
+      "id": "M7", "slug": "spotlight-dim", "aliases": ["spotlight", "dim-others", "focus-area"], "name": "Spotlight", "category": "Emphasis",
+      "says": "Forget the rest for a moment.",
+      "when_to_use": "A busy picture or interface where the detail is large enough to read at its real size.",
+      "when_not": "A dark picture: dimming it further shows nothing. Use circle-mark there.",
+      "duration_ms": 500, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1500, "reading": true, "cue": "start",
+      "props": { "required": ["at"], "optional": ["image", "image_size", "label"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.44, "y": 0.37, "w": 0.142, "h": 0.25 }, "label": "Water, weighed" } }
+    },
+    {
+      "id": "C1", "slug": "before-after-wipe", "aliases": ["before-after", "wipe-compare", "slider"], "name": "Before and after wipe", "category": "Comparison",
+      "says": "Same place, same framing. Watch what changed.",
+      "when_to_use": "Two pictures with identical framing where the difference is visible at a glance.",
+      "when_not": "The framing differs, or the change is a feeling and not something you can see; use side-by-side.",
+      "duration_ms": 1100, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1800, "reading": false, "cue": "start",
+      "props": { "required": ["before_image", "after_image"], "optional": ["before_label", "after_label"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "before_image": "before.svg", "after_image": "after.svg" } }
+    },
+    {
+      "id": "C2", "slug": "side-by-side", "aliases": ["versus", "compare", "split"], "name": "Side by side", "category": "Comparison",
+      "says": "Here are two options. This one wins, or: you choose.",
+      "when_to_use": "Two alternatives that need words. The second pane arrives when the voice reaches it; winner dims the other.",
+      "when_not": "Three or more options, or differences spread over many attributes: that is a table, and a table is a poor film scene.",
+      "duration_ms": 480, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["left", "right"], "optional": ["winner"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "left": { "title": "Two hours", "text": "Quick, pale crust, little taste" }, "right": { "title": "Overnight", "text": "Slow, dark crust, deep taste" }, "winner": "right" } }
+    },
+    {
+      "id": "C3", "slug": "cross-dissolve", "aliases": ["crossfade", "dissolve"], "name": "Cross-dissolve", "category": "Comparison",
+      "says": "Time passed, or: one thing slowly became the other.",
+      "when_to_use": "Gradual change with matching framing: a season, a proof, an ageing wall.",
+      "when_not": "The viewer must spot the difference: half-mixed pictures hide it. Use before-after-wipe.",
+      "duration_ms": 1400, "easing": "in-out-sine", "stagger_ms": null, "min_hold_ms": 1800, "reading": false, "cue": "start",
+      "props": { "required": ["before_image", "after_image"], "optional": ["before_label", "after_label"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "before_image": "before.svg", "after_image": "after.svg", "before_label": "Evening", "after_label": "Morning" } }
+    },
+    {
+      "id": "C4", "slug": "version-stack", "aliases": ["versions", "iterations", "card-stack"], "name": "Version stack", "category": "Comparison",
+      "says": "It took several tries. The last one rests on the others.",
+      "when_to_use": "Drafts, prototypes or releases, two to four of them, in order.",
+      "when_not": "The versions must be compared with each other: older ones are covered. Use side-by-side.",
+      "duration_ms": 520, "easing": "out-cubic", "stagger_ms": 1100, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["versions"], "optional": [] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "versions": [{ "label": "Loaf 1", "text": "Flat as a plate" }, { "label": "Loaf 2", "text": "Burnt outside, raw inside" }, { "label": "Loaf 3", "text": "Finally, bread" }] } }
+    },
+    {
+      "id": "D1", "slug": "line-draw", "aliases": ["line-chart", "trend"], "name": "Line draw", "category": "Data & Diagrams",
+      "says": "Follow the trend. It ends here.",
+      "when_to_use": "One series over time, up to about eight points. The last value appears as the line reaches it.",
+      "when_not": "Several series, or a story about single values and not about the direction; use bar-growth.",
+      "duration_ms": 1300, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["points"], "optional": ["title", "unit", "max"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "title": "Dough volume overnight", "unit": "%", "max": 220, "points": [{ "label": "20:00", "value": 100 }, { "label": "23:00", "value": 112 }, { "label": "02:00", "value": 138 }, { "label": "05:00", "value": 181 }, { "label": "08:00", "value": 204 }] } }
+    },
+    {
+      "id": "D2", "slug": "bar-growth", "aliases": ["bar-chart", "bars"], "name": "Bar growth", "category": "Data & Diagrams",
+      "says": "Compare these sizes.",
+      "when_to_use": "Two to five categories on one scale that starts at zero. Accent the one bar the sentence is about.",
+      "when_not": "Values that are nearly equal: growing bars promise a difference that is not there.",
+      "duration_ms": 500, "easing": "linear", "stagger_ms": 180, "min_hold_ms": 2500, "reading": false, "cue": "start",
+      "props": { "required": ["items"], "optional": ["unit", "max"] },
+      "recipe": { "kind": "graphic", "graphic": "bar" },
+      "example": { "props": { "unit": " h", "items": [{ "label": "Mixing", "value": 0.2, "accent": false }, { "label": "Resting", "value": 12 }, { "label": "Baking", "value": 0.8, "accent": false }] } }
+    },
+    {
+      "id": "D3", "slug": "step-chain", "aliases": ["process", "flow", "steps"], "name": "Step chain", "category": "Data & Diagrams",
+      "says": "This leads to that. Order matters.",
+      "when_to_use": "A process of three to five steps. Give item_anchors so each box arrives on its word; the arrow draws just before its box.",
+      "when_not": "Items with no order (list-wave), or branches and loops: draw a real diagram.",
+      "duration_ms": 420, "easing": "out-cubic", "stagger_ms": 650, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["steps"], "optional": [] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "steps": ["Mix", "Rest", "Shape", "Bake"] } }
+    },
+    {
+      "id": "D4", "slug": "timeline-travel", "aliases": ["timeline", "dates"], "name": "Timeline travel", "category": "Data & Diagrams",
+      "says": "These moments are connected, and time runs this way.",
+      "when_to_use": "Three to five dated events.",
+      "when_not": "The gaps between dates are the story: this line spaces its points evenly.",
+      "duration_ms": 900, "easing": "linear", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["points"], "optional": [] },
+      "recipe": { "kind": "graphic", "graphic": "timeline" },
+      "example": { "props": { "points": [{ "label": "20:00", "value": "Mix" }, { "label": "08:00", "value": "Shape" }, { "label": "10:00", "value": "Bake" }] } }
+    },
+    {
+      "id": "D5", "slug": "checklist-tick", "aliases": ["checklist", "ticks"], "name": "Checklist tick", "category": "Data & Diagrams",
+      "says": "Done, done, done. Progress you can count.",
+      "when_to_use": "Conditions that are met, or a recap of what was covered.",
+      "when_not": "Items that are not finished, unless done is set to false on them: a tick is a claim.",
+      "duration_ms": 200, "easing": "linear", "stagger_ms": 300, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["items"], "optional": [] },
+      "recipe": { "kind": "graphic", "graphic": "checklist" },
+      "example": { "props": { "items": ["Springs back", "Doubled in size", "Smells sweet"] } }
+    },
+    {
+      "id": "S1", "slug": "code-reveal", "aliases": ["code-build", "code-lines"], "name": "Code reveal", "category": "Screens & Code",
+      "says": "It is built like this, one line at a time.",
+      "when_to_use": "Up to ten short lines, revealed at the pace of the explanation.",
+      "when_not": "Code the viewer should copy: link to it. Not for a file that already exists; show it whole and use line-focus.",
+      "duration_ms": 300, "easing": "out-cubic", "stagger_ms": 320, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["lines"], "optional": ["title"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "title": "bread.js", "lines": ["const flour = 500", "const water = flour * 0.75", "", "function bake(dough) {", "  rest(dough, \"12h\")", "  return oven(dough, 240)", "}"] } }
+    },
+    {
+      "id": "S2", "slug": "line-focus", "aliases": ["line-highlight", "code-highlight"], "name": "Line focus", "category": "Screens & Code",
+      "says": "You can ignore the rest of this file.",
+      "when_to_use": "Pointing at one line, or a run of lines, in code or a config that is already on screen.",
+      "when_not": "The lines to compare are far apart; use two scenes.",
+      "duration_ms": 420, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["lines", "focus"], "optional": ["title"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "title": "bread.js", "focus": [5, 5], "lines": ["const flour = 500", "const water = flour * 0.75", "", "function bake(dough) {", "  rest(dough, \"12h\")", "  return oven(dough, 240)", "}"] } }
+    },
+    {
+      "id": "S3", "slug": "log-scroll", "aliases": ["scrolling-log", "output-scroll"], "name": "Log scroll", "category": "Screens & Code",
+      "says": "A lot happened here. Only the last line matters.",
+      "when_to_use": "Showing volume or effort: a long run, hundreds of checks, a long history. The final line stops and is readable.",
+      "when_not": "The viewer must read the lines; use code-reveal or the terminal graphic.",
+      "duration_ms": 2200, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["lines", "final"], "optional": ["count"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "count": 144, "lines": ["{n}  temp 4.1 C  ok", "{n}  temp 4.0 C  ok", "{n}  temp 4.2 C  ok"], "final": "144 checks, 0 warnings" } }
+    },
+    {
+      "id": "S4", "slug": "comment-cards", "aliases": ["ui-comments", "reviews", "feedback-cards"], "name": "Comment cards", "category": "Screens & Code",
+      "says": "Real people answered, one after the other.",
+      "when_to_use": "Two or three short comments, quoted word for word from a real source.",
+      "when_not": "Invented reactions. Not for a dialogue between two people; use the chat graphic.",
+      "duration_ms": 380, "easing": "out-cubic", "stagger_ms": 900, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["comments"], "optional": [] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "comments": [{ "author": "Reader A", "text": "Mine doubled overnight." }, { "author": "Reader B", "text": "Best crust so far." }, { "author": "Reader C", "text": "I will never knead again." }] } }
+    },
+    {
+      "id": "S5", "slug": "cursor-tap", "aliases": ["click", "button-press"], "name": "Cursor tap", "category": "Screens & Code",
+      "says": "You do this one thing, and this happens.",
+      "when_to_use": "The single action of a product step. The tap lands on the verb (item_anchors) and the button changes state.",
+      "when_not": "A path of many clicks, or a real screen you could record: a recording is more honest.",
+      "duration_ms": 800, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
+      "props": { "required": ["title", "button"], "optional": ["result"] },
+      "recipe": { "kind": "animation" },
+      "example": { "props": { "title": "Bake tomorrow at 10:00?", "button": "Set reminder", "result": "Reminder set" } }
+    },
+    {
+      "id": "N1", "slug": "push-slide", "aliases": ["push", "slide"], "name": "Push slide", "category": "Transitions",
+      "says": "Next page of the same story.",
+      "when_to_use": "Between two scenes that are steps of one sequence. Keep one direction for the whole film.",
+      "when_not": "A change of place or subject: use colour-dip, or simply cut.",
+      "duration_ms": 420, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": ["direction"] },
+      "recipe": { "kind": "transition" },
+      "example": { "direction": "left" }
+    },
+    {
+      "id": "N2", "slug": "panel-wipe", "aliases": ["wipe", "brand-wipe"], "name": "Panel wipe", "category": "Transitions",
+      "says": "New chapter, same author: the brand colour crosses the frame.",
+      "when_to_use": "Chapter changes in a branded film, two or three times at most.",
+      "when_not": "Between scenes of the same thought, or in a film with a quiet tone.",
+      "duration_ms": 500, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": ["direction"] },
+      "recipe": { "kind": "transition" },
+      "example": { "direction": "left" }
+    },
+    {
+      "id": "N3", "slug": "colour-dip", "aliases": ["color-dip", "dip-to-black", "fade-through"], "name": "Colour dip", "category": "Transitions",
+      "says": "Breathe. We are somewhere else, or it is later.",
+      "when_to_use": "A real jump in time or place, usually with a short silence.",
+      "when_not": "As the default join: a film that keeps blinking feels slow. Never on the first scene (frame 0 is the thumbnail).",
+      "duration_ms": 500, "easing": "in-out-sine", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": ["colour"] },
+      "recipe": { "kind": "transition" },
+      "example": {}
+    },
+    {
+      "id": "N4", "slug": "zoom-through", "aliases": ["zoom-transition", "dive-in"], "name": "Zoom through", "category": "Transitions",
+      "says": "We go inside what you were just looking at.",
+      "when_to_use": "The next scene is a part, a cause or a close view of the last one.",
+      "when_not": "The two scenes are not inside each other. Once or twice per film.",
+      "duration_ms": 480, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "transition" },
+      "example": {}
+    },
+    {
+      "id": "K1", "slug": "ken-burns", "aliases": ["still-push", "still-pan", "pan-and-zoom"], "name": "Ken Burns", "category": "Camera on a Still",
+      "says": "Look at this picture for a while. It is alive enough to hold you.",
+      "when_to_use": "A photograph or a generated still that fills the frame. Set visual.shot.motion; two stills in a row never use the same one.",
+      "when_not": "Screenshots with text to read (they swim; use zoom-to-detail), or a shot where people must really move: that is a generated clip with a move from camera-movements.",
+      "duration_ms": 0, "easing": "linear", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "shot", "motions": ["push", "pan", "handheld", "static"] },
+      "example": { "visual": { "source": "image", "asset": "bench.svg", "shot": { "motion": "push" } } }
+    },
+    {
+      "id": "K2", "slug": "parallax-layers", "aliases": ["parallax", "2.5d"], "name": "Parallax layers", "category": "Camera on a Still",
+      "says": "There is depth here. You are in front of a place, not a print.",
+      "when_to_use": "One or two showpiece stills, cut into two or three planes, with the title between them.",
+      "when_not": "Subjects that touch every plane (a crowd, a tree in front of a face): the cut edges show. Not on more than a few shots.",
+      "duration_ms": 0, "easing": "linear", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
+      "props": { "required": [], "optional": [] },
+      "recipe": { "kind": "parallax" },
+      "example": { "visual": { "source": "parallax-2.5d", "parallax": { "bg": "plane-back.svg", "mid": "plane-middle.svg", "fg": "plane-front.svg", "headline": "Before sunrise" } } }
+    }
+  ]
+}
