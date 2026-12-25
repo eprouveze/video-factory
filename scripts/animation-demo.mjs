@@ -5,10 +5,9 @@
 // usage: node scripts/animation-demo.mjs [--out <dir>] [--only slug,slug] [--format 16:9|9:16]
 //          [--manifest-only] [--sheet-only] [--concurrency 4]
 // Writes <dir>/project/manifest.json, <dir>/animation-moves-<format>.mp4 and the contact sheet
-// <dir>/animation-moves-<format>.jpg (two frames per entry: moving, at rest).
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+// <dir>/animation-moves-<format>.jpg (two frames per entry, in film order: one moving, one at rest).
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -60,7 +59,7 @@ export function demoManifest({ only, format = ["16:9", "9:16"] } = {}) {
     brand: { palette: ["#10141f", "#ffb43a", "#f5f1e8"], font: "Inter, system-ui, sans-serif" },
     hook: { type: "bold_claim", text: "Animation moves" },
     // a reel names what it shows; a story would carry one device instead
-    through_line: { kind: "tag", position: "tr", states: [{ scene: "title", value: "catalogue" }, ...entries.map((e) => ({ scene: e.slug, value: `${e.id} ${e.slug}` }))] },
+    through_line: { kind: "tag", position: "bl", states: [{ scene: "title", value: "catalogue" }, ...entries.map((e) => ({ scene: e.slug, value: `${e.id} ${e.slug}` }))] },
     scenes,
   };
 }
@@ -89,19 +88,16 @@ export function sheetTimes(manifest) {
         mid = from2 + (item.at + item.settle - from2) * 0.4;
       }
     }
-    return [mid, rest].map((ms) => ({ id: s.id, s: Math.round((start + ms) / (1000 / fps)) / fps }));
+    // an exit is at rest first and leaves after; the pair stays in film order
+    return [mid, rest].sort((x, y) => x - y).map((ms) => ({ id: s.id, s: Math.round((start + ms) / (1000 / fps)) / fps }));
   });
 }
 
-function sheet(video, times, out, tileWidth) {
-  const work = mkdtempSync(join(tmpdir(), "vf-anim-sheet-"));
-  try {
-    times.forEach((t, i) => execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-ss", String(t.s), "-i", video, "-frames:v", "1", "-vf", `scale=${tileWidth}:-2`, "-q:v", "3", join(work, `${String(i).padStart(4, "0")}.jpg`)]));
-    const cols = 8;
-    execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", join(work, "%04d.jpg"), "-frames:v", "1", "-vf", `tile=${cols}x${Math.ceil(times.length / cols)}:padding=4:color=gray`, "-q:v", "4", out]);
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
+// One pass over the film: 80 separate seeks are slow, and a seek can land one frame off.
+function sheet(video, times, fps, out, tileWidth) {
+  const pick = times.map((t) => `eq(n\\,${Math.round(t.s * fps)})`).join("+");
+  const cols = 8;
+  execFileSync("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-an", "-vf", `select='${pick}',scale=${tileWidth}:-2,tile=${cols}x${Math.ceil(times.length / cols)}:padding=4:color=gray`, "-frames:v", "1", "-fps_mode", "passthrough", "-q:v", "4", out]);
 }
 
 function main() {
@@ -128,7 +124,7 @@ function main() {
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/render-manifest.mjs"), file, "--out", `${name}.mp4`, "--format", o.format, "--concurrency", o.concurrency], { stdio: "inherit" });
     if (r.status !== 0) process.exit(r.status ?? 1);
   } else if (!existsSync(`${name}.mp4`)) throw new Error(`--sheet-only needs ${name}.mp4`);
-  sheet(`${name}.mp4`, sheetTimes(manifest), `${name}.jpg`, o.format === "9:16" ? 180 : 320);
+  sheet(`${name}.mp4`, sheetTimes(manifest), manifest.fps, `${name}.jpg`, o.format === "9:16" ? 180 : 320);
   process.stdout.write(`${name}.mp4\n${name}.jpg\n`);
 }
 

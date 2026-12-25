@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkAnimations } from "../scripts/lib/animation-gates.mjs";
+import { MEDIA_SOURCES, checkAnimations } from "../scripts/lib/animation-gates.mjs";
+import { isMediaVisualSource } from "../remotion/src/visual-routing.mjs";
 import { animationAssets } from "../scripts/lib/animation-schedule.mjs";
 import { approvalHash, cutFrames } from "../scripts/lib/manifest-lib.mjs";
 import { validate } from "../scripts/validate-manifest.mjs";
@@ -26,6 +27,10 @@ const hits = (m, re, list) => assert.ok(found(m, list).some((x) => re.test(x)), 
 test("a manifest without the new fields gets no finding", () => {
   const r = checkAnimations({ scenes: [{ id: "a", duration_ms: 900, visual: { source: "image" } }] });
   assert.deepEqual([r.errors, r.warnings], [[], []]);
+});
+
+test("the gate and the compositor agree on what a picture is", () => {
+  for (const s of ["image", "still", "clip", "parallax-2.5d", "code", "avatar", "screen_rec", "placeholder", undefined]) assert.equal(MEDIA_SOURCES.includes(s), isMediaVisualSource(s), String(s));
 });
 
 test("a clean scene passes", () => {

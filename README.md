@@ -122,7 +122,7 @@ comparisons, transitions and flat pictures, [`skills/animation-moves/`](skills/a
 39 named animations in 9 categories. Each entry says what the motion tells the viewer, when not to use it,
 how long it takes at 24 and 30 fps, and how long the result must stay on screen.
 
-![Two frames of each animation: moving, then at rest](examples/animation-moves/contact-sheet.jpg)
+![Two moments of each of the 39 animations: one while it moves, one at rest](examples/animation-moves/contact-sheet.jpg)
 
 ```bash
 node scripts/animation-move.mjs list

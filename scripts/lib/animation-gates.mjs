@@ -6,8 +6,10 @@ import { EXITS_THAT_STAY, REGIONS, TRANSITIONS, placePicture, splitMark, stageBo
 import { STAGE_COMPONENT, animationText, isStage, itemAnchorIndexes, scheduleAnimation } from "./animation-schedule.mjs";
 import { bySlug, getAnimation, knownProps, missingProps } from "./animation-moves.mjs";
 import { checkBoxInVerticalSafeZone, minReadingTimeMs } from "./reading-safezone.mjs";
-import { isMediaVisualSource } from "../../remotion/src/visual-routing.mjs";
 
+// Same list as isMediaVisualSource() in remotion/src/visual-routing.mjs (a test compares them);
+// scripts/ must run without the remotion folder.
+export const MEDIA_SOURCES = ["image", "still", "parallax-2.5d", "clip"];
 const DIRECTIONS = ["left", "right", "up", "down"];
 const FIELD = {
   exit: 'an exit: put it in "exit" of the animation it ends, with hold_ms',
@@ -134,7 +136,7 @@ export function checkAnimations(manifest, { rules = {} } = {}) {
       }
       if (a.move === "kinetic-caption" && s.captions !== "none" && (s.tts_script || s.word_timings?.length))
         err("animations", '"kinetic-caption" and the captions would show the same words twice; set captions: "none" on this scene');
-      if (p.at && !p.image && isMediaVisualSource(s.visual?.source))
+      if (p.at && !p.image && MEDIA_SOURCES.includes(s.visual?.source))
         warn("animations", `"${a.move}" points at a picture that moves under it; give it the picture itself (props.image and image_size) so the mark stays on the detail`);
       if (p.at && Array.isArray(p.image_size)) {
         if (formats.includes("9:16") && rules.safe_zone !== false && a.move !== "zoom-to-detail") {

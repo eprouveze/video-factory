@@ -424,9 +424,11 @@ export const MOVES = {
       const up = p.from === "above" || (p.from !== "below" && room);
       const [mx, my] = [b.x + b.w / 2, b.y + b.h / 2];
       const within = (v, lo, len, own) => Math.max(lo, Math.min(lo + len - own, v));
-      const lx = within(upright ? mx - lw / 2 - c.u * 3.2 : fromLeft ? b.x - lw - c.u * 6 : b.x + b.w + c.u * 6, safe.x, safe.w, lw);
       const gap = c.u * (upright ? 4.6 : 3);
       const ly = within(up ? b.y - lh - gap : b.y + b.h + gap, safe.y, safe.h, lh);
+      // the edge of the safe area may shorten the arrow: then the label also moves under it, or it lies flat
+      const reach = Math.min(c.u * 3.2, Math.max(0, up ? b.y - ly - lh : ly - b.y - b.h) * 0.6);
+      const lx = within(upright ? mx - lw / 2 - reach : fromLeft ? b.x - lw - c.u * 6 : b.x + b.w + c.u * 6, safe.x, safe.w, lw);
       const x0 = lx + lw / 2;
       const y0 = up ? ly + lh + c.u * 0.4 : ly - c.u * 0.4;
       const side = fromLeft ? b.x - c.u * 0.6 : b.x + b.w + c.u * 0.6;
