@@ -14,6 +14,7 @@ gate come BEFORE any expensive generation call.**
 | The user has or wants | Go to |
 |---|---|
 | A topic, product, URL or story to narrate | this command, template `explainer` or `quick-explainer` (60-75 s, zero-key) |
+| A 30 s launch film for an existing website | this command, template `launch-30s` (16:9, 9:16 and 1:1) |
 | A real talk, launch or event to recap | this command, template `event-recap` (quality-rules 9) |
 | A song | `/video-factory:music-video` |
 | Phone clips and a voice memo | `skills/real-footage/SKILL.md` |
@@ -83,6 +84,8 @@ Run the **producer** agent. Per scene, in this order:
 8b. **Grid**: once the music bed exists the producer measures its beats and holds each scene so
    its cut lands on one (`scripts/snap-grid.mjs`). If it reports the bed has no reliable pulse,
    ask for a bed with a clear kick and re-run.
+   For a slot of fixed length set `target_duration_s`: the producer then holds the scenes to land
+   on it, and exits with code 5 and the words to cut or add when the narration cannot fit.
 8c. **Audit again**: `node scripts/validate-manifest.mjs <project>` now also checks the cuts
    against the beats and every generated still against the palette.
 

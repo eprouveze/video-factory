@@ -29,7 +29,7 @@ agents/            director, screenwriter, producer, editor (named roles)
 skills/            video (entry point), manifest (+ schema), quality-rules, camera-movements,
                    identity-sheet, real-footage, talking-head-short, making-of, remotion-compose
 providers/         providers.json (registry) + CONTRACTS.md + adapters/
-templates/         project presets (explainer, quick-explainer, event-recap, music-video)
+templates/         project presets (explainer, quick-explainer, launch-30s, event-recap, music-video)
 remotion/          the zero-key compositor (renders a manifest → MP4)
 examples/          a runnable demo manifest
 docs/              this file, ROADMAP.md, and one guide per topic (blockout set, clips, delivery, ...)

@@ -1,0 +1,7 @@
+{
+  "template": "launch-30s",
+  "status": "draft",
+  "created": null,
+  "scenes": {},
+  "_note": "30 s launch film for an existing website, in 16:9, 9:16 and 1:1. Before producing, capture the site: node scripts/capture.mjs <home-url> <project>/assets/site-home.png, and the same for site-service.png. Then rewrite the narration so every claim is true of that site, set the palette from it, and put its address on the end card."
+}
