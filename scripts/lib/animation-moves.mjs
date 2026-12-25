@@ -67,7 +67,7 @@ const PROP_TYPES = {
   points: [listOf((v) => texts("label")(v) && Number.isFinite(v.value)), "a list of { label, value } with numbers as value"],
   left: [texts("title", "text", "image"), "{ title, text, image }"],
   right: [texts("title", "text", "image"), "{ title, text, image }"],
-  focus: [(v) => listOf((n) => Number.isInteger(n) && n > 0)(v) && v.length <= 2, "[first line, last line], counted from 1"],
+  focus: [(v) => listOf((n) => Number.isInteger(n) && n > 0)(v) && [1, 2].includes(v.length) && v[0] <= v.at(-1), "[first line, last line], counted from 1"],
   winner: [(v) => ["left", "right"].includes(v), '"left" or "right"'],
   from: [(v) => ["left", "right", "above", "below"].includes(v), '"left", "right", "above" or "below"'],
   ...Object.fromEntries(["cps", "max", "max_zoom", "count"].map((k) => [k, [isAbove0, "a number above 0"]])),

@@ -97,7 +97,21 @@ const words = (v, key) => {
   return [String(v)];
 };
 // Words that only show at the last beat: nobody can read them any earlier.
-export const lateText = (anim) => String({ "word-swap": anim?.props?.to, "cursor-tap": anim?.props?.result }[anim?.move] ?? "");
+export function lateText(anim) {
+  const p = anim?.props ?? {};
+  const last = { "word-swap": p.to, "cursor-tap": p.result, "side-by-side": p.right, "list-wave": p.items?.at(-1), "step-chain": p.steps?.at(-1), "comment-cards": p.comments?.at(-1), "code-reveal": p.lines?.at(-1) }[anim?.move];
+  return words(last).join(" ").trim();
+}
+// When the first words of a scheduled animation show, from the scene start.
+export function firstTextMs(item) {
+  const { anim, at, cues, textFrom, poster } = item;
+  const p = anim.props ?? {};
+  if (poster) return at;
+  const first = Number.isFinite(cues?.[0]) ? cues[0] : 0;
+  if (anim.move === "version-stack") return p.versions[0]?.label || p.versions[0]?.text ? at + first : at + textFrom;
+  if (["list-wave", "step-chain", "comment-cards", "code-reveal"].includes(anim.move)) return p.title ? at : at + first;
+  return at + textFrom;
+}
 export function animationText(anim) {
   const p = anim?.props ?? {};
   const only = {
@@ -105,7 +119,7 @@ export function animationText(anim) {
     "line-focus": () => (p.lines ?? []).slice((p.focus?.[0] ?? 1) - 1, p.focus?.[1] ?? p.focus?.[0] ?? 1),
     "version-stack": () => words((p.versions ?? []).slice(-1)),
     "word-swap": () => {
-      const [before, , after] = splitMark(p.text, p.mark) ?? [p.text, "", ""];
+      const [before, , after] = splitMark(p.text, p.mark) ?? [p.text ?? "", "", ""];
       return [`${before}${p.to ?? ""}${after}`];
     },
     "cursor-tap": () => [p.title, p.result ?? p.button],

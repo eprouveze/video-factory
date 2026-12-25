@@ -60,6 +60,8 @@ const wrong = {
   "list that is a sentence": [{ animations: [{ move: "list-wave", props: { items: "abc" } }] }, /props.items must be a list of texts/],
   "strong word that is not a list": [{ animations: [{ move: "kinetic-caption", props: { text: "time does it", strong: "time" } }] }, /props.strong must be a list of words/],
   "chart value that is a text": [{ animations: [{ move: "line-draw", props: { points: [{ label: "a", value: "12" }] } }] }, /props.points must be/],
+  "lines counted backwards": [{ animations: [{ move: "line-focus", props: { lines: ["a", "b", "c", "d"], focus: [4, 2] } }] }, /props.focus must be/],
+  "long last item, just arrived": [{ tts_script: "one two", word_timings: [{ word: "one", start_ms: 0, end_ms: 200 }, { word: "two", start_ms: 4800, end_ms: 5000 }], animations: [{ move: "list-wave", item_anchors: ["one", "two"], props: { items: ["Flour", "and then a long last line of twelve words that takes time"] } }] }, /reading-time/],
   "start after the end": [{ animations: [text({ at_ms: 9000 })] }, /after the scene ends/],
   "no time to read": [{ animations: [text({ at_ms: 6500 })] }, /reading-time/],
   "captions doubled": [{ tts_script: "time does the work", animations: [{ move: "kinetic-caption", props: { text: "time does the work" } }] }, /same words twice/],
@@ -124,6 +126,8 @@ test("the hook needs words within a second, not a picture whose label comes late
   assert.equal(hook({ ...zoom, at_ms: 200 }), true);
   assert.equal(hook({ ...zoom, at_ms: 0 }), false, "a finished first frame shows its label");
   assert.equal(hook(text({ at_ms: 200 })), false);
+  const stack = (first) => ({ move: "version-stack", at_ms: 200, props: { versions: [first, { label: "B", text: "Finally" }] }, duration_ms: 1500 });
+  assert.equal(hook(stack({ label: "A" })), false);
 });
 
 test("a finished first frame does not hide a still opening", () => {

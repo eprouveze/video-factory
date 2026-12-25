@@ -37,7 +37,7 @@ import {
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
 import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
 import { checkAnimations, explainedTokens } from "./lib/animation-gates.mjs";
-import { animationText, isStage } from "./lib/animation-schedule.mjs";
+import { animationText, firstTextMs, isStage } from "./lib/animation-schedule.mjs";
 import {
   isParallaxVisual,
   normalizeParallaxTitle,
@@ -239,8 +239,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       );
       const earlyAnimation = moves.items
         .get(first.id)
-        // the label of a zoom comes after the zoom; the first of several versions is there at once
-        .some((a) => animationText(a.anim) && (a.poster || a.at + (a.anim.move === "version-stack" ? 0 : a.textFrom) <= 1000));
+        .some((a) => animationText(a.anim) && firstTextMs(a) <= 1000);
       if (!cardText && !overlay && !parallaxTitle && !earlyGraphic && !earlyAnimation)
         err(
           "hook",
