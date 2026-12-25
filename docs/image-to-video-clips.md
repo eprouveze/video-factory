@@ -25,6 +25,7 @@ face), and review them before the batch. If the pilot fails, change the method, 
 |---|---|---|
 | People duplicated or added | the same person twice, a stranger at the edge | locked camera, "nobody new enters" |
 | People swapped or fading | a face becomes another, someone dissolves | a verified end picture, shorter clips |
+| Small/distant faces melting | distant or group faces warp by mid-shot at `768P` | targeted `MiniMax-H3` (non-Turbo) `2K` render + `0.5x` Lanczos downscale (`ffmpeg -y -i clip_2k.mp4 -vf "scale=iw/2:ih/2:flags=lanczos" -c:v libx264 -crf 16 -pix_fmt yuv420p -c:a copy clip_720p_lanczos.mp4`); use only on small-face shots, never upscale melted `768P` |
 | Look changes | new hairstyle, borrowed glasses, different clothes | name the feature in the prompt, compare the last frame with the sheet |
 | Props appear or vanish | a glass is gone after a hand passes | "every [prop] stays in the hand or on the spot where it is in the start frame" |
 | Props move together | lifting one glass lifts the tray and the other glasses | one object, one action; review for physics (below) |
