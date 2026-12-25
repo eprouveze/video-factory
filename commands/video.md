@@ -71,7 +71,8 @@ Run the **producer** agent. Per scene, in this order:
    before regenerating): `docs/image-to-video-clips.md`.
 7. **Per-scene review** (editor agent / `:scene-review`): score the asset against
    `visual_brief`. Below `min_semantic_score` → regenerate, don't continue silently.
-8. **Captions**: if `word_timings` empty, recover via `stt`. **Music/SFX** per scene.
+8. **Captions**: if `word_timings` empty, recover the times via `stt`; the words always come from the script.
+   For any upload, build the caption file with `scripts/srt-from-script.mjs` (`docs/youtube-delivery.md`). **Music/SFX** per scene.
    Update `project.json` after each scene (resume-safe).
 
 8b. **Grid**: once the music bed exists the producer measures its beats and holds each scene so

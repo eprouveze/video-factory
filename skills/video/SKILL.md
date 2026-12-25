@@ -66,7 +66,7 @@ For any film with recurring people or places, work in this order. Each step is c
 3. **Rough cut** from the stills at the final length, and keep that length in every version → [`docs/rough-cut-tools.md`](../../docs/rough-cut-tools.md).
 4. **Clips:** three hard ones first, locked camera in crowded rooms, trim before regenerating. Includes making clips by hand in a web app → [`docs/image-to-video-clips.md`](../../docs/image-to-video-clips.md).
 5. **Review twice** (people, then objects) and say whether it was checked in still frames or watched at normal speed with sound.
-6. **Deliver:** choose the size before upscaling, put the title on screen, make the thumbnail on purpose, upload private. A YouTube file cannot be replaced: a fix means a new link → [`docs/youtube-delivery.md`](../../docs/youtube-delivery.md).
+6. **Deliver:** choose the size before upscaling, put the title on screen, make the thumbnail on purpose, build the caption file from the script (never automatic captions), upload private. A YouTube file cannot be replaced: a fix means a new link → [`docs/youtube-delivery.md`](../../docs/youtube-delivery.md).
 7. **Keep every rejected take and superseded still.** Move them to an archive folder; they are the making-of.
 
 ---

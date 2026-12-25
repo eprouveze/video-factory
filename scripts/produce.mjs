@@ -19,6 +19,7 @@ import {
   isDialogueScene,
   produceDialogueScene,
   estimateTurnMs,
+  alignTurnDisplayWords,
 } from "./lib/dialogue.mjs";
 import { resolveContinuityRef, recordClipLastFrame } from "./lib/continuity.mjs";
 import { buildProducerClipRequest, shouldGenerateRefLock } from "./lib/clip-request.mjs";
@@ -29,25 +30,6 @@ import {
   parallaxInputFingerprint,
   unstackStillToPlanes,
 } from "./lib/parallax.mjs";
-
-function alignDisplayWords(displayScript, phoneticTimings) {
-  const displayWords = (displayScript || "").trim().split(/\s+/).filter(Boolean);
-  if (!displayWords.length || !phoneticTimings?.length) return phoneticTimings || [];
-  if (displayWords.length === phoneticTimings.length) {
-    return phoneticTimings.map((t, idx) => ({ ...t, word: displayWords[idx] }));
-  }
-  // Proportional span projection when phonetic token count differs from display token count
-  const totalPh = phoneticTimings.length;
-  return displayWords.map((word, idx) => {
-    const startIdx = Math.min(totalPh - 1, Math.floor((idx * totalPh) / displayWords.length));
-    const endIdx = Math.min(totalPh - 1, Math.max(startIdx, Math.ceil(((idx + 1) * totalPh) / displayWords.length) - 1));
-    return {
-      word,
-      start_ms: phoneticTimings[startIdx].start_ms,
-      end_ms: phoneticTimings[endIdx].end_ms,
-    };
-  });
-}
 
 function synthesizeWordTimings(text, duration_ms) {
   const words = (text || "").trim().split(/\s+/).filter(Boolean);
@@ -226,6 +208,8 @@ for (let i = 0; i < scenes.length; i++) {
               start_ms: Math.round(w.start * 1000),
               end_ms: Math.round(w.end * 1000),
             }));
+        // Recognition gives the times; the script, when there is one, gives the words.
+        if (s.tts_script) s.word_timings = alignTurnDisplayWords(s.tts_script, s.word_timings);
       } catch (e) {
         process.stderr.write(
           `  ${s.id}: voiceover stt skipped: ${String(e).slice(0, 80)}\n`,
@@ -304,7 +288,7 @@ for (let i = 0; i < scenes.length; i++) {
         est_seconds: s.duration_estimate_s ?? 4,
       });
       const rawTimings = s.tts_script && r.word_timings?.length
-        ? alignDisplayWords(s.tts_script, r.word_timings)
+        ? alignTurnDisplayWords(s.tts_script, r.word_timings)
         : r.word_timings;
       s.duration_ms = r.duration_ms; // TTS-first write-back
       s._audio = join("audio", `${s.id}.mp3`);

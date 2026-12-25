@@ -134,6 +134,8 @@ cards, music lowered under the voice, and a last piece that reaches its own endi
 5. Look at every grid for cropped heads and overlapping labels.
 6. Read every frame that shows code, prompts or folders once more for private details.
 7. Watch only the hook and ask: is the problem clear in 5 seconds, and does the end answer it?
-8. A person watches it at normal speed with sound. Say so if nobody has.
+8. A caption file built from the script goes up with the film; never leave it to automatic captions
+   (`docs/youtube-delivery.md`). Check every name in it.
+9. A person watches it at normal speed with sound. Say so if nobody has.
 
 Run these before uploading. A video file on YouTube cannot be replaced, so a fix means a new link.

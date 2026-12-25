@@ -233,28 +233,56 @@ export function synthesizeTurnWordTimings(text, duration_ms) {
   });
 }
 
-export function alignTurnDisplayWords(displayText, phoneticTimings) {
-  const displayWords = String(displayText || "")
+export function alignTurnDisplayWords(displayText, heardTimings) {
+  const shown = String(displayText || "")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (!displayWords.length || !phoneticTimings?.length) return phoneticTimings || [];
-  if (displayWords.length === phoneticTimings.length) {
-    return phoneticTimings.map((t, idx) => ({ ...t, word: displayWords[idx] }));
+  if (!shown.length || !heardTimings?.length) return heardTimings || [];
+  const n = shown.length;
+  const m = heardTimings.length;
+  if (n === m) return heardTimings.map((t, i) => ({ ...t, word: shown[i] }));
+
+  // Different counts: a respelled or misheard name ("Dora Aman" for "Doraemon"). Anchor on the
+  // words both sides share (longest common subsequence), then spread only the words in between.
+  const norm = (w) => String(w ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const a = shown.map(norm);
+  const b = heardTimings.map((t) => norm(t.word));
+  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--)
+      lcs[i][j] = a[i] && a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+
+  const out = new Array(n);
+  const spread = (i0, i1, j0, j1) => {
+    const count = i1 - i0;
+    if (count <= 0) return;
+    // no heard word in this gap: share the pause between the two anchors
+    const from = j1 > j0 ? heardTimings[j0].start_ms : j0 > 0 ? heardTimings[j0 - 1].end_ms : heardTimings[0].start_ms;
+    const to = j1 > j0 ? heardTimings[j1 - 1].end_ms : j1 < m ? heardTimings[j1].start_ms : heardTimings[m - 1].end_ms;
+    const step = Math.max(0, to - from) / count;
+    for (let k = 0; k < count; k++)
+      out[i0 + k] = {
+        word: shown[i0 + k],
+        start_ms: Math.round(from + k * step),
+        end_ms: Math.round(from + (k + 1) * step),
+      };
+  };
+  let i = 0;
+  let j = 0;
+  let gi = 0;
+  let gj = 0;
+  while (i < n && j < m) {
+    if (a[i] && a[i] === b[j]) {
+      spread(gi, i, gj, j);
+      out[i] = { ...heardTimings[j], word: shown[i] };
+      gi = ++i;
+      gj = ++j;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else j++;
   }
-  const totalPh = phoneticTimings.length;
-  return displayWords.map((word, idx) => {
-    const startIdx = Math.min(totalPh - 1, Math.floor((idx * totalPh) / displayWords.length));
-    const endIdx = Math.min(
-      totalPh - 1,
-      Math.max(startIdx, Math.ceil(((idx + 1) * totalPh) / displayWords.length) - 1),
-    );
-    return {
-      word,
-      start_ms: phoneticTimings[startIdx].start_ms,
-      end_ms: phoneticTimings[endIdx].end_ms,
-    };
-  });
+  spread(gi, n, gj, m);
+  return out;
 }
 
 // Build deterministic ffmpeg arguments that normalize sample rate/channels across
@@ -368,7 +396,8 @@ export function produceDialogueScene({
       ? synth.word_timings
       : synthesizeTurnWordTimings(turn.text, durMs);
 
-    if (turn.phonetic && turn.text) {
+    // Always show the written words: timings may come from speech recognition, which misspells names.
+    if (turn.text) {
       turnWords = alignTurnDisplayWords(turn.text, turnWords);
     }
 

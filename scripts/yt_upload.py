@@ -2,7 +2,7 @@
 """Upload a film to YouTube (private by default), optionally with a thumbnail and a caption track.
 
   yt_upload.py VIDEO.mp4 --title T [--description-file F] [--privacy private|unlisted|public]
-               [--srt F.srt --srt-lang en --srt-name Lyrics] [--thumbnail F.jpg]
+               (--srt F.srt [--srt-lang en] [--srt-name Lyrics] | --no-captions REASON) [--thumbnail F.jpg]
                [--channel-id UC...] [--srt-allowlist FILE]
   yt_upload.py --only-caption VIDEO_ID --srt F.srt     (add a caption track to an existing video)
   yt_upload.py --only-thumbnail VIDEO_ID --thumbnail F.jpg
@@ -13,6 +13,8 @@ Credentials come from the environment, never from arguments or the repo:
   YOUTUBE_CHANNEL_ID               optional; same as --channel-id
 With a channel id, the token is checked against it and the upload is refused on a mismatch.
 The default privacy is "private": publishing is a separate human decision (--privacy public).
+A film upload needs --srt: without a caption file YouTube guesses the words and misspells names.
+Pass --no-captions "no speech or song" only when that is true.
 --srt-allowlist FILE: a text file with one allowed subtitle path per line; any other --srt is
 refused (guards against uploading the wrong subtitle version). Category Music, not made for kids,
 synthetic media declared (--not-synthetic to turn that off). Resumable upload, 64 MB chunks.
@@ -52,7 +54,8 @@ ap.add_argument("--category-id", default="10")
 ap.add_argument("--not-synthetic", action="store_true", help="do not declare synthetic media")
 ap.add_argument("--srt")
 ap.add_argument("--srt-lang", default="en")
-ap.add_argument("--srt-name", default="Lyrics")
+ap.add_argument("--srt-name", default="", help="track label; empty shows the plain language name")
+ap.add_argument("--no-captions", metavar="REASON", help="upload a film without a caption file, and say why")
 ap.add_argument("--srt-allowlist")
 ap.add_argument("--thumbnail")
 ap.add_argument("--only-thumbnail", metavar="VIDEO_ID")
@@ -61,6 +64,11 @@ ap.add_argument("--channel-id", default=os.environ.get("YOUTUBE_CHANNEL_ID"))
 a = ap.parse_args()
 if not (a.video or a.only_caption or a.only_thumbnail):
     ap.error("a video path, --only-caption or --only-thumbnail is required")
+if a.video and not (a.only_caption or a.only_thumbnail) and not a.srt and not (a.no_captions or "").strip():
+    ap.error("no caption file: YouTube would guess the words and misspell names. Build one from the script "
+             "(scripts/srt-from-script.mjs) and pass --srt, or pass --no-captions REASON if nothing is spoken or sung")
+if a.srt and not os.path.getsize(a.srt):
+    ap.error(f"{a.srt} is empty")
 if a.srt and a.srt_allowlist:
     allowed = [os.path.abspath(l.strip()) for l in open(a.srt_allowlist) if l.strip() and not l.startswith("#")]
     if os.path.abspath(a.srt) not in allowed:
