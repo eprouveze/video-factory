@@ -238,7 +238,8 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       );
       const earlyAnimation = moves.items
         .get(first.id)
-        .some((a) => a.at <= 1000 && animationText(a.anim));
+        // the label of a zoom comes after the zoom; the first of several versions is there at once
+        .some((a) => animationText(a.anim) && (a.poster || a.at + (a.anim.move === "version-stack" ? 0 : a.textFrom) <= 1000));
       if (!cardText && !overlay && !parallaxTitle && !earlyGraphic && !earlyAnimation)
         err(
           "hook",

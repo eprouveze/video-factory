@@ -138,7 +138,7 @@ validator (reading time, one lead per moment, safe zones). A narrated example is
 and in a standalone or HyperFrames HTML page.
 
 **Grey boxes first.** `node scripts/render-manifest.mjs <project> --grey-box` renders the film with plain boxes
-for pictures, so you can judge the rhythm in motion before you make or buy one.
+for pictures, so you can judge the rhythm in motion before you make or buy one (Remotion compositor).
 
 ## Music videos (song-led, Phases 0 to 13)
 

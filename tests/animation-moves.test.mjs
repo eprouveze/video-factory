@@ -263,6 +263,23 @@ test("a label stays in the safe zone when its detail does not", () => {
   }
 });
 
+test("fields that change the drawing do change it: typing time, dip curve, list without words", () => {
+  const typed = scheduleAnimation({ duration_ms: 9000 }, { move: "typewriter", duration_ms: 2000, props: { text: "twenty two characters." } }, bySlug);
+  assert.equal(typed.settle, 2000);
+  const shown = (t) => /><span>([^<]*)/.exec(toHtml(drawAt(typed, t, FRAMES[0])))[1].length;
+  assert.deepEqual([shown(0), shown(1000), shown(2000)], [0, 11, 22]);
+  assert.notEqual(TRANSITIONS["colour-dip"](0.1, { easing: "linear" }).cover.opacity, TRANSITIONS["colour-dip"](0.1).cover.opacity);
+  const list = { move: "list-wave", anchor: "four", cue: "land", item_anchors: [null], props: { items: ["a", "b", "c", "d", "e"] } };
+  const scene = { duration_ms: 8000, tts_script: "one two three four five six seven eight" };
+  const it = scheduleAnimation(scene, list, bySlug);
+  assert.ok(Math.abs(it.at + it.settle - 3000) < 2, `lands at ${it.at + it.settle}`);
+});
+
+test("reading text follows the drawing, and easing names are not object methods", () => {
+  assert.equal(animationText({ move: "word-swap", props: { text: "Use SPEED now", mark: "speed", to: "care and time" } }), "Use care and time now");
+  assert.throws(() => TRANSITIONS["push-slide"](0.5, { easing: "toString" }), /Unknown easing/);
+});
+
 test("nothing on screen is empty text, and a colour without # is not a colour", () => {
   assert.equal(toHtml(null) + treeText(null), "");
   assert.equal(themeOf({ palette: ["112233", "ff0000"] }).accent, "#ffd24a");
@@ -309,6 +326,8 @@ test("CLI: wrong input ends with a clear message and a non-zero exit", () => {
   assert.match(bad("build", "--move", "rise-in", "--props", "{oops"), /not valid JSON/);
   assert.match(bad("build", "--move", "rise-in", "--exit", "lift-out"), /--hold/);
   assert.match(bad("build", "--move", "rise-in", "--grey-box"), /--target html/);
+  assert.match(bad("build", "--move", "rise-in", "--easing", "toString"), /--easing must be one of/);
+  assert.match(bad("build", "--move", "list-wave", "--props", '{"items": "abc"}'), /list of texts/);
   assert.match(bad("build", "--move", "rise-in", "--region", "top"), /--region must be one of/);
   assert.match(bad("build", "--move", "rise-in", "--duration", "0"), /--duration must be above 0/);
   assert.match(bad("list", "--category", "Magic"), /No category/);

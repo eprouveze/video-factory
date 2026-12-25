@@ -69,7 +69,7 @@ the rhythm, the order in which things arrive, and whether there is time to read.
 costs nothing. Then put the real pictures into the same code. Nothing is thrown away.
 
 ```bash
-# the whole film: half size, boxes for pictures and clips, everything else real
+# the whole film (Remotion compositor): half size, boxes for pictures and clips, everything else real
 node scripts/render-manifest.mjs <project> --grey-box
 # one move, as a page to open in a browser
 node scripts/animation-move.mjs build --move zoom-to-detail --target html --grey-box --out zoom.html

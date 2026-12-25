@@ -22,9 +22,8 @@ export const EASINGS = {
 };
 
 export function ease(name, k) {
-  const fn = EASINGS[name];
-  if (!fn) throw new Error(`Unknown easing "${name}" (one of ${Object.keys(EASINGS).join(", ")})`);
-  return fn(clamp01(k));
+  if (!Object.hasOwn(EASINGS, name)) throw new Error(`Unknown easing "${name}" (one of ${Object.keys(EASINGS).join(", ")})`);
+  return EASINGS[name](clamp01(k));
 }
 
 // 0..1 along one move that starts at `start` ms and lasts `dur` ms.

@@ -64,13 +64,15 @@ export const SceneTransition = ({ move, previous, previousFrames = 1, brand, chi
   const s: any = on
     ? TRANSITIONS[move.move]((frame + 1) / (frames + 1), { direction: move.direction, colour: move.colour, easing: move.easing ?? entry.easing, accent })
     : { out: {}, in: {} };
+  // each layer keeps its own z-order, or a graphic of the old scene would show above the new one
+  const layer = on ? { isolation: "isolate" as const } : {};
   const out = on ? (
-    <AbsoluteFill key="out" style={s.out}>
+    <AbsoluteFill key="out" style={{ ...layer, ...s.out }}>
       <Freeze frame={Math.max(0, previousFrames - 1)}>{previous}</Freeze>
     </AbsoluteFill>
   ) : null;
   const incoming = (
-    <AbsoluteFill key="in" style={s.in}>
+    <AbsoluteFill key="in" style={{ ...layer, ...s.in }}>
       {children}
     </AbsoluteFill>
   );
@@ -78,7 +80,7 @@ export const SceneTransition = ({ move, previous, previousFrames = 1, brand, chi
     <AbsoluteFill style={{ overflow: "hidden", backgroundColor: brand?.palette?.[0] ?? "#0b0b0f" }}>
       {out}
       {incoming}
-      {s.cover ? <AbsoluteFill key="cover" style={s.cover} /> : null}
+      {s.cover ? <AbsoluteFill key="cover" style={{ ...layer, ...s.cover }} /> : null}
     </AbsoluteFill>
   );
 };

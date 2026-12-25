@@ -91,7 +91,8 @@ Everything we draw takes a named move from the 39 in `skills/animation-moves` (`
 - **A plain cut is the default join.** One transition for the film, one more for its chapters at the most.
 - **Grey boxes first, Blender only for depth or physics.** Render the film with plain boxes in the final
   tool (`node scripts/render-manifest.mjs <project> --grey-box`), watch it in motion, and fix rhythm, order
-  and reading time before any real picture is made.
+  and reading time before any real picture is made. (Remotion films; a HyperFrames page is previewed one move
+  at a time with `animation-move.mjs build --target html --grey-box`.)
 - **Overused for no reason:** everything fades up, a bounce on a sentence, a count-up on "3 reasons",
   highlight plus underline plus circle.
 

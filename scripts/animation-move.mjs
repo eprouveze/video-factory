@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { EASINGS, motionFrames } from "./lib/motion.mjs";
 import {
-  ROOT, knownProps, listAnimations, loadCatalogue, manifestRecipe, missingProps, pythonRecipe, remotionRecipe, requireAnimation,
+  ROOT, knownProps, listAnimations, loadCatalogue, manifestRecipe, missingProps, propErrors, pythonRecipe, remotionRecipe, requireAnimation,
 } from "./lib/animation-moves.mjs";
 import { REGIONS } from "./lib/animation-draw.mjs";
 import { buildAnimationPage } from "./lib/animation-html.mjs";
@@ -78,11 +78,13 @@ export function build(o) {
     if (entry.recipe.kind === "animation") {
       const missing = missingProps(entry, props);
       if (missing.length) throw new Error(`"${entry.slug}" needs: ${missing.join("; ")}`);
+      const types = propErrors(entry, props);
+      if (types.length) throw new Error(`"${entry.slug}": ${types.join("; ")}`);
       const unknown = Object.keys(props).filter((k) => !knownProps(entry).has(k));
       if (unknown.length) throw new Error(`"${entry.slug}" does not know: ${unknown.join(", ")} (it takes ${propsLine(entry)})`);
     }
   }
-  if (o.easing !== undefined && !EASINGS[o.easing]) throw new Error(`--easing must be one of ${Object.keys(EASINGS).join(", ")}`);
+  if (o.easing !== undefined && !Object.hasOwn(EASINGS, o.easing)) throw new Error(`--easing must be one of ${Object.keys(EASINGS).join(", ")}`);
   if (o.region !== undefined && !REGIONS.includes(o.region)) throw new Error(`--region must be one of ${REGIONS.join(", ")}`);
   const exit = o.exit ? requireAnimation(o.exit) : null;
   if (exit && exit.recipe.kind !== "exit") throw new Error(`"${exit.slug}" is not an exit`);

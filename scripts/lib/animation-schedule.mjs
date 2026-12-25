@@ -3,7 +3,7 @@
 // so the gate judges exactly the times that are drawn.
 import { anchorIndex, anchorMs, sceneMs, tokens } from "./anchors.mjs";
 import { landOn } from "./motion.mjs";
-import { frameTree, resolveSpec, settleOf, stillUntilOf } from "./animation-draw.mjs";
+import { frameTree, resolveSpec, settleOf, splitMark, stillUntilOf, textFromOf } from "./animation-draw.mjs";
 
 export const STAGE_COMPONENT = "AnimationStage";
 export const FRAME_ZERO_MS = 100;
@@ -45,7 +45,7 @@ function spokenWords(scene, text, start) {
   }
 }
 
-// -> { anim, spec, at, moves, end, settle, cues, words, poster }. Times in ms: `at`, `moves` (first
+// -> { anim, spec, at, moves, end, settle, textFrom, cues, words, poster }. Times in ms: `at`, `moves` (first
 // motion) and `end` from the scene start, the rest from the animation's own start.
 export function scheduleAnimation(scene, anim, find, { isFirstScene = false, frame = { width: 1920, height: 1080 } } = {}) {
   const entry = find(anim.move);
@@ -57,7 +57,7 @@ export function scheduleAnimation(scene, anim, find, { isFirstScene = false, fra
   const settleWith = (cues, words) => settleOf(spec, { ...frame, cues, words });
   const land = (anim.cue ?? entry.cue) === "land" && !!anim.anchor;
   const at = land ? landOn(word, settleWith()) : word;
-  const cues = items.length ? items.map((ms) => (ms === null ? undefined : Math.max(0, ms - at))) : undefined;
+  const cues = items.some((ms) => ms !== null) ? items.map((ms) => (ms === null ? undefined : Math.max(0, ms - at))) : undefined;
   const words = said?.map((ms) => Math.max(0, ms - at));
   const settle = settleWith(cues, words);
   const length = sceneMs(scene);
@@ -65,6 +65,7 @@ export function scheduleAnimation(scene, anim, find, { isFirstScene = false, fra
   return {
     anim, spec, at, cues, words, settle,
     moves: at + stillUntilOf(spec, { ...frame, cues, words }),
+    textFrom: textFromOf(spec, { ...frame, cues, words }),
     end: Math.min(length, stays),
     // frame 0 of a film is its thumbnail: whatever opens it is drawn finished
     poster: isFirstScene && at <= FRAME_ZERO_MS,
@@ -101,7 +102,10 @@ export function animationText(anim) {
     "log-scroll": () => [p.final],
     "line-focus": () => (p.lines ?? []).slice((p.focus?.[0] ?? 1) - 1, p.focus?.[1] ?? p.focus?.[0] ?? 1),
     "version-stack": () => words((p.versions ?? []).slice(-1)),
-    "word-swap": () => [String(p.text ?? "").replace(p.mark ?? "", p.to ?? "")],
+    "word-swap": () => {
+      const [before, , after] = splitMark(p.text, p.mark) ?? [p.text, "", ""];
+      return [`${before}${p.to ?? ""}${after}`];
+    },
     "cursor-tap": () => [p.title, p.result ?? p.button],
   }[anim?.move];
   return (only ? only() : words(p)).filter(Boolean).join(" ").trim();

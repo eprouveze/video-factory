@@ -4,7 +4,7 @@ import { anchorIndex, sceneMs, tokens } from "./anchors.mjs";
 import { EASINGS, MIN_MOTION_FRAMES, msToFrames } from "./motion.mjs";
 import { EXITS_THAT_STAY, REGIONS, TRANSITIONS, placePicture, splitMark, stageBox, usesWholeFrame } from "./animation-draw.mjs";
 import { STAGE_COMPONENT, animationText, isStage, itemAnchorIndexes, scheduleAnimation } from "./animation-schedule.mjs";
-import { bySlug, getAnimation, knownProps, missingProps } from "./animation-moves.mjs";
+import { bySlug, getAnimation, knownProps, missingProps, propErrors } from "./animation-moves.mjs";
 import { checkBoxInVerticalSafeZone, minReadingTimeMs } from "./reading-safezone.mjs";
 
 // Same list as isMediaVisualSource() in remotion/src/visual-routing.mjs (a test compares them);
@@ -31,6 +31,8 @@ function shapeErrors(scene, a, entry) {
   const p = a.props ?? {};
   const missing = missingProps(entry, p);
   if (missing.length) out.push(`needs props: ${missing.join("; ")}`);
+  const types = propErrors(entry, p);
+  if (types.length) return [...out, ...types]; // the checks below read these props
   if (p.mark !== undefined && p.text !== undefined && !splitMark(p.text, p.mark)) out.push(`mark "${p.mark}" is not in its text "${p.text}"`);
   if (a.easing !== undefined && !Object.hasOwn(EASINGS, a.easing)) out.push(`unknown easing "${a.easing}" (one of ${Object.keys(EASINGS).join(", ")})`);
   if (a.region !== undefined && !REGIONS.includes(a.region)) out.push(`unknown region "${a.region}" (one of ${REGIONS.join(", ")})`);
@@ -83,7 +85,9 @@ export function requiredHoldMs(item, entry, { isEndCard = false } = {}) {
   if (!text) return entry.min_hold_ms;
   const full = minReadingTimeMs(text, { isEndCard, entrySettleMs: 0 });
   // words that were already up while the rest was still arriving have been read in that time
-  const building = item.poster ? 0 : Math.max(0, item.settle - item.spec.dur);
+  // (a text that types itself has no separate last step)
+  const last = entry.duration_ms ? item.spec.dur : 0;
+  const building = item.poster ? 0 : Math.max(0, item.settle - last - item.textFrom);
   return Math.max(isEndCard ? 3500 : 2500, full - building);
 }
 

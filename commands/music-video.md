@@ -112,8 +112,10 @@ with no picture at all.
    - Choose a motivated camera intent from skills/camera-movements, including static-shot.
      Mark its execution as local, rigged or generated. Several rows may share one source.
    - Drawn shots (lyrics on screen, diagrams, comparisons, a still that moves in the edit) take a named move
-     from skills/animation-moves, with at_ms taken from the beat map or the measured lyrics. Make a grey-box version first and watch it on
-     the real master (scripts/render-manifest.mjs --grey-box).
+     from skills/animation-moves. Put the printed block in the EDL row (`animations[]`, `transition_in`), not in
+     manifest.json, which is built again from the EDL. A row with `animations` and no picture is drawn on an
+     empty stage. `at_ms` counts from the start of the shot: take the time of the beat or the sung word and
+     subtract the row's `in_ms` (a beat at 11000 in a shot that starts at 10000 is `at_ms: 1000`).
    Check the total length against the master first.
    - Shot spec (before any paid still): turn the cut list into one structured record per shot.
      Why (the beat or gag it delivers); where (place, set, time of day, weather, layout plate);
@@ -136,6 +138,8 @@ with no picture at all.
    as PLACEHOLDER, STAND-IN, CANDIDATE or APPROVED.
 8. Audit: `node scripts/validate-manifest.mjs $P`. Render:
    `node scripts/render-manifest.mjs $P --out $P/output/animatic.mp4`, then QA it as in Phase 11.
+   For drawn shots, first render the grey-box version and watch it on the real master:
+   `node scripts/render-manifest.mjs $P --grey-box` (half size, plain boxes for pictures).
    The animatic exposes the shots that return again and again, and builds the missing-asset queue.
 - **GATE 4:** the owner has watched the animatic (optionally via `node scripts/review-server.mjs $P --video $P/output/animatic.mp4 --gate "Gate 4"` with `--poll` / `--ack`). When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model, and `--film output/animatic.mp4` because `output/film.mp4` does not exist yet; with no takes it records one whole-video change), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
 

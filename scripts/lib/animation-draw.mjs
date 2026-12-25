@@ -297,13 +297,15 @@ export const MOVES = {
 
   // text
   typewriter: {
-    settle: (p) => (String(p.text ?? "").length / (p.cps ?? 22)) * 1000,
+    // the text sets the length, unless the manifest gives a duration_ms
+    settle: (p, c) => (c.dur > 0 ? c.dur : (String(p.text ?? "").length / (p.cps ?? 22)) * 1000),
     draw(p, t, c) {
       const text = String(p.text ?? "");
-      const n = Math.min(text.length, Math.floor((Math.max(0, t) / 1000) * (p.cps ?? 22) + 1e-6));
+      const total = this.settle(p, c);
+      const n = Math.min(text.length, Math.floor((Math.max(0, t) / (total || 1)) * text.length + 1e-6));
       const done = n >= text.length;
       const size = fitType(text, c.w, c.h, { max: c.u * 2.8, lines: 5, em: 0.62, lead: 1.4 });
-      const caretOn = !done || Math.floor((t - this.settle(p)) / 530) % 2 === 0;
+      const caretOn = !done || Math.floor((t - total) / 530) % 2 === 0;
       return column(
         c,
         { alignItems: "stretch", textAlign: "left" },
@@ -376,6 +378,7 @@ export const MOVES = {
   "circle-mark": {
     frame: (p) => !!p.at,
     settle: (p, c) => (p.at ? 0 : beat(c, 0, DEFAULT_MARK_MS)) + c.dur * (p.label ? 1.25 : 1),
+    textFrom: (p, c) => (p.at ? c.dur * 0.75 : 0),
     draw(p, t, c) {
       if (p.at) {
         const pic = placePicture(p, c.w, c.h);
@@ -460,6 +463,7 @@ export const MOVES = {
     frame: true,
     stillUntil: (p, c) => beat(c, 0, 700),
     settle: (p, c) => beat(c, 0, 700) + c.dur * 1.2,
+    textFrom: (p, c) => beat(c, 0, 700) + c.dur * 0.8,
     draw(p, t, c) {
       const pic = placePicture(p, c.w, c.h);
       const b = pic.box;
@@ -484,6 +488,7 @@ export const MOVES = {
   "spotlight-dim": {
     frame: true,
     settle: (p, c) => c.dur * 1.2,
+    textFrom: (p, c) => c.dur * 0.7,
     draw(p, t, c) {
       const pic = placePicture(p, c.w, c.h);
       const b = pic.box;
@@ -569,6 +574,7 @@ export const MOVES = {
   },
   "version-stack": {
     settle: (p, c) => lastOf(beats((p.versions ?? []).length, c, c.step)) + c.dur,
+    textFrom: (p, c) => lastOf(beats((p.versions ?? []).length, c, c.step)),
     draw(p, t, c) {
       const vs = p.versions ?? [];
       const at = beats(vs.length, c, c.step);
@@ -706,6 +712,7 @@ export const MOVES = {
   },
   "log-scroll": {
     settle: (p, c) => c.dur + 250,
+    textFrom: (p, c) => c.dur * 0.92,
     draw(p, t, c) {
       const lines = p.lines ?? [];
       const total = Math.max(lines.length, p.count ?? 60);
@@ -840,10 +847,10 @@ export const TRANSITIONS = {
       direction === "right" ? `inset(0% ${r2(100 - to)}% 0% ${r2(from)}%)` : direction === "left" ? `inset(0% ${r2(from)}% 0% ${r2(100 - to)}%)` : direction === "down" ? `inset(${r2(from)}% 0% ${r2(100 - to)}% 0%)` : `inset(${r2(100 - to)}% 0% ${r2(from)}% 0%)`;
     return { out: {}, in: { clipPath: inset(0, a) }, cover: { background: accent, clipPath: inset(a, b) } };
   },
-  "colour-dip": (k, { colour = "#05070b" } = {}) => ({
+  "colour-dip": (k, { colour = "#05070b", easing = "in-out-sine" } = {}) => ({
     out: { opacity: k < 0.5 ? 1 : 0 },
     in: { opacity: k < 0.5 ? 0 : 1 },
-    cover: { background: colour, opacity: r4(k < 0.5 ? progress(k, 0, 0.5, "in-out-sine") : 1 - progress(k, 0.5, 0.5, "in-out-sine")) },
+    cover: { background: colour, opacity: r4(k < 0.5 ? progress(k, 0, 0.5, easing) : 1 - progress(k, 0.5, 0.5, easing)) },
   }),
   "zoom-through": (k, { easing = "in-out-cubic" } = {}) => {
     const e = progress(k, 0, 1, easing);
@@ -898,6 +905,10 @@ export function settleOf(spec, frame) {
 }
 export function stillUntilOf(spec, frame) {
   return MOVES[spec.slug].stillUntil?.(spec.props, contextOf(spec, frame).c) ?? 0;
+}
+// When the words that count for reading time (animationText) first show; 0 = from the start.
+export function textFromOf(spec, frame) {
+  return MOVES[spec.slug].textFrom?.(spec.props, contextOf(spec, frame).c) ?? 0;
 }
 // The tree at t ms after the animation started, or null when it is not on screen.
 // `poster` draws it finished from its first frame (frame 0 of a film is the thumbnail).

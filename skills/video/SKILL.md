@@ -72,7 +72,7 @@ Camera movements are for shots that a video model makes. Everything that **we dr
 1. **Write what the motion must say, then pick the move that says it.** `before-after-wipe` for "same thing, changed", `arrow-point` for "this one", `step-chain` for "one leads to the next". No sentence, no animation.
 2. **Tie it to the spoken word** (`anchor`, `item_anchors`). One lead per moment, three animations in a scene at the most, and a plain cut as the default join.
 3. **Leave time to read:** at least 2.5 s after the text is at rest. Frame 0 is already finished.
-4. **Grey boxes first, Blender only for depth or physics.** Before the real pictures, render the film with plain boxes in the final tool and watch it in motion with its sound: `node scripts/render-manifest.mjs <project-dir> --grey-box`. Judge rhythm, order and reading time, then put the pictures into the same code. Do not prototype flat 2D motion in Blender; go there for depth, physics, hand-drawn characters, or a rough move that will guide an AI video tool (section 2 of the skill).
+4. **Grey boxes first, Blender only for depth or physics.** Before the real pictures, render the film with plain boxes in the final tool and watch it in motion with its sound: `node scripts/render-manifest.mjs <project-dir> --grey-box`. Judge rhythm, order and reading time, then put the pictures into the same code. (Whole film: Remotion compositor only. HyperFrames: one move at a time, `node scripts/animation-move.mjs build --move <slug> --target html --grey-box --out move.html`.) Do not prototype flat 2D motion in Blender; go there for depth, physics, hand-drawn characters, or a rough move that will guide an AI video tool (section 2 of the skill).
 5. **Web motion skills are for websites and apps.** Skills such as `/animate`, `/choreograph` or `/animation-performance` answer to clicks, hover and scroll. Do not take their timings for a film.
 
 ---
@@ -137,7 +137,7 @@ node scripts/animation-move.mjs build --move highlight-sweep --anchor "flavour" 
   --props '{"text": "Most of the flavour is made at night", "mark": "at night"}'
 node scripts/animation-move.mjs build --move line-draw --target html --out line.html   # or remotion, python
 
-# 1c. Grey-box pass: the whole film with plain boxes for pictures, to judge the rhythm in motion
+# 1c. Grey-box pass (Remotion compositor): the whole film with plain boxes for pictures, to judge the rhythm in motion
 node scripts/render-manifest.mjs <project-dir> --grey-box
 
 # 2. Validate & audit a manifest before showing the storyboard to a human

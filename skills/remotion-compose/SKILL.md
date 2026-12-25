@@ -39,7 +39,7 @@ echo '{"manifest_path":"../projects/<p>/manifest.json","format":"16:9","out_path
 ```
 
 ## Grey-box pass
-`node scripts/render-manifest.mjs <project> --grey-box` renders the same film at half size with plain boxes
+From the repository root, `node scripts/render-manifest.mjs <project> --grey-box` renders the same film at half size with plain boxes
 instead of pictures and clips. Timing, text, animations and narration are the real ones. Watch it in motion
 before you make or buy the pictures (`skills/animation-moves`, section 2).
 

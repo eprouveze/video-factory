@@ -57,6 +57,9 @@ const wrong = {
   "too many item anchors": [{ tts_script: "one two three", animations: [{ move: "list-wave", anchor: "one", item_anchors: ["one", "two", "three"], props: { items: ["a", "b"] } }] }, /at most 2/],
   "detail outside the picture": [{ animations: [{ move: "circle-mark", props: { image: "a.jpg", image_size: [10, 10], at: { x: 0.9, y: 0, w: 0.4, h: 0.1 } } }] }, /fractions/],
   "picture without its size": [{ animations: [{ move: "circle-mark", props: { image: "a.jpg", at: { x: 0.2, y: 0.2, w: 0.2, h: 0.2 } } }] }, /image_size/],
+  "list that is a sentence": [{ animations: [{ move: "list-wave", props: { items: "abc" } }] }, /props.items must be a list of texts/],
+  "strong word that is not a list": [{ animations: [{ move: "kinetic-caption", props: { text: "time does it", strong: "time" } }] }, /props.strong must be a list of words/],
+  "chart value that is a text": [{ animations: [{ move: "line-draw", props: { points: [{ label: "a", value: "12" }] } }] }, /props.points must be/],
   "start after the end": [{ animations: [text({ at_ms: 9000 })] }, /after the scene ends/],
   "no time to read": [{ animations: [text({ at_ms: 6500 })] }, /reading-time/],
   "captions doubled": [{ tts_script: "time does the work", animations: [{ move: "kinetic-caption", props: { text: "time does the work" } }] }, /same words twice/],
@@ -100,6 +103,24 @@ test("a finished first frame counts as readable from the start", () => {
   assert.deepEqual(found(m), []);
   m.scenes[0].animations[0].at_ms = 200; // now it moves, and the reading time is short
   hits(m, /reading-time/);
+});
+
+test("words that come late get their full reading time", () => {
+  const long = "this last version has twelve words that nobody has seen before now";
+  const stack = (ms) => film({ duration_ms: ms, tts_script: "one two", word_timings: [{ word: "one", start_ms: 0, end_ms: 200 }, { word: "two", start_ms: 10000, end_ms: 10300 }], animations: [{ move: "version-stack", item_anchors: ["one", "two"], props: { versions: [{ label: "A", text: "old" }, { label: "B", text: long }] } }] });
+  hits(stack(13100), /reading-time/);
+  assert.deepEqual(found(stack(17000)), []);
+});
+
+test("the hook needs words within a second, not a picture whose label comes later", () => {
+  const hook = (animation) => {
+    const m = { format: ["16:9"], scenes: [{ id: "a", duration_ms: 9000, visual: stage, captions: "none", animations: [animation] }] };
+    return validate(m).errors.some((e) => e.gate === "hook" && /nothing readable/.test(e.message));
+  };
+  const zoom = { move: "zoom-to-detail", props: { image: "a.svg", image_size: [1920, 1080], at: { x: 0.4, y: 0.4, w: 0.1, h: 0.1 }, label: "Here" } };
+  assert.equal(hook({ ...zoom, at_ms: 200 }), true);
+  assert.equal(hook({ ...zoom, at_ms: 0 }), false, "a finished first frame shows its label");
+  assert.equal(hook(text({ at_ms: 200 })), false);
 });
 
 test("a finished first frame does not hide a still opening", () => {

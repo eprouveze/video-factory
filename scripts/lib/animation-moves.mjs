@@ -55,6 +55,34 @@ export function missingProps(entry, props = {}) {
   if (sets && !sets.some((s) => s.every(has))) missing.push(sets.map((s) => s.join(" + ")).join(", or "));
   return missing;
 }
+const isText = (v) => typeof v === "string" || typeof v === "number";
+const isAbove0 = (v) => Number.isFinite(v) && v > 0;
+const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+const listOf = (ok) => (v) => Array.isArray(v) && v.every(ok);
+const texts = (...keys) => (v) => isObject(v) && keys.every((k) => v[k] === undefined || isText(v[k]));
+const PROP_TYPES = {
+  ...Object.fromEntries(["items", "lines", "steps"].map((k) => [k, [listOf(isText), "a list of texts"]])),
+  versions: [listOf(texts("label", "text", "image")), "a list of { label, text, image }"],
+  comments: [listOf(texts("author", "text")), "a list of { author, text }"],
+  points: [listOf((v) => texts("label")(v) && Number.isFinite(v.value)), "a list of { label, value } with numbers as value"],
+  left: [texts("title", "text", "image"), "{ title, text, image }"],
+  right: [texts("title", "text", "image"), "{ title, text, image }"],
+  focus: [(v) => listOf((n) => Number.isInteger(n) && n > 0)(v) && v.length <= 2, "[first line, last line], counted from 1"],
+  winner: [(v) => ["left", "right"].includes(v), '"left" or "right"'],
+  from: [(v) => ["left", "right", "above", "below"].includes(v), '"left", "right", "above" or "below"'],
+  ...Object.fromEntries(["cps", "max", "max_zoom", "count"].map((k) => [k, [isAbove0, "a number above 0"]])),
+  at: [isObject, "{ x, y, w, h }"],
+  image_size: [(v) => listOf(isAbove0)(v) && v.length === 2, "[width, height]"],
+};
+// Props the drawing code could not use, as messages. `strong` is a line number in one move and a list of words in another.
+export function propErrors(entry, props = {}) {
+  const strong = entry.slug === "kinetic-caption" ? [listOf(isText), "a list of words"] : [(v) => Number.isInteger(v) && v >= 0, "a line number, counted from 0"];
+  return [...knownProps(entry)]
+    .filter((k) => props[k] !== undefined && props[k] !== null)
+    .map((k) => [k, ...(k === "strong" ? strong : (PROP_TYPES[k] ?? [isText, "a text"]))])
+    .filter(([k, ok]) => !ok(props[k]))
+    .map(([k, , want]) => `props.${k} must be ${want}`);
+}
 export const knownProps = (entry) =>
   new Set([...entry.props.required, ...entry.props.optional, ...(entry.props.one_of ?? []).flat()]);
 

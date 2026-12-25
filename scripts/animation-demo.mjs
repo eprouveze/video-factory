@@ -6,7 +6,7 @@
 //          [--manifest-only] [--sheet-only] [--concurrency 4]
 // Writes <dir>/project/manifest.json, <dir>/animation-moves-<format>.mp4 and the contact sheet
 // <dir>/animation-moves-<format>.jpg (two frames per entry, in film order: one moving, one at rest).
-import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -114,10 +114,14 @@ function main() {
   const project = join(dir, "project");
   mkdirSync(project, { recursive: true });
   for (const f of readdirSync(ART).filter((x) => x.endsWith(".svg"))) copyFileSync(join(ART, f), join(project, f));
-  const manifest = demoManifest({ only, format: [o.format] });
   const file = join(project, "manifest.json");
-  writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
-  process.stderr.write(`Wrote ${file}\n`);
+  // the sheet of a film already made needs the times of that film
+  const saved = o["sheet-only"] && existsSync(file);
+  const manifest = saved ? JSON.parse(readFileSync(file, "utf8")) : demoManifest({ only, format: [o.format] });
+  if (!saved) {
+    writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+    process.stderr.write(`Wrote ${file}\n`);
+  }
   if (o["manifest-only"]) return;
   const name = join(dir, `animation-moves-${o.format.replace(":", "x")}`);
   if (!o["sheet-only"]) {
