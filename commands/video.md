@@ -26,6 +26,10 @@ If the film has recurring people or places, also follow "Character Films: Order 
 ## Phase A — Creative (cheap, no paid APIs)
 0. **Story films only:** if the story is not written yet, write it with the owner first: one question at a
    time, their words recorded, then a one-page treatment they approve. No script before that approval.
+0a. **Costs from day one:** `node scripts/cost.mjs init --project <project>`, list every service used, and take the
+   opening balances. Write down each top-up, rental and web-app session in the same turn (`docs/costs.md`).
+0r. **Independent review of an approved story:** other models review the treatment before any script is written.
+   How, and what to do with only one model: `docs/independent-review.md`.
 1. Invoke the **director** and **screenwriter** agents (Task tool) on the project brief.
    They produce the manifest: `intent`, `hook` (must work muted), per-scene `tts_script`
    (exact narration) and `visual_brief` (semantic art direction, never a keyword).
@@ -63,6 +67,7 @@ Run the **producer** agent. Per scene, in this order:
    fixes composition/look (keep the still brief free of camera-motion words), passed as
    `ref_frame` to the clip step. (40%→80%+ first-try.) Check each still against the character
    sheets before its clip (`skills/identity-sheet/SKILL.md`).
+   Before a large paid batch, get the picture review in `docs/independent-review.md`.
 6. **Visual**: `clip` / `image` / `avatar` adapter per `visual.source`, seeded by the brief
    (+ `continuity_refs` from prior scenes). When `visual.shot.move` is set on a `clip` scene,
    `scripts/produce.mjs` resolves the 5-slot camera prompt (`Camera / Movement / Speed / Framing / End`
@@ -97,7 +102,7 @@ Run the **producer** agent. Per scene, in this order:
     and poll/ack batches via `--poll <project>` / `--ack <project> <batch_id>` (automatically emits
     `review`, `quality`, and `approval`/`correction` telemetry events when `telemetry/rules.json` exists).
     When `review.backend` is `v2` in the manifest, use `scripts/review-v2.mjs` instead: `save` (gate label, summary, the owner's words, model), then `push` or `diff`; `comments --json` lists open comments, and the next `save` passes `--resolves <id>`. A `review.private` project pushes only with the owner's recorded approval (`push --owner-approved "<their words>"`); otherwise use the local `diff`. If the `v2` binary is missing, fall back to the review server.
-    Report paths + total cost.
+    Report paths + the full cost (`node scripts/cost.mjs report --project <project>`), with what is still unknown.
 
 Throughout: keep one page that says what is decided now (title, story, what is kept or cut, what is open)
 and update it in the same turn as each decision. Read provider choices from `providers.json`; per-scene

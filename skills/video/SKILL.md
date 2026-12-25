@@ -71,6 +71,17 @@ For any film with recurring people or places, work in this order. Each step is c
 
 ---
 
+## 2c. Four Guides to Read When They Apply
+
+| When | Guide |
+|---|---|
+| **Every project, from day one**: what the video really costs, top-ups, plans and rentals included | [`docs/costs.md`](../../docs/costs.md) (`scripts/cost.mjs`) |
+| A story is approved, or a large paid batch is next: models from other companies look for what we missed | [`docs/independent-review.md`](../../docs/independent-review.md) |
+| Something is slow: a 3D render, or a video model run at home. Own gaming PC first, rented machine last | [`docs/gpu-options.md`](../../docs/gpu-options.md) |
+| A person wants to edit, mix or grade by hand, or hand the film to an editor | [`docs/davinci-resolve.md`](../../docs/davinci-resolve.md) (`scripts/resolve_build.py`) |
+
+---
+
 ## 2b. Quick Narrated Explainer (5-Question Scope Hardening) & Post-Gate Parallel Prep
 
 1. **5-question scope-hardening gate (before authoring `manifest.json`):** For fast topic/URL/codebase explainers (`templates/quick-explainer/`), lock scope in 5 concise questions before spending tokens:

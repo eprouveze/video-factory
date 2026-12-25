@@ -195,8 +195,8 @@
           "path": "providers/clip/blender-colab-blueprint.mjs",
           "tier": "plugin",
           "needs": ["COLAB_OAUTH_REFRESH_TOKEN", "MINIMAX_API_KEY"],
-          "note": "Optional Google Colab Pro+ GPU Blender 3D camera-blueprint pre-pass. Renders a 3D camera-path blueprint MP4 on Colab (free CU pool) and passes it as video_reference (ref_videos) to a downstream clip adapter (default: minimax; never Higgsfield MCP).",
-          "est_note": "Colab GPU blueprint pre-pass uses the pre-paid Colab Pro+ CU pool ($0 incremental). Downstream video-to-video stylization spend is billed by the selected downstream clip adapter (e.g. minimax)."
+          "note": "Optional Google Colab Pro+ GPU Blender 3D camera-blueprint pre-pass. Renders a 3D camera-path blueprint MP4 on Colab (prepaid compute units) and passes it as video_reference (ref_videos) to a downstream clip adapter (default: minimax; never Higgsfield MCP).",
+          "est_note": "Colab GPU blueprint pre-pass uses prepaid Colab compute units: no extra charge while units last, but they are not free. Note them with scripts/cost.mjs. Downstream video-to-video stylization spend is billed by the selected downstream clip adapter (e.g. minimax)."
         }
       }
     },
@@ -296,13 +296,12 @@
           "note": "Pre-arranged looks (cinematic/warm-doc/punchy-social/noir) via ffmpeg filter chains or .cube LUTs. Headless, no DaVinci."
         },
         "davinci": {
-          "path": "providers/finish/davinci.py",
+          "path": "scripts/resolve_build.py",
           "tier": "premium",
           "needs": [
-            "DaVinci Resolve Studio + display/dummy-plug box",
-            "saved PowerGrade per look"
+            "DaVinci Resolve Studio (paid) installed on the machine that runs it"
           ],
-          "note": "DEFERRED (see docs/ROADMAP.md). Scripts the Resolve API to apply a PowerGrade preset + AI ops (Super Scale, Magic Mask, noise, HDR) to ONE clean master on a dedicated grading box. Semi-automated, NOT headless/cloud; runs under a watchdog (modal-dialog risk)."
+          "note": "Not a produce.mjs adapter: run scripts/resolve_build.py by hand (or Resolve's own MCP server) to build, check, grade, render and export a timeline without clicking. Guide: docs/davinci-resolve.md."
         }
       }
     }

@@ -30,7 +30,8 @@ with no picture at all.
   what it costs, how it ends, and what the picture shows that the song does not say) and work
   it out with the owner. No lyric is drafted before the owner has approved the story.
 - **GATE 0r (independent review of the approved story):** before any lyric, have several
-  models from different families review the approved treatment: story strength (score and the
+  models from different families review the approved treatment (how, and what to do with only
+  one model: `docs/independent-review.md`): story strength (score and the
   biggest fix), fit to a song, fit to video (shot count, what is over-stuffed, the must-have
   shots), hook quality with alternatives, what the viewer learns, alternative ideas, anything
   else. Give the reviewers the story only, never lyrics or draft lines: they pull the review
@@ -212,7 +213,8 @@ with no picture at all.
     for model, resolution, source IDs, maximum attempts and dollar cap. Reserve the
     worst authorized call before dispatch. Reject unknown price or exceeded balance.
     Pilot one action within a three-cut sequence and one high-risk transition before
-    releasing the rest. Reuse accepted pilots. If either fails, stop related jobs and
+    releasing the rest. Before the full batch, get the picture review in
+    `docs/independent-review.md`. Record the spend (`docs/costs.md`). Reuse accepted pilots. If either fails, stop related jobs and
     change technique or simplify before asking for further spend.
 
 11. For each source:

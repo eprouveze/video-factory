@@ -189,6 +189,9 @@ summary prints `QUALITY TAP: skipped >30%, retire per rule`.
 
 ## Money, yield and the take record
 
+This section covers the takes only. The full cost of a video, with top-ups, plans, rentals and the producer's
+ledger, is `scripts/cost.mjs`: see [costs.md](costs.md).
+
 Subscription harnesses are reported in tokens only. Paid spend is the sum over the take
 records, grouped by `provider` and `model`: the `billed_usd` the provider returned when the
 record has it, else `cost_estimate_usd`; a take with neither is counted, not priced. No price

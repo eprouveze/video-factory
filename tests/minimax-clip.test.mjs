@@ -163,6 +163,12 @@ test("minimax cost comes from billed seconds and the price table", () => {
   assert.equal(costUsd(t("MiniMax-H3-Lite", "768P", 10)), 0.4);
   assert.equal(costUsd({ model: "MiniMax-H3", resolution: "768P" }), undefined);
   assert.equal(costUsd(t("Other", "768P", 5)), undefined);
+  const u = (model, resolution, usage, opts) => costUsd({ model, resolution, usage }, opts);
+  // a 2K regeneration has its own price, for the source seconds too
+  assert.equal(u("MiniMax-H3", "2K", { total_seconds: 5, input_seconds: 0 }, { regeneration: true }), 0.25);
+  assert.equal(u("MiniMax-H3", "2K", { total_seconds: 10, input_seconds: 5 }, { regeneration: true }), 0.5);
+  assert.equal(u("MiniMax-H3", "768P", { total_seconds: 5, input_image_count: 7 }), 0.48);
+  assert.equal(u("MiniMax-H3-Max", "768P", { total_seconds: 10, input_seconds: 5 }), 1.115);
 });
 
 function png(w, h) {

@@ -46,6 +46,15 @@ const PRICE_PER_SECOND = {
   "MiniMax-H3-Lite": { "768P": 0.04, "480P": 0.025 },
   "MiniMax-H3-Max": { "768P": 0.08, "480P": 0.05 },
 };
+// List prices read 2026-12-25: https://platform.minimax.io/docs/pricing/overview
+const REGENERATION_PER_SECOND = 0.05; // input and output seconds alike
+const MAX_INPUT_PER_SECOND = { "768P": 0.143, "480P": 0.0553 }; // H3-Max bills reference video at another rate
+const EXTRA_IMAGE = {
+  "MiniMax-H3": [5, 0.04],
+  "MiniMax-H3-Highspeed": [5, 0.03],
+  "MiniMax-H3-Lite": [5, 0.02],
+  "MiniMax-H3-Max": [2, 0.074],
+};
 
 export const REF_IMAGE_RATIO = [0.4, 2.5];
 export const MAX_REF_IMAGE_SIDE = 5760;
@@ -425,11 +434,19 @@ export function resultUrl(task) {
   return task?.content?.url || null;
 }
 
-export function costUsd(task) {
-  const price = PRICE_PER_SECOND[task?.model]?.[task?.resolution];
+export function costUsd(task, { regeneration = false } = {}) {
+  const price = regeneration
+    ? REGENERATION_PER_SECOND
+    : PRICE_PER_SECOND[task?.model]?.[task?.resolution];
   const seconds = task?.usage?.total_seconds;
   if (price === undefined || !Number.isFinite(seconds)) return undefined;
-  return Math.round(price * seconds * 1e6) / 1e6;
+  const input = task.usage.input_seconds ?? 0;
+  const inputPrice =
+    !regeneration && task.model === "MiniMax-H3-Max" ? MAX_INPUT_PER_SECOND[task.resolution] : price;
+  const [free, perImage] = EXTRA_IMAGE[task.model] ?? [Infinity, 0];
+  const extra = Math.max(0, (task.usage.input_image_count ?? 0) - free);
+  const usd = price * (seconds - input) + inputPrice * input + (extra ? extra * (regeneration ? 0.025 : perImage) : 0);
+  return Math.round(usd * 1e6) / 1e6;
 }
 
 async function main() {
@@ -539,7 +556,9 @@ async function main() {
   } catch {}
 
   const result = { clip_path: out, duration_ms, task_id: String(taskId) };
-  const cost_usd = costUsd(task);
+  const cost_usd = costUsd(task, {
+    regeneration: Boolean(req.source_task_id || req.base_video),
+  });
   if (cost_usd !== undefined) result.cost_usd = cost_usd;
   process.stdout.write(JSON.stringify(result) + "\n");
 }
