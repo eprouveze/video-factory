@@ -24,6 +24,19 @@ test("a word recognition missed still gets a place, in order", () => {
   for (let i = 1; i < 4; i++) assert.ok(got[i].start_ms >= got[i - 1].start_ms && got[i].end_ms >= got[i].start_ms);
 });
 
+test("words dropped at the start, middle or end get time on screen, in order", () => {
+  const flush = (text) => text.split(" ").map((word, i) => ({ word, start_ms: i * 100, end_ms: i * 100 + 100 }));
+  for (const spoken of ["one two three", "three four five six", "one two five six", "four"]) {
+    const got = alignTurnDisplayWords("one two three four five six", flush(spoken));
+    assert.equal(got.map((w) => w.word).join(" "), "one two three four five six");
+    got.forEach((w, i) => {
+      assert.ok(w.end_ms > w.start_ms, `${spoken}: ${JSON.stringify(got)}`);
+      if (i) assert.ok(w.start_ms >= got[i - 1].end_ms);
+    });
+    assert.equal(got.at(-1).end_ms, spoken.split(" ").length * 100);
+  }
+});
+
 test("cues keep every script word, fit the width, and never overlap", () => {
   const text = "The first ferry left the harbour at dawn. Zoë stayed behind to fix the radio; Ana took the long road up to the lighthouse.";
   const cues = buildScriptCues([{ start: 1, end: 9, text }, { start: 9.1, end: 10, text: "Next." }], { gapLabel: "[music]", durationMs: 20000 });
@@ -56,6 +69,7 @@ test("yt_upload refuses a film without captions before any network call", () => 
   const bare = run();
   assert.equal(bare.status, 2);
   assert.match(bare.stderr, /no caption file/);
+  assert.match(run("--srt", join(dir, "none.srt")).stderr, /missing or empty/);
   // with a reason it goes on to the next check (credentials), so the gate is what stopped it
   assert.match(run("--no-captions", "no speech").stderr, /YOUTUBE_OAUTH_CLIENT_JSON_FILE is not set/);
 });

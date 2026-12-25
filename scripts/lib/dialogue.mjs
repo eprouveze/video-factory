@@ -282,6 +282,19 @@ export function alignTurnDisplayWords(displayText, heardTimings) {
     else j++;
   }
   spread(gi, n, gj, m);
+  // A word recognition dropped with no pause to sit in shares the time of the word next to it.
+  for (let k = 0; k < n; k++) {
+    if (out[k].end_ms > out[k].start_ms) continue;
+    let last = k;
+    while (last + 1 < n && out[last + 1].end_ms <= out[last + 1].start_ms) last++;
+    const from = k > 0 ? k - 1 : 0;
+    const to = k > 0 ? last : Math.min(n - 1, last + 1);
+    const t0 = out[from].start_ms;
+    const step = (out[to].end_ms - t0) / (to - from + 1);
+    for (let q = from; q <= to; q++)
+      out[q] = { ...out[q], start_ms: Math.round(t0 + (q - from) * step), end_ms: Math.round(t0 + (q - from + 1) * step) };
+    k = to;
+  }
   return out;
 }
 
