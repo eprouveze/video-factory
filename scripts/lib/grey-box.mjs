@@ -37,7 +37,8 @@ export function greyBoxAnimation(anim, put) {
   const seen = new Map(animationAssets(anim).map((p) => [p, null]));
   if (!seen.size) return anim;
   const size = anim.props.image_size;
-  for (const p of seen.keys()) seen.set(p, put(file(p), Array.isArray(size) && p === anim.props.image ? { size } : {}));
+  const sized = Array.isArray(size) && size.length === 2 && size.every((v) => Number.isFinite(v) && v > 0);
+  for (const p of seen.keys()) seen.set(p, put(file(p), sized && p === anim.props.image ? { size } : {}));
   const swap = (v, k) =>
     Array.isArray(v) ? v.map((x) => swap(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, swap(x, kk)])) : /image$/.test(k ?? "") && seen.has(v) ? seen.get(v) : v;
   return { ...anim, props: swap(anim.props) };

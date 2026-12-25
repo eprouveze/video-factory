@@ -386,5 +386,10 @@ look at the frames. A move that you cannot show does not go in the catalogue.
 - **Highlight plus underline plus circle** in one sentence. Choose one mark.
 - **Motion on the word before the word.** If the arrow lands early, the viewer looks for what they have not
   been told yet. Use `anchor`, not a guess in milliseconds.
+- **A still, plain stage.** `scripts/review-video.mjs` marks every stretch over 2.5 s in which nothing moves,
+  and a text that rests long enough to be read on an empty background is exactly that. Do not wiggle the text
+  to please the check. Put a picture with a slow camera move behind it, let `item_anchors` bring the items in
+  with the voice, or cut to the next scene once the reading time is over. Where the still is deliberate (an
+  end card, a line to think about), keep it and say so in the review.
 - **Count-up on a small number.** "3 reasons" does not roll.
 - **Invented comments** in `comment-cards`. Quote real ones, word for word, or use another move.

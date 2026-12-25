@@ -309,7 +309,8 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     const marks = [
       0,
       ...(s.graphics ?? []).map((g) => anchorMs(s, g)),
-      ...animated.flatMap((a) => [a.at, a.at + a.settle, ...(a.cues ?? []).filter(Number.isFinite).map((c) => a.at + c)]).filter((t) => t < sceneMs(s)),
+      // a finished first frame has no beats of its own
+      ...animated.filter((a) => !a.poster).flatMap((a) => [a.at, a.at + a.settle, ...(a.cues ?? []).filter(Number.isFinite).map((c) => a.at + c)]).filter((t) => t < sceneMs(s)),
       sceneMs(s),
     ].sort((a, b) => a - b);
     const gap = Math.max(...marks.slice(1).map((t, i) => t - marks[i]));

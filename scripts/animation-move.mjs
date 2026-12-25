@@ -13,6 +13,7 @@ import { EASINGS, motionFrames } from "./lib/motion.mjs";
 import {
   ROOT, knownProps, listAnimations, loadCatalogue, manifestRecipe, missingProps, pythonRecipe, remotionRecipe, requireAnimation,
 } from "./lib/animation-moves.mjs";
+import { REGIONS } from "./lib/animation-draw.mjs";
 import { buildAnimationPage } from "./lib/animation-html.mjs";
 import { greyBoxAnimation, greyBoxDataUri } from "./lib/grey-box.mjs";
 
@@ -82,11 +83,13 @@ export function build(o) {
     }
   }
   if (o.easing !== undefined && !EASINGS[o.easing]) throw new Error(`--easing must be one of ${Object.keys(EASINGS).join(", ")}`);
+  if (o.region !== undefined && !REGIONS.includes(o.region)) throw new Error(`--region must be one of ${REGIONS.join(", ")}`);
   const exit = o.exit ? requireAnimation(o.exit) : null;
   if (exit && exit.recipe.kind !== "exit") throw new Error(`"${exit.slug}" is not an exit`);
   if (exit && o.hold === undefined) throw new Error("--exit needs --hold <ms>: how long the drawing stays before it leaves");
   const fps = number(o.fps, "fps") ?? 30;
   if (!fps) throw new Error("--fps must be above 0");
+  for (const k of ["duration", "hold"]) if (number(o[k], k) === 0) throw new Error(`--${k} must be above 0`);
   const opts = {
     props, fps, anchor: o.anchor, easing: o.easing, region: o.region, exit: exit?.slug,
     atMs: number(o.at, "at"), durationMs: number(o.duration, "duration"), holdMs: number(o.hold, "hold"),

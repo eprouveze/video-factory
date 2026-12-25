@@ -76,7 +76,7 @@ export function sheetTimes(manifest) {
     const entry = bySlug(s.id);
     let mid = 0.35 * s.duration_ms;
     let rest = 0.9 * s.duration_ms;
-    if (s.transition_in) mid = bySlug(s.transition_in.move).duration_ms * 0.5;
+    if (s.transition_in) mid = (s.transition_in.duration_ms ?? bySlug(s.transition_in.move).duration_ms) * 0.5;
     else if (s.graphics) mid = 220;
     else if (a) {
       const item = scheduleAnimation(s, a, bySlug);

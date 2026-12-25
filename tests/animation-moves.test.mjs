@@ -216,6 +216,58 @@ test("the HTML page draws the same tree as the compositor, at any second and in 
   }
 });
 
+test("the HTML page starts each move on the compositor's frame, and lasts until the last one has left", () => {
+  const anim = { move: "scale-settle", at_ms: 1010, props: { text: "Goal" }, hold_ms: 6000, exit: "lift-out" };
+  const page = runPage(buildAnimationPage([anim]));
+  page.window.VFMotion.seek(29 / 30);
+  assert.equal(page.tree().length, 0);
+  page.window.VFMotion.seek(1); // 1010 ms is frame 30 at 30 fps
+  assert.equal(page.tree().length, 1);
+  assert.ok(page.window.VFMotion.duration * 1000 >= 1010 + 6000 + bySlug("lift-out").duration_ms);
+  const said = { tts_script: "one two three four five six seven eight nine ten" };
+  const spoken = runPage(buildAnimationPage([{ move: "scale-settle", anchor: "ten", props: { text: "Goal" } }], { scene: said }));
+  assert.ok(spoken.window.VFMotion.duration < 10, "a narration without times is estimated from its words");
+  assert.throws(() => buildAnimationPage([anim], { width: '1"><script>' }), /numbers above 0/);
+});
+
+test("a caption said twice follows the time it is placed on", () => {
+  const scene = { duration_ms: 8000, tts_script: "time does it and then again time does it" };
+  const at = (over) => scheduleAnimation(scene, { move: "kinetic-caption", props: { text: "time does it" }, ...over }, bySlug);
+  assert.equal(at({}).at, 0);
+  for (const it of [at({ anchor: "time", occurrence: 2 }), at({ at_ms: 5000 })]) {
+    assert.ok(it.words[2] > it.words[1] && it.words[1] > 0, JSON.stringify(it.words));
+  }
+  assert.equal(at({ at_ms: 7900 }).words, undefined, "said before it shows: an even pace");
+});
+
+test("early beats: the cursor is there by the tap, and no arrow leaves before its first box", () => {
+  const cursor = (cue, t) => {
+    const it = item("cursor-tap");
+    return /<path d="(M [\d.]+ [\d.]+)/.exec(toHtml(frameTree(it.spec, t, { ...FRAMES[0], cues: [cue] })))[1];
+  };
+  assert.equal(cursor(200, 200), cursor(200, 3000));
+  const chain = scheduleAnimation({ duration_ms: 8000 }, { move: "step-chain", duration_ms: 1000, props: { steps: ["a", "b"] } }, bySlug);
+  const dash = (t) => Number(/stroke-dashoffset:([\d.]+)/.exec(toHtml(frameTree(chain.spec, t, { ...FRAMES[0], cues: [500, 600] })))[1]);
+  assert.equal(dash(490), 1);
+  assert.ok(dash(900) < 1);
+});
+
+test("a label stays in the safe zone when its detail does not", () => {
+  const tall = { width: 1080, height: 1920, brand: {} };
+  const safe = stageBox(1080, 1920);
+  for (const y of [0, 0.96]) {
+    const props = { image: "a.svg", image_size: [1080, 1920], at: { x: 0.4, y, w: 0.2, h: 0.03 }, label: "Here" };
+    const it = scheduleAnimation({ duration_ms: 5000 }, { move: "circle-mark", props }, bySlug);
+    const top = Number(/top:([\d.]+)px;[^"]*">Here</.exec(toHtml(frameTree(it.spec, 3000, tall)))[1]);
+    assert.ok(top >= safe.y && top < safe.y + safe.h, `label at ${top}`);
+  }
+});
+
+test("nothing on screen is empty text, and a colour without # is not a colour", () => {
+  assert.equal(toHtml(null) + treeText(null), "");
+  assert.equal(themeOf({ palette: ["112233", "ff0000"] }).accent, "#ffd24a");
+});
+
 test("the HTML page answers hf-seek and gives a paused timeline to HyperFrames", () => {
   const anim = { move: "rise-in", props: bySlug("rise-in").example.props };
   const calls = [];
@@ -257,6 +309,8 @@ test("CLI: wrong input ends with a clear message and a non-zero exit", () => {
   assert.match(bad("build", "--move", "rise-in", "--props", "{oops"), /not valid JSON/);
   assert.match(bad("build", "--move", "rise-in", "--exit", "lift-out"), /--hold/);
   assert.match(bad("build", "--move", "rise-in", "--grey-box"), /--target html/);
+  assert.match(bad("build", "--move", "rise-in", "--region", "top"), /--region must be one of/);
+  assert.match(bad("build", "--move", "rise-in", "--duration", "0"), /--duration must be above 0/);
   assert.match(bad("list", "--category", "Magic"), /No category/);
 });
 

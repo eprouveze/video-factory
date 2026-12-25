@@ -32,6 +32,7 @@ const esc = (s) =>
 export const cssText = (style) =>
   Object.entries(style).map(([k, v]) => `${kebab(k)}:${v}`).join(";");
 export function toHtml(n) {
+  if (n === null || n === undefined) return ""; // not on screen
   if (typeof n !== "object") return esc(n);
   const attrs = Object.entries(n.attrs).map(([k, v]) => ` ${k}="${esc(v)}"`).join("");
   const style = Object.keys(n.style).length ? ` style="${esc(cssText(n.style))}"` : "";
@@ -40,11 +41,11 @@ export function toHtml(n) {
 }
 // Every piece of text the tree shows, for tests and reading-time checks.
 export const treeText = (n) =>
-  typeof n !== "object" ? String(n) : n.children.map(treeText).join(n.tag === "div" ? " " : "");
+  n === null || n === undefined ? "" : typeof n !== "object" ? String(n) : n.children.map(treeText).join(n.tag === "div" ? " " : "");
 
 // ── colour ───────────────────────────────────────────────────────────────────────────
 const rgb = (hex) => {
-  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex ?? "").trim());
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex ?? "").trim());
   if (!m) return null;
   const s = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1];
   return [0, 2, 4].map((i) => parseInt(s.slice(i, i + 2), 16));
@@ -151,7 +152,8 @@ function besideBox(text, box, c, k) {
   const w = Math.min(safe.w, String(text).length * size * 0.66 + size * 1.6);
   const x = Math.max(safe.x, Math.min(safe.x + safe.w - w, box.x + box.w / 2 - w / 2));
   const below = box.y + box.h + size * 3 < safe.y + safe.h;
-  const y = below ? box.y + box.h + size * 0.9 : Math.max(safe.y, box.y - size * 2.9);
+  const high = size * 1.9;
+  const y = Math.max(safe.y, Math.min(safe.y + safe.h - high, below ? box.y + box.h + size * 0.9 : box.y - size * 2.9));
   return div(
     { position: "absolute", left: px(x), top: px(y), width: px(w), boxSizing: "border-box", padding: `${px(size * 0.35)} ${px(size * 0.7)}`, background: c.accent, color: onAccent(c), fontSize: px(size), fontWeight: 800, lineHeight: 1.2, textAlign: "center", borderRadius: px(size * 0.25), opacity: k },
     text,
@@ -656,7 +658,7 @@ export const MOVES = {
           const x = down ? (c.w - w) / 2 : i * (w + link);
           const y = (c.h - total) / 2 + (down ? i * (h + link) : 0);
           // the arrow into step i finishes as step i arrives: the link is the cause
-          const a = i ? progress(t, at[i] - c.dur * 0.6, c.dur * 0.8, "in-out-cubic") : 0;
+          const a = i ? progress(t, Math.max(at[i - 1], at[i] - c.dur * 0.6), c.dur * 0.8, "in-out-cubic") : 0;
           const now = i === steps.length - 1 ? k : k * (1 - progress(t, at[i + 1], c.dur));
           const [sx, sy, dx, dy] = down ? [c.w / 2, y - link + c.u * 0.2, 0, link - c.u * 0.4] : [x - link + c.u * 0.2, c.h / 2, link - c.u * 0.4, 0];
           const hd = c.u * 0.5;
@@ -760,7 +762,7 @@ export const MOVES = {
       const bw = Math.min(w * 0.7, Math.max(String(p.button).length, String(p.result ?? "").length) * c.u * 0.85 + c.u * 3);
       const bh = c.u * 3;
       const target = [x0 + w / 2 + bw * 0.4, y0 + h * 0.58 + bh * 0.62];
-      const k = progress(t, Math.max(0, tap - c.dur), c.dur, c.easing);
+      const k = progress(t, Math.max(0, tap - c.dur), Math.min(c.dur, tap), c.easing); // there by the tap, however early
       const press = progress(t, tap, 90) * (1 - progress(t, tap + 90, 160));
       const ring = progress(t, tap, 450);
       const done = progress(t, tap + 120, 220);

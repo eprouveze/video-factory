@@ -3,6 +3,7 @@
 // project, and shows the same picture as the Remotion compositor at the same time.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tokens } from "./anchors.mjs";
 import { ROOT, bySlug } from "./animation-moves.mjs";
 import { scheduleAnimation } from "./animation-schedule.mjs";
 
@@ -45,13 +46,20 @@ function patch(parent, tree, i, svg) {
 // anims: manifest-style entries ({ move, props, at_ms, hold_ms, exit, region ... }).
 // scene: optional { tts_script, word_timings, duration_ms } so anchors resolve to spoken words.
 export function buildAnimationPage(anims, { width = 1920, height = 1080, fps = 30, brand = {}, durationMs, title = "animation", scene = {}, assetBase = "" } = {}) {
+  if (![width, height, fps].every((v) => Number.isFinite(v) && v > 0)) throw new Error("width, height and fps must be numbers above 0");
   const frame = { width, height, brand };
-  const base = { ...scene, duration_ms: scene.duration_ms ?? durationMs ?? 600000, animations: anims };
+  const given = durationMs ?? scene.duration_ms;
+  // no length given: a narration lasts about 375 ms a word, and a page without one has no limit
+  const spoken = tokens(scene.tts_script).length * 375;
+  const base = { ...scene, duration_ms: scene.duration_ms ?? durationMs ?? (spoken || 600000), animations: anims };
   const items = anims.map((a) => {
     const s = scheduleAnimation(base, a, bySlug, { frame });
-    return { spec: s.spec, at: s.at, cues: s.cues, words: s.words, settle: s.settle, hold: bySlug(a.move).min_hold_ms };
+    // a drawing with its own hold_ms stays that long, then leaves
+    const rest = s.settle + Math.max(1500, bySlug(a.move).min_hold_ms);
+    const lasts = s.spec.hold === null ? rest : s.spec.hold + (s.spec.exit?.dur ?? 0);
+    return { spec: s.spec, at: s.at, cues: s.cues, words: s.words, until: s.at + lasts };
   });
-  const total = durationMs ?? scene.duration_ms ?? Math.ceil(Math.max(1000, ...items.map((i) => i.at + i.settle + Math.max(1500, i.hold))) / 100) * 100;
+  const total = given ?? Math.ceil(Math.max(1000, spoken, ...items.map((i) => i.until)) / 100) * 100;
   const data = JSON.stringify({ items, frame, fps, duration: total / 1000, assetBase }).replace(/</g, "\\u003c");
   const bg = /^#[0-9a-f]{3,8}$/i.test(brand.palette?.[0] ?? "") ? brand.palette[0] : "#0b0b0f";
   const name = String(title).replace(/[&<>"]/g, "");
@@ -79,12 +87,12 @@ ${patch.toString()}
 var data = ${data};
 data.frame.asset = function (p) { return /^(https?:|data:|file:|\\/)/.test(p) ? p : data.assetBase + p; };
 var stage = document.getElementById("vf-motion");
-// Snap to the frame grid, so a preview and a render of the same second agree.
+// Snap to the frame grid, the start of each move too, exactly as the compositor does.
 function seek(seconds) {
-  var ms = (Math.round(Math.max(0, Math.min(data.duration, seconds)) * data.fps) / data.fps) * 1000;
+  var frame = Math.round(Math.max(0, Math.min(data.duration, seconds)) * data.fps);
   var trees = data.items.map(function (it) {
     var f = Object.assign({}, data.frame, { cues: it.cues, words: it.words });
-    return frameTree(it.spec, ms - it.at, f);
+    return frameTree(it.spec, ((frame - Math.round((it.at / 1000) * data.fps)) / data.fps) * 1000, f);
   }).filter(Boolean);
   trees.forEach(function (tree, i) { patch(stage, tree, i, false); });
   while (stage.childNodes.length > trees.length) stage.removeChild(stage.lastChild);

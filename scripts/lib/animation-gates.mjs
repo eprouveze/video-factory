@@ -34,6 +34,8 @@ function shapeErrors(scene, a, entry) {
   if (p.mark !== undefined && p.text !== undefined && !splitMark(p.text, p.mark)) out.push(`mark "${p.mark}" is not in its text "${p.text}"`);
   if (a.easing !== undefined && !Object.hasOwn(EASINGS, a.easing)) out.push(`unknown easing "${a.easing}" (one of ${Object.keys(EASINGS).join(", ")})`);
   if (a.region !== undefined && !REGIONS.includes(a.region)) out.push(`unknown region "${a.region}" (one of ${REGIONS.join(", ")})`);
+  for (const [k, list] of Object.entries({ cue: ["start", "land"], role: ["lead", "support"] }))
+    if (a[k] !== undefined && !list.includes(a[k])) out.push(`unknown ${k} "${a[k]}" (${list.join(" or ")})`);
   for (const k of ["at_ms", "hold_ms", "duration_ms"])
     if (a[k] !== undefined && !(Number.isFinite(a[k]) && (k === "at_ms" ? a[k] >= 0 : a[k] > 0))) out.push(`invalid ${k}=${String(a[k])}`);
   if (a.exit !== undefined) {
@@ -53,7 +55,7 @@ function shapeErrors(scene, a, entry) {
   if (p.at !== undefined) {
     const ok = p.at && ["x", "y", "w", "h"].every((k) => Number.isFinite(p.at[k]) && p.at[k] >= 0 && p.at[k] <= 1) && p.at.w > 0 && p.at.h > 0 && p.at.x + p.at.w <= 1.001 && p.at.y + p.at.h <= 1.001;
     if (!ok) out.push("props.at must be { x, y, w, h } as fractions (0 to 1) of the picture");
-    if (p.image && !(Array.isArray(p.image_size) && p.image_size.length === 2 && p.image_size.every((v) => v > 0)))
+    if (p.image && !(Array.isArray(p.image_size) && p.image_size.length === 2 && p.image_size.every((v) => Number.isFinite(v) && v > 0)))
       out.push("needs image_size [width, height] next to image, or the mark lands beside the detail when the crop changes");
   }
   return out;

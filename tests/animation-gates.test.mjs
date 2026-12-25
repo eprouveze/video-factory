@@ -48,6 +48,8 @@ const wrong = {
   "unknown easing": [{ animations: [text({ easing: "bounce" })] }, /unknown easing "bounce"/],
   "easing named like an object method": [{ animations: [text({ easing: "toString" })] }, /unknown easing/],
   "unknown region": [{ animations: [text({ region: "top" })] }, /unknown region/],
+  "unknown cue": [{ animations: [text({ cue: "end" })] }, /unknown cue "end"/],
+  "unknown role": [{ animations: [text({ role: "background" })] }, /unknown role "background"/],
   "negative start": [{ animations: [text({ at_ms: -5 })] }, /invalid at_ms/],
   "exit without hold_ms": [{ animations: [text({ exit: "lift-out" })] }, /needs hold_ms/],
   "anchor that nobody says": [{ tts_script: "one two three", animations: [text({ at_ms: undefined, anchor: "four" })] }, /never says/],
@@ -98,6 +100,18 @@ test("a finished first frame counts as readable from the start", () => {
   assert.deepEqual(found(m), []);
   m.scenes[0].animations[0].at_ms = 200; // now it moves, and the reading time is short
   hits(m, /reading-time/);
+});
+
+test("a finished first frame does not hide a still opening", () => {
+  const list = { move: "list-wave", at_ms: 0, props: { items: ["Flour", "Water", "Salt", "Time"] }, duration_ms: 2500 };
+  const still = (at_ms) => {
+    const m = film({});
+    m.scenes[0] = { id: "s0", duration_ms: 7000, visual: stage, animations: [{ ...list, at_ms }] };
+    const r = validate({ ...m, scenes: [m.scenes[0]] });
+    return [...r.errors, ...r.warnings].some((x) => x.scene === "s0" && /nothing new|static|still/i.test(x.message));
+  };
+  assert.equal(still(0), true);
+  assert.equal(still(200), false);
 });
 
 test("transitions do not move a cut or change the film length", () => {

@@ -32,12 +32,17 @@ export function itemAnchorIndexes(scene, anim) {
   });
 }
 
-// Start of every word of a kinetic caption, when its text is said word for word in the scene.
-function spokenWords(scene, text) {
+// Start of every word of a kinetic caption, when its text is said word for word in the scene. A
+// phrase said more than once: the first time that is not over yet when the caption starts.
+function spokenWords(scene, text, start) {
   const shown = String(text ?? "").split(/\s+/).filter(Boolean);
-  const from = anchorIndex(scene.tts_script, text);
-  if (from < 0 || tokens(text).length !== shown.length) return null;
-  return shown.map((_, i) => wordMs(scene, from + i));
+  if (!shown.length || tokens(text).length !== shown.length) return null;
+  for (let k = 1; ; k++) {
+    const from = anchorIndex(scene.tts_script, text, k);
+    if (from < 0) return null;
+    const words = shown.map((_, i) => wordMs(scene, from + i));
+    if (words[words.length - 1] >= start) return words;
+  }
 }
 
 // -> { anim, spec, at, moves, end, settle, cues, words, poster }. Times in ms: `at`, `moves` (first
@@ -45,8 +50,9 @@ function spokenWords(scene, text) {
 export function scheduleAnimation(scene, anim, find, { isFirstScene = false, frame = { width: 1920, height: 1080 } } = {}) {
   const entry = find(anim.move);
   const spec = resolveSpec(anim, find);
-  const said = anim.move === "kinetic-caption" ? spokenWords(scene, anim.props?.text) : null;
-  const word = anim.anchor ? anchorMs(scene, anim) : (anim.at_ms ?? said?.[0] ?? 0);
+  const given = anim.anchor ? anchorMs(scene, anim) : anim.at_ms;
+  const said = anim.move === "kinetic-caption" ? spokenWords(scene, anim.props?.text, given ?? 0) : null;
+  const word = given ?? said?.[0] ?? 0;
   const items = itemAnchorIndexes(scene, anim).map((i) => (i !== null && i >= 0 ? wordMs(scene, i) : null));
   const settleWith = (cues, words) => settleOf(spec, { ...frame, cues, words });
   const land = (anim.cue ?? entry.cue) === "land" && !!anim.anchor;
