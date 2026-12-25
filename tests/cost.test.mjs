@@ -112,6 +112,29 @@ test("a top-up of credits with no known price gives no figure instead of a wrong
   assert.equal(analyse(project).balances[0].used, null);
 });
 
+test("one job written by hand twice counts once, and credits are compared in credits", () => {
+  const project = fresh();
+  for (let i = 0; i < 2; i++) commands.add({ project, provider: "p", what: "job", usd: 0.4, basis: "computed", "request-id": "j" });
+  assert.equal(analyse(project).used_by_this_video.usd, 0.4);
+  commands.balance({ project, provider: "q", value: 100, unit: "credits", at: at(1) });
+  commands.add({ project, provider: "q", what: "before is outside", plan: "Q", quantity: 500, unit: "credits", at: "2025-12-31T00:00:00Z" });
+  commands.add({ project, provider: "q", what: "clip", plan: "Q", quantity: 10, unit: "credits", at: at(2) });
+  commands.balance({ project, provider: "q", value: 50, unit: "credits", at: at(3) });
+  assert.match(analyse(project).problems.join("\n"), /q: the balance fell by 50 credits but the rows add up to 10 credits/);
+});
+
+test("take folders named in telemetry rules are read", () => {
+  const project = fresh();
+  mkdirSync(join(project, "telemetry"));
+  writeFileSync(join(project, "telemetry", "rules.json"), JSON.stringify({ takes_dirs: ["other"] }));
+  mkdirSync(join(project, "clips"));
+  writeFileSync(join(project, "prompt.txt"), "p");
+  const r = spawnSync("node", [resolve("scripts/take-record.mjs"), "write", "--dir", join(project, "other"), "--shot", "s1", "--provider", "p",
+    "--model", "m", "--resolution", "768P", "--duration", "5", "--prompt-file", join(project, "prompt.txt"), "--cost", "0.4"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(analyse(project).used_by_this_video.usd, 0.4);
+});
+
 test("a failed call is not priced from its estimate, but it is shown", () => {
   const project = fresh();
   writeFileSync(join(project, "ledger.jsonl"), JSON.stringify({ capability: "clip", provider: "p", est_usd: 4, real_usd: null, status: "failed" }) + "\n");

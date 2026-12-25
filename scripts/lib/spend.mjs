@@ -56,7 +56,7 @@ export function makeSpend({ projDir, manifest, registry }) {
           provider,
           scene,
           seconds: +seconds.toFixed(2),
-          est_usd: est,
+          est_usd: typeof res?.est_usd === "number" ? res.est_usd : est,
           real_usd: typeof res?.cost_usd === "number" ? res.cost_usd : null,
           ...(res?.cost_basis ? { cost_basis: res.cost_basis } : {}),
           ...(res?.task_id ? { request_id: res.task_id } : {}),

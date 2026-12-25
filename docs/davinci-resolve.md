@@ -68,14 +68,15 @@ and `out` is the first frame that is *not* used. Use `"track": 2` for a title or
 ```bash
 python3 scripts/resolve_build.py validate resolve.json      # no Resolve needed: gaps, overlaps, missing files
 python3 scripts/resolve_build.py build    resolve.json --comments comments.json
-python3 scripts/resolve_build.py check    resolve.json      # reads the timeline back and compares every clip
+python3 scripts/resolve_build.py check    resolve.json      # place, length and file name of every clip
 python3 scripts/resolve_build.py export   resolve.json --out film.otio   # or .fcpxml .edl .drt
 python3 scripts/resolve_build.py render   resolve.json --out output --name my-film-v3
 ```
 
 - `build` always makes a **new** project. It refuses a name that exists, so it cannot destroy an edit. Put the version
   in the name.
-- `--comments` takes the output of `node scripts/review-v2.mjs comments --json`. Each comment becomes a red marker with
+- `check` does not see which part of a source clip was used, or a sound file swapped under the same name. Look at the render for that.
+- `--comments` takes the output of `node scripts/review-v2.mjs comments <project> --json > comments.json`. Each comment becomes a red marker with
   its words. Pass the same file to `check`, or it does not check those markers.
 - Every sound is a separate, named track. Give it the separate files, never only the finished mix.
 - `render` uses one of Resolve's quick-export presets (default `H.264 Master`). A wrong name prints the list. It never uploads.

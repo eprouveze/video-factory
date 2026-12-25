@@ -2,7 +2,7 @@
 """Build, check and render a film in DaVinci Resolve Studio from a cut list, without clicking.
 
   resolve_build.py build  SPEC.json [--comments comments.json]   new project: picture, one track per sound, grades, markers
-  resolve_build.py check  SPEC.json                              read the timeline back and compare it with SPEC
+  resolve_build.py check  SPEC.json                              compare the place, length and file name of every clip with SPEC
   resolve_build.py render SPEC.json --out DIR --name NAME [--preset "H.264 Master"]
   resolve_build.py export SPEC.json --out FILE.otio|.fcpxml|.edl|.drt
 
@@ -18,6 +18,7 @@ Never deletes or replaces a project: an existing project name is refused by `bui
 Guide: docs/davinci-resolve.md
 """
 import argparse
+import glob
 import json
 import os
 import sys
@@ -82,6 +83,8 @@ def load_spec(path, check_files=True):
             if t == 1:
                 need(v["at"] == ends.get(t, 0), f"track 1: gap from frame {ends.get(t, 0)} to {v['at']}: a gap renders black")
             ends[t] = v["at"] + v["out"] - v["in"]
+    for t, end in ends.items():
+        need(end <= ends[1], f"track {t} ends at frame {end}, after track 1 ({ends[1]}): track 1 is the length of the film")
     names = set()
     for i, a in enumerate(spec["audio"]):
         label = f"audio[{i}]"
@@ -123,7 +126,9 @@ def comment_markers(comments, fps, frames, taken=()):
     taken = set(taken)
     out = []
     for c in comments:
-        f = min(round(seconds_of(c["time"]) * fps), frames - 1)
+        f = round(seconds_of(c["time"]) * fps)
+        need(f <= frames, f"comment {c['id']} at {c['time']} is after the end of the film: is it about another version?")
+        f = min(f, frames - 1)
         while f in taken and f < frames - 1:
             f += 1
         while f in taken and f > 0:
@@ -252,7 +257,8 @@ def check(resolve, spec):
 def render(resolve, spec, out, name, preset, limit_s):
     _, project, _ = open_timeline(resolve, spec)
     out = Path(out).resolve()
-    need(not list(out.glob(name + ".*")), f"{out / name}.* exists: pick another --name")
+    wanted = glob.escape(name) + ".*"
+    need(not list(out.glob(wanted)), f"{out / name}.* exists: pick another --name")
     presets = project.GetQuickExportRenderPresets()
     need(preset in presets, f"unknown preset {preset}. This Resolve has: {', '.join(presets)}")
     need(project.GetRenderWithQuickExportStatus().get("JobStatus") not in BUSY, "another render is running")
@@ -264,7 +270,7 @@ def render(resolve, spec, out, name, preset, limit_s):
         need(time.monotonic() < end, f"still rendering after {limit_s} s: it goes on in Resolve")
         time.sleep(1)
     need(st.get("JobStatus") == "Render Complete", f"render failed: {st}")
-    files = [str(p) for p in out.glob(name + ".*")]
+    files = [str(p) for p in out.glob(wanted)]
     need(files, f"Resolve says complete but {out / name}.* is not there")
     return {"files": files, "preset": preset, "status": st}
 

@@ -27,6 +27,8 @@ node scripts/cost.mjs balance --project P --provider minimax --value 12.40 --uni
 node scripts/cost.mjs plan --project P --name "Assistant plan" --usd-per-month 100 --evidence "invoice 2026-12"
 ```
 
+A plan needs a use row too, or it stays listed as missing: `add --project P --provider assistant --what "agent work" --plan "Assistant plan"`.
+
 Take a balance reading for **every prepaid service**. For credits, add what one is worth if you know it:
 `--unit credits --usd-per-unit 0.01`.
 
@@ -63,7 +65,7 @@ in this list?" If something cannot be found, deliver the film anyway and leave `
 ## What is recorded automatically
 
 - `produce.mjs` writes every paid call to `ledger.jsonl`. Failed calls are shown but not counted: a provider may or may not bill them, so check, then `settle --id ledger:LINE`.
-- `scripts/take-record.mjs` records takes made by hand ([telemetry](telemetry.md)).
+- `scripts/take-record.mjs` records takes made by hand ([telemetry](telemetry.md)). The report looks in `takes_dirs` of `telemetry/rules.json`, else in `takes/`.
 - The report reads both. A call found in two places counts once **if both carry the same request id**; without one it is counted twice, so record a call in one place only.
 
 **Not** recorded automatically: anything in a web app, top-ups, plans, rentals, and tools run by hand (`identity-sheet.mjs`,
@@ -75,7 +77,7 @@ in this list?" If something cannot be found, deliver the film anyway and leave `
 |---|---|
 | ElevenLabs | `GET /v1/user/subscription` gives characters used and the limit. The `character-cost` response header gives one call, in characters, not money |
 | MiniMax | the balance in the web console (its billing API is by invitation). Tasks can only be looked up for 7 days, so record at once |
-| OpenRouter | each finished job returns `usage.cost`. A separate key per film also gives a total and a hard limit |
+| OpenRouter | a finished job normally returns `usage.cost`; without it the report shows our estimate, so check the account page. A separate key per film also gives a total and a hard limit |
 | Gemini API | AI Studio, usage and billing. Responses hold token counts, not money |
 | Google Flow | the credit history at <https://one.google.com/ai/activity>. No export |
 | Suno | the account page, or ask through its official MCP server |

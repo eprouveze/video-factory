@@ -29,6 +29,10 @@ test("a good cut list passes and reports its length", () => {
   assert.deepEqual(JSON.parse(r.stdout), { frames: 72, seconds: 3 });
 });
 
+test("a comment after the end of the film is refused", () => {
+  assert.match(validate(spec(), [{ id: "c1", time: "0:10", text: "x" }]).stderr, /after the end of the film/);
+});
+
 for (const [name, change, message] of [
   ["a gap", { video: [{ file: "a.mp4", in: 0, out: 48, at: 0 }, { file: "b.mp4", in: 0, out: 24, at: 49 }] }, /gap from frame 48 to 49/],
   ["an overlap", { video: [{ file: "a.mp4", in: 0, out: 48, at: 0 }, { file: "b.mp4", in: 0, out: 24, at: 47 }] }, /overlaps/],
@@ -36,6 +40,7 @@ for (const [name, change, message] of [
   ["seconds instead of frames", { video: [{ file: "a.mp4", in: 0, out: 1.5, at: 0 }] }, /whole number of frames/],
   ["a missing file", { video: [{ file: "z.mp4", in: 0, out: 5, at: 0 }] }, /file not found/],
   ["two sounds with one name", { audio: [{ name: "v", file: "voice.wav" }, { name: "v", file: "voice.wav" }] }, /unique name/],
+  ["a title that runs past the film", { video: [{ file: "a.mp4", in: 0, out: 48, at: 0 }, { file: "b.mp4", in: 0, out: 24, at: 40, track: 2 }] }, /track 2 ends at frame 64/],
   ["two markers on one frame", { markers: [{ frame: 3 }, { frame: 3 }] }, /already has a marker/],
 ])
   test(`refused before Resolve is touched: ${name}`, () => {

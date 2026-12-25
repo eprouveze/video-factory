@@ -29,7 +29,9 @@ Never call the last two a council when you report to the person.
    Send the story only: no script or lyrics, they pull the review away from the story. Ask for: a score and the biggest fix; what is confusing for someone who knows nothing; which shots are essential and
    which are too many; a stronger opening; what the viewer learns; other ideas.
 2. **The start pictures are approved, a large paid batch is next.** The council reads text only, so it cannot check pictures. Use the tools that see:
-   `critique-video.mjs` and `director-check.mjs` on the film made of still pictures. Send the council the shot list and the clip prompts, and ask which
+   `critique-video.mjs` and `director-check.mjs` on the film made of still pictures. They need the Antigravity
+   CLI (`agy`) and send the film to Google. Without it, the agent looks at every picture at full size itself and the person watches the still-picture film once with
+   sound. Say which of the two was done. Send the council the shot list and the clip prompts, and ask which
    shots will probably fail and which can be made without a paid clip.
 3. **A choice that is hard to undo:** a new style, a cast change, a long rental.
 
@@ -43,7 +45,7 @@ python3 ~/agent-skills/skills/council/scripts/council.py run question.md --out r
 
 1. **Write `question.md`:** the decision, the full text (not a summary), the limits (length, money, date), and numbered questions. Do not
    write what you prefer.
-2. **Remove private things.** The whole file goes to every company listed by `check`. No real names, addresses, family photos or keys. If it cannot be made
+2. **Remove private things,** from the shot list, prompts and film of step 2 above as well. The whole file goes to every company listed by `check`. No real names, addresses, family photos or keys. If it cannot be made
    anonymous, ask the person first or skip the review.
 3. **Read every answer,** then write one page: what they agree on (with the count, for example "3 of 4"), where they disagree, what you recommend, who did not
    answer.

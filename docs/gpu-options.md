@@ -69,7 +69,7 @@ off sleep for the length of the render.
 ## The Blender command, the same everywhere
 
 ```bash
-blender -b set.blend -E CYCLES -o //render/frame_#### -s 1 -e 120 -a -- --cycles-device OPTIX
+blender -b set.blend -E CYCLES -o //render/frame_#### -F PNG -s 1 -e 120 -a -- --cycles-device OPTIX
 ```
 
 `OPTIX` for NVIDIA RTX (driver 575 or newer for Blender 5.2), `METAL` for a Mac, `HIP` for AMD, `ONEAPI` for Intel. The
@@ -102,6 +102,10 @@ time, the highest total and what happens at the end. Then:
    ```
 4. **Read the bill**, do not calculate it: `runpodctl billing pods`, then
    `node scripts/cost.mjs rental --project P --stop --id POD_ID --usd <amount on the bill>`.
+
+**If the job fails or the session is interrupted,** do the same at once: copy what was finished, delete the machine, check the list. The
+first thing to do in the next session is `runpodctl pod list`. If the job used a **network volume**, delete that too when its
+files are home, and only then close the rental in the cost file.
 
 **Stopping is not deleting.** A stopped Runpod machine still charges for its disk (0.20 USD per GB per month), and a
 network volume keeps charging after the machine is gone. On Vast.ai storage is charged until you *destroy* the

@@ -146,20 +146,27 @@ export const commands = {
 };
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────
-const takesOf = (o) => (o.takes ? resolve(o.takes) : join(resolve(o.project), "takes"));
+// The take folders: --takes, else `takes_dirs` in telemetry/rules.json, else <project>/takes.
+function takesOf({ project, takes }) {
+  if (takes) return [resolve(takes)];
+  const rules = file(project, "rules.json");
+  const dirs = existsSync(rules) ? JSON.parse(readFileSync(rules, "utf8")).takes_dirs : null;
+  return (dirs?.length ? dirs : ["takes"]).map((d) => resolve(project, d));
+}
 
-function useRows(project, takesDir) {
+
+function useRows(project, takesDirs) {
   const own = jsonl(file(project, "costs.jsonl"));
   const settled = new Map(own.filter((r) => r.kind === "settle").map((r) => [r.settles, r]));
   const settle = (r) => {
     const s = settled.get(r.id);
     return s ? { ...r, usd: s.usd, basis: s.basis, evidence: s.evidence } : r;
   };
-  const rows = own.filter((r) => r.kind === "use").map(settle);
+  const rows = [];
   const failed = [];
   // One call written down in two places counts once, with the price that is known best.
   const sure = ["billed", "computed", "plan", "estimate", "unknown"];
-  const seen = new Map(rows.filter((r) => r.request_id).map((r) => [r.request_id, r]));
+  const seen = new Map();
   const once = (row) => {
     const r = settle(row);
     const twin = r.request_id && seen.get(r.request_id);
@@ -172,13 +179,14 @@ function useRows(project, takesDir) {
     if (r.failed && !settled.has(r.id)) failed.push(r);
     else rows.push(r);
   };
-  if (existsSync(takesDir))
+  for (const r of own) if (r.kind === "use") once(r);
+  for (const takesDir of takesDirs.filter(existsSync))
     for (const shot of listShots(takesDir))
       for (const t of listTakes(takesDir, shot)) {
         const billed = typeof t.billed_usd === "number";
         const guess = typeof t.cost_estimate_usd === "number";
         once({
-          kind: "use", from: "take", id: `take:${shot}:${t.take}`, provider: t.provider || t.model, what: `${shot} take ${t.take}`,
+          kind: "use", from: "take", at: t.created_utc, id: `take:${shot}:${t.take}`, provider: t.provider || t.model, what: `${shot} take ${t.take}`,
           usd: billed ? t.billed_usd : guess ? t.cost_estimate_usd : null,
           basis: billed ? "billed" : guess ? "estimate" : "unknown", request_id: t.request_id,
         });
@@ -187,7 +195,7 @@ function useRows(project, takesDir) {
     const real = typeof l.real_usd === "number";
     const guess = typeof l.est_usd === "number";
     once({
-      kind: "use", from: "ledger", id: `ledger:${i + 1}`, failed: l.status === "failed", provider: l.provider, what: `${l.capability}${l.scene ? ` ${l.scene}` : ""}`,
+      kind: "use", from: "ledger", at: l.ts, id: `ledger:${i + 1}`, failed: l.status === "failed", provider: l.provider, what: `${l.capability}${l.scene ? ` ${l.scene}` : ""}`,
       usd: real ? l.real_usd : guess ? l.est_usd : null,
       basis: real ? (l.cost_basis ?? "computed") : guess ? "estimate" : "unknown", request_id: l.request_id,
       ...(l.units ? { quantity: l.units.quantity, unit: l.units.unit } : {}),
@@ -196,8 +204,8 @@ function useRows(project, takesDir) {
   return { rows, own, failed };
 }
 
-export function analyse(project, { takesDir = join(resolve(project), "takes"), tokenPrices = null } = {}) {
-  const { rows, own, failed } = useRows(project, takesDir);
+export function analyse(project, { takesDirs = takesOf({ project }), tokenPrices = null } = {}) {
+  const { rows, own, failed } = useRows(project, takesDirs);
   const problems = [];
   const by = new Map();
   const total = { usd: 0, billed: 0, computed: 0, estimate: 0, unknown: 0, waste: 0 };
@@ -246,12 +254,18 @@ export function analyse(project, { takesDir = join(resolve(project), "takes"), t
     const paid = payments.filter((p) => p.provider === provider && p.at > first.at && p.at <= end.at).reduce((n, p) => n + p.usd, 0);
     if (paid && !rate) problems.push(`${provider}: a payment falls between two balances, so add --usd-per-unit to compare them`);
     const used = first.value - end.value + (rate ? paid / rate : 0);
-    const logged = by.get(provider)?.usd ?? 0;
+    const between = rows.filter((r) => r.provider === provider && (!r.at || (Date.parse(r.at) > Date.parse(first.at) && Date.parse(r.at) <= Date.parse(end.at))));
+    const logged = between.reduce((n, r) => n + (r.usd ?? 0), 0);
     const row = { provider, unit: first.unit, from: first.value, to: end.value, used: paid && !rate ? null : round(used), used_usd: rate ? round(used * rate) : null, logged_usd: round(logged) };
     if (rate) {
       row.gap_usd = round(row.used_usd - logged);
       if (Math.abs(row.gap_usd) > Math.max(0.1, 0.05 * Math.abs(row.used_usd)))
         problems.push(`${provider}: the balance fell by ${row.used_usd.toFixed(2)} USD but the rows add up to ${logged.toFixed(2)} USD`);
+    }
+    if (!rate && row.used != null) {
+      const counted = between.filter((r) => r.unit === first.unit).reduce((n, r) => n + (r.quantity ?? 0), 0);
+      if (Math.abs(row.used - counted) > 0.05 * Math.abs(row.used))
+        problems.push(`${provider}: the balance fell by ${row.used} ${first.unit} but the rows add up to ${round(counted)} ${first.unit}`);
     }
     balances.push(row);
   }
@@ -340,7 +354,7 @@ export function main(argv) {
     process.stdout.write(JSON.stringify(commands[cmd](o)) + "\n");
     return 0;
   }
-  const a = analyse(o.project, { takesDir: takesOf(o), tokenPrices: o["token-prices"] ? JSON.parse(readFileSync(o["token-prices"], "utf8")) : null });
+  const a = analyse(o.project, { takesDirs: takesOf(o), tokenPrices: o["token-prices"] ? JSON.parse(readFileSync(o["token-prices"], "utf8")) : null });
   process.stdout.write(o.json ? JSON.stringify(a, null, 2) + "\n" : render(a));
   return o.strict && a.status !== "COMPLETE" ? EXIT_INCOMPLETE : 0;
 }
