@@ -3,7 +3,7 @@
 // so the gate judges exactly the times that are drawn.
 import { anchorIndex, anchorMs, sceneMs, tokens } from "./anchors.mjs";
 import { landOn } from "./motion.mjs";
-import { frameTree, resolveSpec, settleOf } from "./animation-draw.mjs";
+import { frameTree, resolveSpec, settleOf, stillUntilOf } from "./animation-draw.mjs";
 
 export const STAGE_COMPONENT = "AnimationStage";
 export const FRAME_ZERO_MS = 100;
@@ -40,8 +40,8 @@ function spokenWords(scene, text) {
   return shown.map((_, i) => wordMs(scene, from + i));
 }
 
-// -> { spec, at, end, settle, cues, words, poster, k } ; times in ms, `at`/`end` from the scene
-// start, the rest from the animation's own start.
+// -> { anim, spec, at, moves, end, settle, cues, words, poster }. Times in ms: `at`, `moves` (first
+// motion) and `end` from the scene start, the rest from the animation's own start.
 export function scheduleAnimation(scene, anim, find, { isFirstScene = false, frame = { width: 1920, height: 1080 } } = {}) {
   const entry = find(anim.move);
   const spec = resolveSpec(anim, find);
@@ -58,6 +58,7 @@ export function scheduleAnimation(scene, anim, find, { isFirstScene = false, fra
   const stays = spec.hold === null ? length : at + spec.hold;
   return {
     anim, spec, at, cues, words, settle,
+    moves: at + stillUntilOf(spec, { ...frame, cues, words }),
     end: Math.min(length, stays),
     // frame 0 of a film is its thumbnail: whatever opens it is drawn finished
     poster: isFirstScene && at <= FRAME_ZERO_MS,

@@ -1,0 +1,82 @@
+{
+  "version": "1",
+  "title": "animation-moves-example",
+  "intent": "Show named animations driven by a narration: word anchors, one lead per moment, two transitions. Renders zero-key.",
+  "format": ["16:9", "9:16"],
+  "fps": 30,
+  "brand": { "palette": ["#10141f", "#ffb43a", "#f5f1e8"], "font": "Inter, system-ui, sans-serif", "tone": "calm, practical" },
+  "hook": { "type": "bold_claim", "text": "Good bread is mostly waiting." },
+  "through_line": {
+    "kind": "counter", "label": "hours of rest", "suffix": " h", "position": "tr",
+    "states": [
+      { "scene": "s1", "value": 0 },
+      { "scene": "s2", "value": 2 },
+      { "scene": "s3", "value": 6 },
+      { "scene": "s4", "value": 10 },
+      { "scene": "s5", "value": 12 }
+    ]
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "duration_ms": 4000,
+      "tts_script": "Good bread is mostly waiting.",
+      "visual": { "source": "code", "component": "AnimationStage" },
+      "animations": [{ "move": "mask-reveal", "props": { "lines": ["Good bread", "is mostly waiting"], "strong": 1 } }]
+    },
+    {
+      "id": "s2",
+      "duration_ms": 7600,
+      "tts_script": "Mix it, let it rest, shape it, bake it: four steps, and the second one does nearly all of the work for you.",
+      "visual": { "source": "code", "component": "AnimationStage" },
+      "animations": [
+        { "move": "step-chain", "anchor": "mix", "item_anchors": ["mix", "rest", "shape", "bake"], "props": { "steps": ["Mix", "Rest", "Shape", "Bake"] } }
+      ]
+    },
+    {
+      "id": "s3",
+      "duration_ms": 5800,
+      "tts_script": "Look at the clock: it is ten past six, and the dough has been working since last night.",
+      "visual": { "source": "code", "component": "AnimationStage" },
+      "transition_in": { "move": "push-slide" },
+      "animations": [
+        {
+          "move": "zoom-to-detail",
+          "item_anchors": ["clock"],
+          "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.821, "y": 0.15, "w": 0.13, "h": 0.23 }, "label": "Ten past six" }
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "duration_ms": 8000,
+      "tts_script": "Two hours in the warm give a pale crust, one night in the cold gives a dark one that tastes of something.",
+      "visual": { "source": "code", "component": "AnimationStage" },
+      "transition_in": { "move": "push-slide" },
+      "animations": [
+        {
+          "move": "side-by-side",
+          "at_ms": 420,
+          "item_anchors": ["one night"],
+          "props": { "left": { "title": "Two hours", "text": "Pale crust, little taste" }, "right": { "title": "One night", "text": "Dark crust, deep taste" }, "winner": "right" }
+        }
+      ]
+    },
+    {
+      "id": "s5",
+      "duration_ms": 5000,
+      "tts_script": "Time does the work you cannot.",
+      "captions": "none",
+      "word_timings": [
+        { "word": "Time", "start_ms": 200, "end_ms": 600 },
+        { "word": "does", "start_ms": 620, "end_ms": 860 },
+        { "word": "the", "start_ms": 870, "end_ms": 980 },
+        { "word": "work", "start_ms": 990, "end_ms": 1400 },
+        { "word": "you", "start_ms": 1500, "end_ms": 1660 },
+        { "word": "cannot.", "start_ms": 1680, "end_ms": 2200 }
+      ],
+      "visual": { "source": "code", "component": "AnimationStage" },
+      "animations": [{ "move": "kinetic-caption", "props": { "text": "Time does the work you cannot.", "strong": ["time"] } }]
+    }
+  ]
+}

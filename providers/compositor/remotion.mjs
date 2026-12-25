@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
+import { animationAssets } from "../../scripts/lib/animation-schedule.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REMOTION = resolve(HERE, "../../remotion");
@@ -137,6 +138,7 @@ async function main() {
     (s.visual?._parallax_planes ?? []).forEach((p) => stage(projDir, p?.path));
     stage(projDir, s.music);
     (s._sfx ?? []).forEach((p) => stage(projDir, p));
+    (s.animations ?? []).flatMap(animationAssets).forEach((p) => stage(projDir, p));
   }
 
   // @remotion/* live in remotion/node_modules; this adapter sits outside it.

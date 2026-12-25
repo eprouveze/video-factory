@@ -12,6 +12,8 @@
 //   graphics     every narrated sentence has an explaining graphic, entering on a spoken word
 //   variety      enough graphic kinds; never the same kind three times running
 //   through-line one escalating device carried across the whole video
+//   animations   named animations: known, complete, one lead per moment, readable once at rest
+//   transitions  known, short, never on the first scene, nothing moving under them
 //   pacing       no shot under the minimum outside a declared run; treatments never repeat
 //   generated-text  text belongs in code, never in a generated image or clip
 //   approval     (--require-approval) the plan is unchanged since a person approved it
@@ -34,6 +36,8 @@ import {
 } from "./lib/manifest-lib.mjs";
 import { validateShaderBackground } from "../providers/compositor/paper-shaders.mjs";
 import { isDialogueScene, validateDialogueManifest } from "./lib/dialogue.mjs";
+import { checkAnimations, explainedTokens } from "./lib/animation-gates.mjs";
+import { animationText, isStage } from "./lib/animation-schedule.mjs";
 import {
   isParallaxVisual,
   normalizeParallaxTitle,
@@ -206,6 +210,11 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     }
   }
 
+  // ── named animations & transitions ─────────────────────────────────────────────────
+  const moves = checkAnimations(manifest, { rules });
+  errors.push(...moves.errors);
+  warnings.push(...moves.warnings);
+
   // ── hook ───────────────────────────────────────────────────────────────────────────
   const first = scenes[0];
   if (!isMusic && !isDialogue) {
@@ -227,11 +236,14 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       const earlyGraphic = (first.graphics ?? []).some(
         (g) => anchorMs(first, g) <= 1000,
       );
-      if (!cardText && !overlay && !parallaxTitle && !earlyGraphic)
+      const earlyAnimation = moves.items
+        .get(first.id)
+        .some((a) => a.at <= 1000 && animationText(a.anim));
+      if (!cardText && !overlay && !parallaxTitle && !earlyGraphic && !earlyAnimation)
         err(
           "hook",
           first.id,
-          "nothing readable is on screen by 1.0 s: give the first scene explicit card copy (props.headline/value), an overlay, or a graphic anchored in its first second",
+          "nothing readable is on screen by 1.0 s: give the first scene explicit card copy (props.headline/value), an overlay, an animation with text, or a graphic anchored in its first second",
         );
     }
   }
@@ -243,7 +255,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     const covered = new Array(sents.length).fill(false);
     const v = s.visual ?? {};
     // a code card IS the graphic for the sentence it opens on
-    if (v.source === "code" && sents.length) {
+    if (v.source === "code" && !isStage(s) && sents.length) {
       covered[0] = true;
       kindSeq.push({ kind: `card:${v.component ?? "TitleCard"}`, scene: s.id });
     }
@@ -262,6 +274,15 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
       const si = sents.findIndex((x) => idx >= x.from && idx < x.to);
       if (si >= 0) covered[si] = true;
       placed.push({ kind: g.kind, idx });
+    }
+    const animated = moves.items.get(s.id) ?? [];
+    for (const a of animated) {
+      const said = explainedTokens(s, a);
+      for (const idx of said) {
+        const si = sents.findIndex((x) => idx >= x.from && idx < x.to);
+        if (si >= 0) covered[si] = true;
+      }
+      placed.push({ kind: `anim:${a.anim.move}`, idx: said[0] ?? 0 });
     }
     placed
       .sort((a, b) => a.idx - b.idx)
@@ -288,6 +309,7 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
     const marks = [
       0,
       ...(s.graphics ?? []).map((g) => anchorMs(s, g)),
+      ...animated.flatMap((a) => [a.at, a.at + a.settle, ...(a.cues ?? []).filter(Number.isFinite).map((c) => a.at + c)]).filter((t) => t < sceneMs(s)),
       sceneMs(s),
     ].sort((a, b) => a - b);
     const gap = Math.max(...marks.slice(1).map((t, i) => t - marks[i]));

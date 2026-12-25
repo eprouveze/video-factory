@@ -214,6 +214,7 @@ const card = (c, style, ...kids) => div({ ...panelOf(c), ...style }, ...kids);
 
 // ── the moves ────────────────────────────────────────────────────────────────────────
 // settle(p, c): ms from the start until everything is at rest. draw(p, t, c): the tree at t.
+// stillUntil(p, c): ms the opening picture stands still before anything moves (default 0).
 // frame: true (or a test on the props) = drawn on the whole frame, not in the content region.
 // c = { w, h, u, dur, easing, step, cues, words, asset, + theme }
 export const MOVES = {
@@ -453,6 +454,7 @@ export const MOVES = {
   },
   "zoom-to-detail": {
     frame: true,
+    stillUntil: (p, c) => beat(c, 0, 700),
     settle: (p, c) => beat(c, 0, 700) + c.dur * 1.2,
     draw(p, t, c) {
       const pic = placePicture(p, c.w, c.h);
@@ -498,6 +500,7 @@ export const MOVES = {
   // comparison
   "before-after-wipe": {
     frame: true,
+    stillUntil: (p, c) => beat(c, 0, 1100),
     settle: (p, c) => beat(c, 0, 1100) + c.dur,
     draw(p, t, c) {
       const k = progress(t, beat(c, 0, 1100), c.dur, c.easing);
@@ -546,6 +549,7 @@ export const MOVES = {
   },
   "cross-dissolve": {
     frame: true,
+    stillUntil: (p, c) => beat(c, 0, 1100),
     settle: (p, c) => beat(c, 0, 1100) + c.dur,
     draw(p, t, c) {
       const k = progress(t, beat(c, 0, 1100), c.dur, c.easing);
@@ -887,6 +891,9 @@ function contextOf(spec, frame) {
 // frame = { width, height, brand, onMedia, asset, cues, words }
 export function settleOf(spec, frame) {
   return MOVES[spec.slug].settle(spec.props, contextOf(spec, frame).c);
+}
+export function stillUntilOf(spec, frame) {
+  return MOVES[spec.slug].stillUntil?.(spec.props, contextOf(spec, frame).c) ?? 0;
 }
 // The tree at t ms after the animation started, or null when it is not on screen.
 // `poster` draws it finished from its first frame (frame 0 of a film is the thumbnail).

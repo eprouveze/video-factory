@@ -10,7 +10,7 @@
       "when_not": "The words are a punchline or a number that should hit; use stamp-land or number-count. Not for five lines in a row: that is list-wave.",
       "duration_ms": 500, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text"], "optional": ["eyebrow", "sub"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "eyebrow": "Step one", "text": "Measure before you cut", "sub": "One minute here saves an hour at the bench" } }
     },
     {
@@ -20,7 +20,7 @@
       "when_not": "Running text or lists: growing letters are hard to read. Not on a full-frame picture; use still-push.",
       "duration_ms": 420, "easing": "out-back", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text"], "optional": ["sub", "image"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "text": "12 minutes", "sub": "from flour to dough" } }
     },
     {
@@ -30,7 +30,7 @@
       "when_not": "Lines longer than about five words, or body text. More than once per chapter it becomes a tic.",
       "duration_ms": 620, "easing": "out-quint", "stagger_ms": 130, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["lines"], "optional": ["strong"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "lines": ["Why bread", "needs time"], "strong": 1 } }
     },
     {
@@ -40,7 +40,7 @@
       "when_not": "More than five items (split the scene), or items that are really steps; use step-chain.",
       "duration_ms": 450, "easing": "out-cubic", "stagger_ms": 160, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["items"], "optional": ["title"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": "items" },
       "example": { "props": { "title": "What you need", "items": ["Strong flour", "Cold water", "Salt", "A warm corner"] } }
     },
     {
@@ -80,7 +80,7 @@
       "when_not": "Text nobody types (a title, a quote from a book): the viewer waits for letters for no reason. For shell sessions use the terminal graphic.",
       "duration_ms": 0, "easing": "linear", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text"], "optional": ["cps"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "text": "how long should dough rest overnight?" } }
     },
     {
@@ -90,7 +90,7 @@
       "when_not": "The sentence has two or more phrases to mark, or it is so short that the whole line is the point.",
       "duration_ms": 480, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text", "mark"], "optional": [] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "text": "Most of the flavour is made while nobody is touching the dough", "mark": "while nobody is touching" } }
     },
     {
@@ -100,7 +100,7 @@
       "when_not": "The scene already shows captions: two moving copies of the same words. Not for a whole video.",
       "duration_ms": 200, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text"], "optional": ["strong"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "text": "Time does the work you cannot", "strong": ["time"] } }
     },
     {
@@ -110,7 +110,7 @@
       "when_not": "The old wording must stay visible to compare; use cross-out. Not for more than one swap in a sentence.",
       "duration_ms": 450, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text", "mark", "to"], "optional": [] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "text": "Good bread is a matter of strength", "mark": "strength", "to": "patience" } }
     },
     {
@@ -130,7 +130,7 @@
       "when_not": "The detail is too small to see even when circled; use zoom-to-detail. One circle at a time.",
       "duration_ms": 520, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1500, "reading": true, "cue": "start",
       "props": { "required": [], "one_of": [["text", "mark"], ["at"]], "optional": ["image", "image_size", "label"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.821, "y": 0.15, "w": 0.13, "h": 0.23 } } }
     },
     {
@@ -140,7 +140,7 @@
       "when_not": "Text at the bottom of the frame, next to the captions. Never together with highlight-sweep in one sentence.",
       "duration_ms": 420, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": [], "one_of": [["text", "mark"], ["at"]], "optional": ["image", "image_size"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "text": "Fold the dough gently, never knead it twice", "mark": "gently" } }
     },
     {
@@ -150,7 +150,7 @@
       "when_not": "Three or more parts to name: show them one scene at a time, or draw the diagram instead.",
       "duration_ms": 520, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "land",
       "props": { "required": ["at", "label"], "optional": ["image", "image_size", "from"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.172, "y": 0.446, "w": 0.25, "h": 0.162 }, "label": "The dough", "from": "below" } }
     },
     {
@@ -180,7 +180,7 @@
       "when_not": "The source is too soft: the zoomed crop needs its own pixels (picture width at least the frame width times the zoom).",
       "duration_ms": 900, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2000, "reading": true, "cue": "start",
       "props": { "required": ["image", "image_size", "at"], "optional": ["label", "max_zoom"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.821, "y": 0.15, "w": 0.13, "h": 0.23 }, "label": "Ten past six" } }
     },
     {
@@ -190,7 +190,7 @@
       "when_not": "A dark picture: dimming it further shows nothing. Use circle-mark there.",
       "duration_ms": 500, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1500, "reading": true, "cue": "start",
       "props": { "required": ["at"], "optional": ["image", "image_size", "label"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "image": "bench.svg", "image_size": [1920, 1080], "at": { "x": 0.44, "y": 0.37, "w": 0.142, "h": 0.25 }, "label": "Water, weighed" } }
     },
     {
@@ -200,7 +200,7 @@
       "when_not": "The framing differs, or the change is a feeling and not something you can see; use side-by-side.",
       "duration_ms": 1100, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 1800, "reading": false, "cue": "start",
       "props": { "required": ["before_image", "after_image"], "optional": ["before_label", "after_label"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "before_image": "before.svg", "after_image": "after.svg" } }
     },
     {
@@ -210,7 +210,7 @@
       "when_not": "Three or more options, or differences spread over many attributes: that is a table, and a table is a poor film scene.",
       "duration_ms": 480, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["left", "right"], "optional": ["winner"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "left": { "title": "Two hours", "text": "Quick, pale crust, little taste" }, "right": { "title": "Overnight", "text": "Slow, dark crust, deep taste" }, "winner": "right" } }
     },
     {
@@ -220,7 +220,7 @@
       "when_not": "The viewer must spot the difference: half-mixed pictures hide it. Use before-after-wipe.",
       "duration_ms": 1400, "easing": "in-out-sine", "stagger_ms": null, "min_hold_ms": 1800, "reading": false, "cue": "start",
       "props": { "required": ["before_image", "after_image"], "optional": ["before_label", "after_label"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "before_image": "before.svg", "after_image": "after.svg", "before_label": "Evening", "after_label": "Morning" } }
     },
     {
@@ -230,7 +230,7 @@
       "when_not": "The versions must be compared with each other: older ones are covered. Use side-by-side.",
       "duration_ms": 520, "easing": "out-cubic", "stagger_ms": 1100, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["versions"], "optional": [] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": "versions" },
       "example": { "props": { "versions": [{ "label": "Loaf 1", "text": "Flat as a plate" }, { "label": "Loaf 2", "text": "Burnt outside, raw inside" }, { "label": "Loaf 3", "text": "Finally, bread" }] } }
     },
     {
@@ -240,7 +240,7 @@
       "when_not": "Several series, or a story about single values and not about the direction; use bar-growth.",
       "duration_ms": 1300, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["points"], "optional": ["title", "unit", "max"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "title": "Dough volume overnight", "unit": "%", "max": 220, "points": [{ "label": "20:00", "value": 100 }, { "label": "23:00", "value": 112 }, { "label": "02:00", "value": 138 }, { "label": "05:00", "value": 181 }, { "label": "08:00", "value": 204 }] } }
     },
     {
@@ -260,7 +260,7 @@
       "when_not": "Items with no order (list-wave), or branches and loops: draw a real diagram.",
       "duration_ms": 420, "easing": "out-cubic", "stagger_ms": 650, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["steps"], "optional": [] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": "steps" },
       "example": { "props": { "steps": ["Mix", "Rest", "Shape", "Bake"] } }
     },
     {
@@ -290,7 +290,7 @@
       "when_not": "Code the viewer should copy: link to it. Not for a file that already exists; show it whole and use line-focus.",
       "duration_ms": 300, "easing": "out-cubic", "stagger_ms": 320, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["lines"], "optional": ["title"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": "lines" },
       "example": { "props": { "title": "bread.js", "lines": ["const flour = 500", "const water = flour * 0.75", "", "function bake(dough) {", "  rest(dough, \"12h\")", "  return oven(dough, 240)", "}"] } }
     },
     {
@@ -300,7 +300,7 @@
       "when_not": "The lines to compare are far apart; use two scenes.",
       "duration_ms": 420, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["lines", "focus"], "optional": ["title"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "title": "bread.js", "focus": [5, 5], "lines": ["const flour = 500", "const water = flour * 0.75", "", "function bake(dough) {", "  rest(dough, \"12h\")", "  return oven(dough, 240)", "}"] } }
     },
     {
@@ -310,7 +310,7 @@
       "when_not": "The viewer must read the lines; use code-reveal or the terminal graphic.",
       "duration_ms": 2200, "easing": "out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["lines", "final"], "optional": ["count"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 0 },
       "example": { "props": { "count": 144, "lines": ["{n}  temp 4.1 C  ok", "{n}  temp 4.0 C  ok", "{n}  temp 4.2 C  ok"], "final": "144 checks, 0 warnings" } }
     },
     {
@@ -320,7 +320,7 @@
       "when_not": "Invented reactions. Not for a dialogue between two people; use the chat graphic.",
       "duration_ms": 380, "easing": "out-cubic", "stagger_ms": 900, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["comments"], "optional": [] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": "comments" },
       "example": { "props": { "comments": [{ "author": "Reader A", "text": "Mine doubled overnight." }, { "author": "Reader B", "text": "Best crust so far." }, { "author": "Reader C", "text": "I will never knead again." }] } }
     },
     {
@@ -330,7 +330,7 @@
       "when_not": "A path of many clicks, or a real screen you could record: a recording is more honest.",
       "duration_ms": 800, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["title", "button"], "optional": ["result"] },
-      "recipe": { "kind": "animation" },
+      "recipe": { "kind": "animation", "beats": 1 },
       "example": { "props": { "title": "Bake tomorrow at 10:00?", "button": "Set reminder", "result": "Reminder set" } }
     },
     {
