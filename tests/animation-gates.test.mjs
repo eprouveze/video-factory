@@ -123,3 +123,14 @@ test("the narrated example passes the whole audit, and its pictures exist", () =
   assert.deepEqual(res.errors, []);
   for (const p of example().scenes.flatMap((s) => (s.animations ?? []).flatMap(animationAssets))) assert.ok(existsSync(join(ROOT, dirname(EXAMPLE), p)), p);
 });
+
+test("the examples in the guide are valid as printed", () => {
+  const guide = readFileSync(join(ROOT, "skills/animation-moves/SKILL.md"), "utf8");
+  const blocks = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((m) => m[1].trim());
+  assert.equal(blocks.length, 4);
+  const [scene, two, detail, transition] = blocks;
+  assert.deepEqual(found(film({ duration_ms: 9000, captions: "none", ...JSON.parse(scene) })), []);
+  assert.deepEqual(found(film({ duration_ms: 9000, ...JSON.parse(`{${two}}`) })), []);
+  assert.deepEqual(found(film({ tts_script: "Look at the signature at the end of the page", animations: [JSON.parse(detail)] })), []);
+  assert.deepEqual(found(film(JSON.parse(`{${transition}}`))), []);
+});

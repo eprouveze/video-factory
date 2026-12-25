@@ -167,7 +167,7 @@ Named animations render in the Remotion compositor (`compositor: "remotion"`, th
 ```json
 {
   "id": "s2",
-  "tts_script": "Mix it, let it rest, shape it, bake it.",
+  "tts_script": "Mix it, let it rest, shape it, bake it. The waiting does most of the work.",
   "visual": { "source": "code", "component": "AnimationStage" },
   "animations": [
     {
@@ -179,6 +179,8 @@ Named animations render in the Remotion compositor (`compositor: "remotion"`, th
   ]
 }
 ```
+
+The second sentence is there for the eye: the last box needs 2.5 s on screen after "bake".
 
 `AnimationStage` is an empty stage in the brand's background colour. Over an `image` or a `clip`, the same
 block draws on the picture and brings a dark panel, so text never depends on what is behind it.
@@ -211,7 +213,8 @@ stays on its beat, the film keeps its length, and the sound is not touched. Noth
 it.
 
 Six slugs in the catalogue are drawn by `scene.graphics[]` and two by `visual`. They are listed so that you
-choose from one place; `build --target manifest` prints the right field.
+choose from one place; `build --target manifest` prints the right field. A graphic alone on the `AnimationStage`, in
+`slot: "center"`, is drawn large in 16:9; elsewhere it stays a small panel.
 
 **What the validator checks** (`node scripts/validate-manifest.mjs <project>`): unknown names, missing props,
 a mark that is not in its text, anchors that are never said, reading time after rest, two leads at the same
