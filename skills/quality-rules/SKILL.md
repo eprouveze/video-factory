@@ -204,6 +204,9 @@ three times: on the start pictures BEFORE paying for clips, on each clip when it
 4. **Names are said right, the same way every time.** Write how each is said in the facts file.
 5. **Nothing pops in.** Compare first, middle and last frame of each shot: people, chairs, walls.
 6. **A face stays the same face** through the whole shot and into the next. Large camera moves break it first.
+   - **Targeted small/distant-faces rule (MiniMax H3):** when a wide or multi-person shot with small faces (~6-10% of frame height) requires live motion, do not render at `768P` or Highspeed/Turbo and do not upscale melted faces after the fact. Render ONLY those targeted problem shots with non-Turbo `MiniMax-H3` at `2K` (0.13 USD/s), then downscale frame-by-frame back to cut resolution with Lanczos:
+     `ffmpeg -y -i clip_2k.mp4 -vf "scale=iw/2:ih/2:flags=lanczos" -c:v libx264 -crf 16 -pix_fmt yuv420p -c:a copy clip_720p_lanczos.mp4`
+     Keep close-ups and shots whose faces already hold at `768P`.
 7. **Adults are adult-sized.** Check heights between neighbours.
 8. **Hands do the job:** fingers on the keys, spoon the right way round, sticks on the drum and not on a plate.
 9. **One room, one plan.** Same sofa, table, doors and walls in every shot, also when seen through a door. Make
