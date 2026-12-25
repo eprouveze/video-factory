@@ -8,7 +8,8 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { EXITS, EXITS_THAT_STAY, MOVES, REGIONS, TRANSITIONS, contrast, frameTree, placePicture, settleOf, splitMark, stageBox, themeOf, toHtml, treeText } from "../scripts/lib/animation-draw.mjs";
 import { bySlug, byKind, getAnimation, listAnimations, loadAnimations, loadCatalogue, missingProps } from "../scripts/lib/animation-moves.mjs";
-import { animationAssets, drawAt, scheduleAnimation } from "../scripts/lib/animation-schedule.mjs";
+import { animationAssets, animationText, drawAt, scheduleAnimation } from "../scripts/lib/animation-schedule.mjs";
+import { requiredHoldMs } from "../scripts/lib/animation-gates.mjs";
 import { buildAnimationPage } from "../scripts/lib/animation-html.mjs";
 import { greyBoxManifest, greyBoxSvg } from "../scripts/lib/grey-box.mjs";
 import { EASINGS } from "../scripts/lib/motion.mjs";
@@ -48,7 +49,8 @@ test("catalogue: 39 complete entries with unique ids, slugs and aliases in 9 cat
     assert.ok(Object.hasOwn(EASINGS, a.easing), `${a.slug}: easing ${a.easing}`);
     assert.ok(!a.duration_ms || a.duration_ms >= 200, `${a.slug}: duration`); // 0 = set by the content
     assert.ok(Number.isFinite(a.min_hold_ms), `${a.slug}: hold`);
-    if (a.reading) assert.ok(a.min_hold_ms >= 2500, `${a.slug}: text stays 2.5 s`);
+    // min_hold_ms is for the picture alone; with words on screen the reading rule decides
+    if (a.reading && a.recipe.kind === "animation" && animationText({ move: a.slug, props: a.example.props })) assert.ok(requiredHoldMs(item(a.slug), a) >= 2500, `${a.slug}: text stays 2.5 s`);
     assert.doesNotMatch(JSON.stringify(a), /\$\d/, `${a.slug}: no dollar-digit`);
   }
   for (const c of categories) assert.ok(listAnimations({ category: c }).length, `${c} is not empty`);
