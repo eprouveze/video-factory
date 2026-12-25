@@ -1,0 +1,120 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkAnimations } from "../scripts/lib/animation-gates.mjs";
+import { animationAssets } from "../scripts/lib/animation-schedule.mjs";
+import { approvalHash, cutFrames } from "../scripts/lib/manifest-lib.mjs";
+import { validate } from "../scripts/validate-manifest.mjs";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const EXAMPLE = "examples/animation-moves/manifest.json";
+const example = () => JSON.parse(readFileSync(join(ROOT, EXAMPLE), "utf8"));
+
+const stage = { source: "code", component: "AnimationStage" };
+const text = (over = {}) => ({ move: "scale-settle", at_ms: 1000, props: { text: "Goal reached" }, ...over });
+// The scene under test is the second one, so the frame-0 rules stay out of the way.
+const film = (scene, over = {}) => ({
+  format: ["16:9"], fps: 30,
+  scenes: [{ id: "s0", duration_ms: 4000, visual: stage }, { id: "s1", duration_ms: 8000, visual: stage, ...scene }],
+  ...over,
+});
+const found = (m, list = "errors") => checkAnimations(m)[list].map((x) => `${x.gate}: ${x.message}`);
+const hits = (m, re, list) => assert.ok(found(m, list).some((x) => re.test(x)), `${re} not in ${JSON.stringify(found(m, list))}`);
+
+test("a manifest without the new fields gets no finding", () => {
+  const r = checkAnimations({ scenes: [{ id: "a", duration_ms: 900, visual: { source: "image" } }] });
+  assert.deepEqual([r.errors, r.warnings], [[], []]);
+});
+
+test("a clean scene passes", () => {
+  assert.deepEqual(found(film({ animations: [text()] })), []);
+  assert.deepEqual(found(film({ animations: [text()] }), "warnings"), []);
+});
+
+const wrong = {
+  "unknown name, with a suggestion": [{ animations: [text({ move: "arrow" })] }, /unknown animation "arrow".*arrow-point/],
+  "exit used as a move": [{ animations: [text({ move: "fade-out" })] }, /is an exit/],
+  "transition used as a move": [{ animations: [text({ move: "push-slide" })] }, /is a transition/],
+  "missing props": [{ animations: [text({ props: {} })] }, /needs props/],
+  "mark that is not in the text": [{ animations: [text({ move: "highlight-sweep", props: { text: "made at night", mark: "noon" } })] }, /mark "noon" is not in its text/],
+  "unknown easing": [{ animations: [text({ easing: "bounce" })] }, /unknown easing "bounce"/],
+  "easing named like an object method": [{ animations: [text({ easing: "toString" })] }, /unknown easing/],
+  "unknown region": [{ animations: [text({ region: "top" })] }, /unknown region/],
+  "negative start": [{ animations: [text({ at_ms: -5 })] }, /invalid at_ms/],
+  "exit without hold_ms": [{ animations: [text({ exit: "lift-out" })] }, /needs hold_ms/],
+  "anchor that nobody says": [{ tts_script: "one two three", animations: [text({ at_ms: undefined, anchor: "four" })] }, /never says/],
+  "item anchor out of order": [{ tts_script: "one two three", animations: [{ move: "list-wave", anchor: "one", item_anchors: ["two", "one"], props: { items: ["a", "b"] } }] }, /not said after/],
+  "too many item anchors": [{ tts_script: "one two three", animations: [{ move: "list-wave", anchor: "one", item_anchors: ["one", "two", "three"], props: { items: ["a", "b"] } }] }, /at most 2/],
+  "detail outside the picture": [{ animations: [{ move: "circle-mark", props: { image: "a.jpg", image_size: [10, 10], at: { x: 0.9, y: 0, w: 0.4, h: 0.1 } } }] }, /fractions/],
+  "picture without its size": [{ animations: [{ move: "circle-mark", props: { image: "a.jpg", at: { x: 0.2, y: 0.2, w: 0.2, h: 0.2 } } }] }, /image_size/],
+  "start after the end": [{ animations: [text({ at_ms: 9000 })] }, /after the scene ends/],
+  "no time to read": [{ animations: [text({ at_ms: 6500 })] }, /reading-time/],
+  "captions doubled": [{ tts_script: "time does the work", animations: [{ move: "kinetic-caption", props: { text: "time does the work" } }] }, /same words twice/],
+  "two leads at once": [{ animations: [text({ region: "upper" }), text({ region: "lower", at_ms: 1100 })] }, /one lead per moment/],
+  "two drawings in one place": [{ animations: [text(), text({ at_ms: 3000 })] }, /same place at the same time/],
+  "unknown transition": [{ transition_in: { move: "star-wipe" } }, /unknown animation "star-wipe"/],
+  "move used as a transition": [{ transition_in: { move: "rise-in" } }, /is not a transition/],
+  "unknown direction": [{ transition_in: { move: "push-slide", direction: "north" } }, /unknown direction/],
+  "transition longer than half the scene": [{ duration_ms: 700, transition_in: { move: "push-slide" } }, /of a 700 ms scene/],
+  "motion under a transition": [{ transition_in: { move: "push-slide" }, animations: [text({ at_ms: 0 })] }, /under the/],
+};
+for (const [name, [scene, re]] of Object.entries(wrong)) test(`gate: ${name}`, () => hits(film(scene), re));
+
+test("gate: the first scene has no transition, and only Remotion draws these fields", () => {
+  const m = film({});
+  m.scenes[0].transition_in = { move: "push-slide" };
+  hits(m, /first scene cannot have transition_in/);
+  hits(film({ animations: [text()] }, { compositor: "hyperframes" }), /remotion compositor only/);
+});
+
+test("what the rules allow: a quieter second move, separate regions, one drawing after the other", () => {
+  assert.deepEqual(found(film({ animations: [text({ region: "upper" }), text({ region: "lower", at_ms: 1100, role: "support" })] })), []);
+  assert.deepEqual(found(film({ animations: [text({ at_ms: 0, hold_ms: 3500, exit: "lift-out" }), text({ at_ms: 4000 })] })), []);
+});
+
+test("warnings: small regions and unsafe details in 9:16, too many animations, too many transitions", () => {
+  const tall = { format: ["9:16"] };
+  hits(film({ animations: [text({ region: "left" })] }, tall), /420 px/, "warnings");
+  hits(film({ animations: [{ move: "circle-mark", props: { image: "a.svg", image_size: [1080, 1920], at: { x: 0.8, y: 0.9, w: 0.15, h: 0.05 } } }] }, tall), /safe-zone/, "warnings");
+  hits(film({ animations: [{ move: "zoom-to-detail", props: { image: "a.jpg", image_size: [800, 450], at: { x: 0.4, y: 0.4, w: 0.05, h: 0.05 } } }] }), /beyond its own pixels/, "warnings");
+  hits(film({ duration_ms: 30000, animations: [0, 1, 2, 3].map((i) => text({ at_ms: i * 6000, hold_ms: 4000, exit: "fade-out" })) }), /4 animations in one scene/, "warnings");
+  const kinds = ["push-slide", "panel-wipe", "colour-dip", "zoom-through"];
+  const many = { format: ["16:9"], scenes: [{ id: "s", duration_ms: 4000 }, ...kinds.map((move, i) => ({ id: `t${i}`, duration_ms: 4000, transition_in: { move } }))] };
+  hits(many, /4 different transitions/, "warnings");
+  hits(many, /a plain cut is the default/, "warnings");
+});
+
+test("a finished first frame counts as readable from the start", () => {
+  const m = film({});
+  m.scenes[0] = { id: "s0", duration_ms: 2600, visual: stage, animations: [text({ at_ms: 0 })] };
+  assert.deepEqual(found(m), []);
+  m.scenes[0].animations[0].at_ms = 200; // now it moves, and the reading time is short
+  hits(m, /reading-time/);
+});
+
+test("transitions do not move a cut or change the film length", () => {
+  const m = example();
+  const plain = example();
+  plain.scenes.forEach((s) => delete s.transition_in);
+  assert.ok(m.scenes.some((s) => s.transition_in));
+  assert.deepEqual(cutFrames(m), cutFrames(plain));
+});
+
+test("a new animation or transition needs a new approval", () => {
+  const a = example();
+  const base = approvalHash(a);
+  const b = example();
+  b.scenes[1].animations[0].duration_ms = 999;
+  assert.notEqual(approvalHash(b), base);
+  const c = example();
+  c.scenes[1].transition_in = { move: "colour-dip" };
+  assert.notEqual(approvalHash(c), base);
+});
+
+test("the narrated example passes the whole audit, and its pictures exist", () => {
+  const res = validate(example(), {});
+  assert.deepEqual(res.errors, []);
+  for (const p of example().scenes.flatMap((s) => (s.animations ?? []).flatMap(animationAssets))) assert.ok(existsSync(join(ROOT, dirname(EXAMPLE), p)), p);
+});
