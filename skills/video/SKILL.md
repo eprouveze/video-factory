@@ -29,7 +29,7 @@ Whether invoked in Claude Code (`/video-factory:video`, `/video-factory:music-vi
 
 Companion skills in this plugin:
 - [`skills/manifest/SKILL.md`](../manifest/SKILL.md) — `manifest.json` lifecycle, schema (`skills/manifest/schema/manifest.schema.json`), approval hash, and ear-vs-eye phonetic decoupling (`tts_phonetic`).
-- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 16 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
+- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 17 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
 - [`skills/camera-movements/SKILL.md`](../camera-movements/SKILL.md) — 46-move AI cinematography library (`moves.json`) + 5-slot camera prompt grammar (`Camera / Movement / Speed / Framing / End`) + first-frame reference lock assembly.
 - [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md) — 20-shot character sheet from one photo, and how to check every still against it before any clip.
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.

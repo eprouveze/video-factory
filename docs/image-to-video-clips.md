@@ -122,6 +122,8 @@ clips-to-make/
 ```
 
 - **Write for the operator's own machine and browser.** Ask which ones before giving a command or a link.
+- **Ask for "no music" and name the sounds wanted** when the clip comes with audio: it is one mixed track, so
+  music inside it blocks reuse of every other sound (`skills/quality-rules/SKILL.md`, section 4).
 - **List what only a person can do** before starting: sign-in, captcha, the system file window, save prompts.
 - **Write the settings once** at the top of the index: model, aspect, length, one output per run.
 - **Before the first run,** check the signed-in account and the cost shown on the button. Credits
