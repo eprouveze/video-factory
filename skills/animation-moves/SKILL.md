@@ -120,6 +120,7 @@ The same as for the camera:
 | `cue: "land"` | Be at rest on the word. Right for a thing that hits or points. `arrow-point` does this by default. |
 | `item_anchors` | One word per later beat, in the order they are said: each item, step, version, line or comment; or the moment of the mark, swap, wipe, zoom or tap. `null` keeps the default gap for one item. |
 | `at_ms` | Milliseconds from the scene start, for scenes with no narration. |
+| `hold_ms` | Time from the **start** of the animation until it leaves, entrance included. Leave it out to keep the drawing to the end of the scene. With `exit`, the way it leaves. |
 
 **Reading time counts from the moment the text is at rest.** On-screen text stays readable at least 2.5 s
 after it settles, more if it is long: words divided by 3, plus 1 second. While a list builds, the items
@@ -146,7 +147,9 @@ jump. Past 800 ms the viewer waits, unless the path is the message (a line that 
 
 **Stagger.** Items of a group start one after the other and overlap. Each gap is shorter than the one before
 (factor 0.86, whole wave under 0.9 s), so the group reads as one wave with a leader. Even gaps read as a
-machine. When each item has its own spoken word, `item_anchors` replaces the stagger.
+machine. This is for groups that are taken in at once (`list-wave`, `mask-reveal`). Moves that are read one item
+at a time (`step-chain`, `version-stack`, `code-reveal`, `comment-cards`) do not overlap: the next item waits
+until the one before is at rest. When each item has its own spoken word, `item_anchors` replaces both.
 
 **Time, not frames.** Every position is computed from the time, never from the frame before. A renderer asks
 for frames in any order. No CSS transitions, no `setTimeout`, no random numbers without a fixed seed.
@@ -282,16 +285,17 @@ look at the frames. A move that you cannot show does not go in the catalogue.
 
 ## 7. The catalogue
 
-The reading hold is 2.5 s or more at rest for every move that shows text (section 3).
+"At rest" is the shortest time the result must stay on screen once it stops moving; long text needs more
+(section 3).
 
 ### Entrances (4): how something arrives
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `E1` | `rise-in` | Here is the next thing. Neutral and calm; it adds no opinion of its own. | The default arrival for a headline, a claim or a definition. Use it when you have no stronger reason to pick another entrance. | The words are a punchline or a number that should hit; use stamp-land or number-count. Not for five lines in a row: that is list-wave. | 500 ms, `out-cubic` | `animations[]` |
-| `E2` | `scale-settle` | This object has been put on the table. It has weight and it is staying. | One self-contained thing: a price, a badge, a product shot, a single card. | Running text or lists: growing letters are hard to read. Not on a full-frame picture; use still-push. | 420 ms, `out-back` | `animations[]` |
-| `E3` | `mask-reveal` | A title is being unveiled. Confident, a little formal. | Chapter titles and openings of two or three short lines, set large. | Lines longer than about five words, or body text. More than once per chapter it becomes a tic. | 620 ms, `out-quint`, 130 ms between items | `animations[]` |
-| `E4` | `list-wave` | These belong together, and the first one matters most. | Two to five short parallel items. Name them in the narration and give item_anchors so each one arrives on its word. | More than five items (split the scene), or items that are really steps; use step-chain. | 450 ms, `out-cubic`, 160 ms between items | `animations[]` |
+| `E1` | `rise-in` | Here is the next thing. Neutral and calm; it adds no opinion of its own. | The default arrival for a headline, a claim or a definition. Use it when you have no stronger reason to pick another entrance. | The words are a punchline or a number that should hit; use stamp-land or number-count. Not for five lines in a row: that is list-wave. | 500 ms, `out-cubic`; at rest 2.5 s | `animations[]` |
+| `E2` | `scale-settle` | This object has been put on the table. It has weight and it is staying. | One self-contained thing: a price, a badge, a product shot, a single card. | Running text or lists: growing letters are hard to read. Not on a full-frame picture; use ken-burns. | 420 ms, `out-back`; at rest 2.5 s | `animations[]` |
+| `E3` | `mask-reveal` | A title is being unveiled. Confident, a little formal. | Chapter titles and openings of two or three short lines, set large. | Lines longer than about five words, or body text. More than once per chapter it becomes a tic. | 620 ms, `out-quint`, 130 ms between items; at rest 2.5 s | `animations[]` |
+| `E4` | `list-wave` | These belong together, and the first one matters most. | Two to five short parallel items. Name them in the narration and give item_anchors so each one arrives on its word. | More than five items (split the scene), or items that are really steps; use step-chain. | 450 ms, `out-cubic`, 160 ms between items; at rest 2.5 s | `animations[]` |
 
 ### Exits (3): how it leaves, inside a scene; set with `exit` and `hold_ms`
 
@@ -305,52 +309,52 @@ The reading hold is 2.5 s or more at rest for every move that shows text (sectio
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `T1` | `typewriter` | Someone is writing this right now: a question, a prompt, a message. | Text that a person would really type: a search, a chat prompt, a short note. Aim for under 60 characters. | Text nobody types (a title, a quote from a book): the viewer waits for letters for no reason. For shell sessions use the terminal graphic. | 22 characters a second | `animations[]` |
-| `T2` | `highlight-sweep` | In this sentence, these are the words that count. | A quote or a clause the viewer must read in full, with one phrase to remember. Sweep on the spoken word (item_anchors). | The sentence has two or more phrases to mark, or it is so short that the whole line is the point. | 480 ms, `in-out-cubic` | `animations[]` |
-| `T3` | `kinetic-caption` | Listen to this line. The words arrive as they are said. | One key sentence with no other picture. It follows word_timings when text repeats the narration word for word. Set captions to none on that scene. | The scene already shows captions: two moving copies of the same words. Not for a whole video. | 200 ms, `out-cubic` | `animations[]` |
-| `T4` | `word-swap` | You thought it was this. It is that. | A correction or a reframing that turns on one word. | The old wording must stay visible to compare; use cross-out. Not for more than one swap in a sentence. | 450 ms, `in-out-cubic` | `animations[]` |
-| `T5` | `number-count` | This quantity is big, or it changed. | A number whose size is the message. Start from a real earlier value when there is one, not always from zero. | Dates, version numbers, phone numbers, or small counts such as 3: rolling through values means nothing there. | 700 ms, `out-cubic` | `graphics[]` `counter` |
+| `T1` | `typewriter` | Someone is writing this right now: a question, a prompt, a message. | Text that a person would really type: a search, a chat prompt, a short note. Aim for under 60 characters. | Text nobody types (a title, a quote from a book): the viewer waits for letters for no reason. For shell sessions use the terminal graphic. | 22 characters a second; at rest 2.5 s | `animations[]` |
+| `T2` | `highlight-sweep` | In this sentence, these are the words that count. | A quote or a clause the viewer must read in full, with one phrase to remember. Sweep on the spoken word (item_anchors). | The sentence has two or more phrases to mark, or it is so short that the whole line is the point. | 480 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
+| `T3` | `kinetic-caption` | Listen to this line. The words arrive as they are said. | One key sentence with no other picture. It follows word_timings when text repeats the narration word for word. Set captions to none on that scene. | The scene already shows captions: two moving copies of the same words. Not for a whole video. | 200 ms, `out-cubic`; at rest 2.5 s | `animations[]` |
+| `T4` | `word-swap` | You thought it was this. It is that. | A correction or a reframing that turns on one word. | The old wording must stay visible to compare; use cross-out. Not for more than one swap in a sentence. | 450 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
+| `T5` | `number-count` | This quantity is big, or it changed. | A number whose size is the message. Start from a real earlier value when there is one, not always from zero. | Dates, version numbers, phone numbers, or small counts such as 3: rolling through values means nothing there. | 700 ms, `out-cubic`; at rest 2.5 s | `graphics[]` `counter` |
 
 ### Emphasis (7): pointing at one thing
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `M1` | `circle-mark` | Look exactly here. A person is pointing with a pen. | One word in a line (text and mark), or one detail of a picture (image, image_size and at). | The detail is too small to see even when circled; use zoom-to-detail. One circle at a time. | 520 ms, `in-out-cubic` | `animations[]` |
-| `M2` | `underline-draw` | Yes, this. Lighter than a circle, closer to agreement than to alarm. | The key phrase of a sentence that is already on screen, drawn as the voice says it. | Text at the bottom of the frame, next to the captions. Never together with highlight-sweep in one sentence. | 420 ms, `in-out-cubic` | `animations[]` |
-| `M3` | `arrow-point` | That thing there has a name, and this is it. | Naming one part of a photo, a map or a screenshot. The arrow tip lands on the spoken word. | Three or more parts to name: show them one scene at a time, or draw the diagram instead. | 520 ms, `out-cubic` | `animations[]` |
-| `M4` | `cross-out` | This is wrong, and you should see that it was there. | A myth, an old price, a rejected option. Follow it with the right answer in the same panel (replace). | Mocking a person or a named competitor. Not when the viewer never believed the crossed-out thing. | 450 ms, `linear` | `graphics[]` `strike` |
-| `M5` | `stamp-land` | Verdict. The question is closed. | One short verdict of one to three words, with a hit in the sound design on the same frame. | More than once in a minute. A second stamp makes the first one a decoration. | 220 ms, `linear` | `graphics[]` `stamp` |
-| `M6` | `zoom-to-detail` | You have seen the whole. Now see the part that decides it. | A screenshot, map, document or photo where the point is small. The whole picture shows first so the viewer knows where they are. | The source is too soft: the zoomed crop needs its own pixels (picture width at least the frame width times the zoom). | 900 ms, `in-out-cubic` | `animations[]` |
-| `M7` | `spotlight-dim` | Forget the rest for a moment. | A busy picture or interface where the detail is large enough to read at its real size. | A dark picture: dimming it further shows nothing. Use circle-mark there. | 500 ms, `in-out-cubic` | `animations[]` |
+| `M1` | `circle-mark` | Look exactly here. A person is pointing with a pen. | One word in a line (text and mark), or one detail of a picture (image, image_size and at). | The detail is too small to see even when circled; use zoom-to-detail. One circle at a time. | 520 ms, `in-out-cubic`; at rest 1.5 s | `animations[]` |
+| `M2` | `underline-draw` | Yes, this. Lighter than a circle, closer to agreement than to alarm. | The key phrase of a sentence that is already on screen, drawn as the voice says it. | Text at the bottom of the frame, next to the captions. Never together with highlight-sweep in one sentence. | 420 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
+| `M3` | `arrow-point` | That thing there has a name, and this is it. | Naming one part of a photo, a map or a screenshot. The arrow tip lands on the spoken word. | Three or more parts to name: show them one scene at a time, or draw the diagram instead. | 520 ms, `out-cubic`; at rest 2.5 s | `animations[]` |
+| `M4` | `cross-out` | This is wrong, and you should see that it was there. | A myth, an old price, a rejected option. Follow it with the right answer in the same panel (replace). | Mocking a person or a named competitor. Not when the viewer never believed the crossed-out thing. | 450 ms, `linear`; at rest 2.5 s | `graphics[]` `strike` |
+| `M5` | `stamp-land` | Verdict. The question is closed. | One short verdict of one to three words, with a hit in the sound design on the same frame. | More than once in a minute. A second stamp makes the first one a decoration. | 220 ms, `linear`; at rest 2.5 s | `graphics[]` `stamp` |
+| `M6` | `zoom-to-detail` | You have seen the whole. Now see the part that decides it. | A screenshot, map, document or photo where the point is small. The whole picture shows first so the viewer knows where they are. | The source is too soft: the zoomed crop needs its own pixels (picture width at least the frame width times the zoom). | 900 ms, `in-out-cubic`; at rest 2 s | `animations[]` |
+| `M7` | `spotlight-dim` | Forget the rest for a moment. | A busy picture or interface where the detail is large enough to read at its real size. | A dark picture: dimming it further shows nothing. Use circle-mark there. | 500 ms, `in-out-cubic`; at rest 1.5 s | `animations[]` |
 
 ### Comparison (4): two or more states
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `C1` | `before-after-wipe` | Same place, same framing. Watch what changed. | Two pictures with identical framing where the difference is visible at a glance. | The framing differs, or the change is a feeling and not something you can see; use side-by-side. | 1100 ms, `in-out-cubic` | `animations[]` |
-| `C2` | `side-by-side` | Here are two options. This one wins, or: you choose. | Two alternatives that need words. The second pane arrives when the voice reaches it; winner dims the other. | Three or more options, or differences spread over many attributes: that is a table, and a table is a poor film scene. | 480 ms, `out-cubic` | `animations[]` |
-| `C3` | `cross-dissolve` | Time passed, or: one thing slowly became the other. | Gradual change with matching framing: a season, a proof, an ageing wall. | The viewer must spot the difference: half-mixed pictures hide it. Use before-after-wipe. | 1400 ms, `in-out-sine` | `animations[]` |
-| `C4` | `version-stack` | It took several tries. The last one rests on the others. | Drafts, prototypes or releases, two to four of them, in order. | The versions must be compared with each other: older ones are covered. Use side-by-side. | 520 ms, `out-cubic`, 1100 ms between items | `animations[]` |
+| `C1` | `before-after-wipe` | Same place, same framing. Watch what changed. | Two pictures with identical framing where the difference is visible at a glance. | The framing differs, or the change is a feeling and not something you can see; use side-by-side. | 1100 ms, `in-out-cubic`; at rest 1.8 s | `animations[]` |
+| `C2` | `side-by-side` | Here are two options. This one wins, or: you choose. | Two alternatives that need words. The second pane arrives when the voice reaches it; winner dims the other. | Three or more options, or differences spread over many attributes: that is a table, and a table is a poor film scene. | 480 ms, `out-cubic`; at rest 2.5 s | `animations[]` |
+| `C3` | `cross-dissolve` | Time passed, or: one thing slowly became the other. | Gradual change with matching framing: a season, a proof, an ageing wall. | The viewer must spot the difference: half-mixed pictures hide it. Use before-after-wipe. | 1400 ms, `in-out-sine`; at rest 1.8 s | `animations[]` |
+| `C4` | `version-stack` | It took several tries. The last one rests on the others. | Drafts, prototypes or releases, two to four of them, in order. | The versions must be compared with each other: older ones are covered. Use side-by-side. | 520 ms, `out-cubic`, 1100 ms between items; at rest 2.5 s | `animations[]` |
 
 ### Data & Diagrams (5): quantities, order and time
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `D1` | `line-draw` | Follow the trend. It ends here. | One series over time, up to about eight points. The last value appears as the line reaches it. | Several series, or a story about single values and not about the direction; use bar-growth. | 1300 ms, `in-out-cubic` | `animations[]` |
-| `D2` | `bar-growth` | Compare these sizes. | Two to five categories on one scale that starts at zero. Accent the one bar the sentence is about. | Values that are nearly equal: growing bars promise a difference that is not there. | 500 ms, `linear`, 180 ms between items | `graphics[]` `bar` |
-| `D3` | `step-chain` | This leads to that. Order matters. | A process of three to five steps. Give item_anchors so each box arrives on its word; the arrow draws just before its box. | Items with no order (list-wave), or branches and loops: draw a real diagram. | 420 ms, `out-cubic`, 650 ms between items | `animations[]` |
-| `D4` | `timeline-travel` | These moments are connected, and time runs this way. | Three to five dated events. | The gaps between dates are the story: this line spaces its points evenly. | 900 ms, `linear` | `graphics[]` `timeline` |
-| `D5` | `checklist-tick` | Done, done, done. Progress you can count. | Conditions that are met, or a recap of what was covered. | Items that are not finished, unless done is set to false on them: a tick is a claim. | 200 ms, `linear`, 300 ms between items | `graphics[]` `checklist` |
+| `D1` | `line-draw` | Follow the trend. It ends here. | One series over time, up to about eight points. The last value appears as the line reaches it. | Several series, or a story about single values and not about the direction; use bar-growth. | 1300 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
+| `D2` | `bar-growth` | Compare these sizes. | Two to five categories on one scale that starts at zero. Accent the one bar the sentence is about. | Values that are nearly equal: growing bars promise a difference that is not there. | 500 ms, `linear`, 180 ms between items; at rest 2.5 s | `graphics[]` `bar` |
+| `D3` | `step-chain` | This leads to that. Order matters. | A process of three to five steps. Give item_anchors so each box arrives on its word; the arrow draws just before its box. | Items with no order (list-wave), or branches and loops: draw a real diagram. | 420 ms, `out-cubic`, 650 ms between items; at rest 2.5 s | `animations[]` |
+| `D4` | `timeline-travel` | These moments are connected, and time runs this way. | Three to five dated events. | The gaps between dates are the story: this line spaces its points evenly. | 900 ms, `linear`; at rest 2.5 s | `graphics[]` `timeline` |
+| `D5` | `checklist-tick` | Done, done, done. Progress you can count. | Conditions that are met, or a recap of what was covered. | Items that are not finished, unless done is set to false on them: a tick is a claim. | 200 ms, `linear`, 300 ms between items; at rest 2.5 s | `graphics[]` `checklist` |
 
 ### Screens & Code (5): interfaces, code and logs
 
 | ID | Slug | It says to the viewer | Use it for | Not for | Timing | Field |
 |---|---|---|---|---|---|---|
-| `S1` | `code-reveal` | It is built like this, one line at a time. | Up to ten short lines, revealed at the pace of the explanation. | Code the viewer should copy: link to it. Not for a file that already exists; show it whole and use line-focus. | 300 ms, `out-cubic`, 320 ms between items | `animations[]` |
-| `S2` | `line-focus` | You can ignore the rest of this file. | Pointing at one line, or a run of lines, in code or a config that is already on screen. | The lines to compare are far apart; use two scenes. | 420 ms, `in-out-cubic` | `animations[]` |
-| `S3` | `log-scroll` | A lot happened here. Only the last line matters. | Showing volume or effort: a long run, hundreds of checks, a long history. The final line stops and is readable. | The viewer must read the lines; use code-reveal or the terminal graphic. | 2200 ms, `out-cubic` | `animations[]` |
-| `S4` | `comment-cards` | Real people answered, one after the other. | Two or three short comments, quoted word for word from a real source. | Invented reactions. Not for a dialogue between two people; use the chat graphic. | 380 ms, `out-cubic`, 900 ms between items | `animations[]` |
-| `S5` | `cursor-tap` | You do this one thing, and this happens. | The single action of a product step. The tap lands on the verb (item_anchors) and the button changes state. | A path of many clicks, or a real screen you could record: a recording is more honest. | 800 ms, `in-out-cubic` | `animations[]` |
+| `S1` | `code-reveal` | It is built like this, one line at a time. | Up to ten short lines, revealed at the pace of the explanation. | Code the viewer should copy: link to it. Not for a file that already exists; show it whole and use line-focus. | 300 ms, `out-cubic`, 320 ms between items; at rest 2.5 s | `animations[]` |
+| `S2` | `line-focus` | You can ignore the rest of this file. | Pointing at one line, or a run of lines, in code or a config that is already on screen. | The lines to compare are far apart; use two scenes. | 420 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
+| `S3` | `log-scroll` | A lot happened here. Only the last line matters. | Showing volume or effort: a long run, hundreds of checks, a long history. The final line stops and is readable. | The viewer must read the lines; use code-reveal or the terminal graphic. | 2200 ms, `out-cubic`; at rest 2.5 s | `animations[]` |
+| `S4` | `comment-cards` | Real people answered, one after the other. | Two or three short comments, quoted word for word from a real source. | Invented reactions. Not for a dialogue between two people; use the chat graphic. | 380 ms, `out-cubic`, 900 ms between items; at rest 2.5 s | `animations[]` |
+| `S5` | `cursor-tap` | You do this one thing, and this happens. | The single action of a product step. The tap lands on the verb (item_anchors) and the button changes state. | A path of many clicks, or a real screen you could record: a recording is more honest. | 800 ms, `in-out-cubic`; at rest 2.5 s | `animations[]` |
 
 ### Transitions (4): between two scenes; set with `transition_in` on the incoming scene
 

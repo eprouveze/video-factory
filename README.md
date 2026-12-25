@@ -120,7 +120,7 @@ while the 5-slot camera prompt is attached only to the video clip call (`visual.
 The camera library is for shots a video model makes. For text, charts, diagrams, interfaces, code,
 comparisons, transitions and flat pictures, [`skills/animation-moves/`](skills/animation-moves/SKILL.md) has
 39 named animations in 9 categories. Each entry says what the motion tells the viewer, when not to use it,
-how long it takes at 24 and 30 fps, and how long the result must stay on screen.
+how long it takes (the CLI also gives it in frames at 24 and 30 fps), and how long the result must stay on screen.
 
 ![Two moments of each of the 39 animations: one while it moves, one at rest](examples/animation-moves/contact-sheet.jpg)
 

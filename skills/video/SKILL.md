@@ -58,7 +58,7 @@ During **storyboard and cut-list creation** (Phase A of `/video`, Phase 3 of `/m
 
 ---
 
-## 2d. Drawn and Animated Scenes (39 Animation Moves)
+## 2.1 Drawn and Animated Scenes (39 Animation Moves)
 
 Camera movements are for shots that a video model makes. Everything that **we draw** (text, numbers, charts, diagrams, interfaces, code, a before and after, the join between two scenes, a flat picture that needs life) takes its motion from [`skills/animation-moves`](../animation-moves/SKILL.md). Ask the same question at storyboard time for each scene:
 

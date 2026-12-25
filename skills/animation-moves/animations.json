@@ -17,7 +17,7 @@
       "id": "E2", "slug": "scale-settle", "aliases": ["pop-in", "settle", "card-in"], "name": "Scale and settle", "category": "Entrances",
       "says": "This object has been put on the table. It has weight and it is staying.",
       "when_to_use": "One self-contained thing: a price, a badge, a product shot, a single card.",
-      "when_not": "Running text or lists: growing letters are hard to read. Not on a full-frame picture; use still-push.",
+      "when_not": "Running text or lists: growing letters are hard to read. Not on a full-frame picture; use ken-burns.",
       "duration_ms": 420, "easing": "out-back", "stagger_ms": null, "min_hold_ms": 2500, "reading": true, "cue": "start",
       "props": { "required": ["text"], "optional": ["sub", "image"] },
       "recipe": { "kind": "animation", "beats": 0 },
@@ -51,7 +51,7 @@
       "duration_ms": 220, "easing": "in-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
       "props": { "required": [], "optional": [] },
       "recipe": { "kind": "exit" },
-      "example": { "move": "rise-in", "props": { "text": "First idea" }, "hold_ms": 2700 }
+      "example": { "move": "rise-in", "props": { "text": "First idea" }, "hold_ms": 3300 }
     },
     {
       "id": "X2", "slug": "lift-out", "aliases": ["rise-out", "float-off"], "name": "Lift out", "category": "Exits",
@@ -61,7 +61,7 @@
       "duration_ms": 260, "easing": "in-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
       "props": { "required": [], "optional": [] },
       "recipe": { "kind": "exit" },
-      "example": { "move": "rise-in", "props": { "text": "Then the next one" }, "hold_ms": 2700 }
+      "example": { "move": "rise-in", "props": { "text": "Then the next one" }, "hold_ms": 3300 }
     },
     {
       "id": "X3", "slug": "shrink-to-corner", "aliases": ["park-in-corner", "keep-as-reference"], "name": "Shrink to corner", "category": "Exits",
@@ -71,7 +71,7 @@
       "duration_ms": 550, "easing": "in-out-cubic", "stagger_ms": null, "min_hold_ms": 0, "reading": false, "cue": "start",
       "props": { "required": [], "optional": [] },
       "recipe": { "kind": "exit" },
-      "example": { "move": "scale-settle", "props": { "text": "Goal: 75%", "sub": "water to flour" }, "hold_ms": 2700 }
+      "example": { "move": "scale-settle", "props": { "text": "Goal: 75%", "sub": "water to flour" }, "hold_ms": 3300 }
     },
     {
       "id": "T1", "slug": "typewriter", "aliases": ["type-on", "typing"], "name": "Typewriter", "category": "Text",

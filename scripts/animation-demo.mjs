@@ -37,7 +37,7 @@ export function demoScene(entry) {
     return { id, duration_ms: 4600, tts_script: "now", captions: "none", visual: stage, graphics: [{ kind: entry.recipe.graphic, anchor: "now", slot: "center", props: ex.props }] };
   const anim =
     kind === "exit"
-      ? { move: ex.move, at_ms: LEAD_IN_MS, props: ex.props, exit: entry.slug, hold_ms: ex.hold_ms + 600 }
+      ? { move: ex.move, at_ms: LEAD_IN_MS, props: ex.props, exit: entry.slug, hold_ms: ex.hold_ms }
       : { move: entry.slug, at_ms: LEAD_IN_MS, props: ex.props };
   const scene = { id, duration_ms: 60000, visual: stage, animations: [anim] };
   const item = scheduleAnimation(scene, anim, bySlug);

@@ -5,6 +5,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MEDIA_SOURCES, checkAnimations } from "../scripts/lib/animation-gates.mjs";
 import { isMediaVisualSource } from "../remotion/src/visual-routing.mjs";
+import { listAnimations, manifestRecipe } from "../scripts/lib/animation-moves.mjs";
 import { animationAssets } from "../scripts/lib/animation-schedule.mjs";
 import { approvalHash, cutFrames } from "../scripts/lib/manifest-lib.mjs";
 import { validate } from "../scripts/validate-manifest.mjs";
@@ -133,4 +134,11 @@ test("the examples in the guide are valid as printed", () => {
   assert.deepEqual(found(film({ duration_ms: 9000, ...JSON.parse(`{${two}}`) })), []);
   assert.deepEqual(found(film({ tts_script: "Look at the signature at the end of the page", animations: [JSON.parse(detail)] })), []);
   assert.deepEqual(found(film(JSON.parse(`{${transition}}`))), []);
+});
+
+test("the example of every animation and exit leaves time to read it", () => {
+  for (const e of [...listAnimations()].filter((x) => ["animation", "exit"].includes(x.recipe.kind))) {
+    const { value } = manifestRecipe(e, { atMs: 1000 });
+    assert.deepEqual(found(film({ duration_ms: 20000, animations: [value] })), [], e.slug);
+  }
 });

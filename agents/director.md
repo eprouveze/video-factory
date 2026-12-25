@@ -22,8 +22,9 @@ Responsibilities:
   drive progression, and reserve high-kinetic moves (`crash-zoom-in`, `whip-pan-right`, `snorricam`,
   `orbit-clockwise`, `crane-up`) for earned turns and reveals. For every scene that we **draw** (text, chart,
   diagram, interface, comparison) or a still that must hold the screen, choose from the 39 moves in
-  `skills/animation-moves` instead: write the sentence the motion must say, take the move that says it, and
-  set `animations[]` with an `anchor`. One lead per moment, three in a scene at the most, `transition_in`
+  `skills/animation-moves` instead: write the sentence the motion must say, take the move that says it, tie
+  it to a spoken word with `anchor`, and put it in the field that `node scripts/animation-move.mjs build --move <slug>` prints
+  (`animations[]` for most, `graphics[]` for panels, `visual` for a still). One lead per moment, three in a scene at the most, `transition_in`
   only where a chapter changes. Decide where b-roll is
   *motivated* (a named concept with a concrete visual referent), not inserted on a timer.
 - **Pacing:** map cut rhythm to the emotional arc; place a pattern interrupt around 25-35s.
