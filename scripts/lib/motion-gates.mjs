@@ -5,9 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { anchorIndex, anchorMs, sceneFrameRange, sceneMs } from "./anchors.mjs";
 import {
-  TEXT_GRAPHIC_KINDS,
   checkBoxInVerticalSafeZone,
-  extractGraphicText,
   sceneBoxCandidates,
 } from "./reading-safezone.mjs";
 
@@ -164,10 +162,8 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
           s.id,
           `"${g.kind}" on "${g.anchor}" needs ${Math.round(settle)} ms to finish arriving but is on screen ${Math.round(visible)} ms`,
         );
-      // ── hold: text is held by the reading-time gate, which asks for more ──
-      const readingTime =
-        rules.reading_time !== false && TEXT_GRAPHIC_KINDS.has(g.kind) && extractGraphicText(g);
-      if (!readingTime && visible - settle < minHold)
+      // ── hold: counted from rest; reading-time counts from the entrance, so text needs both ──
+      if (visible - settle < minHold)
         err(
           "hold",
           s.id,

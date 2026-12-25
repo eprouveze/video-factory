@@ -64,7 +64,7 @@
       return `<div class="vf-num">${esc(p.display || `${Math.round(pct)}%`)}</div><div class="vf-bar-track"><div class="vf-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
     }
     if (k === "tally") {
-      const total = Math.max(1, Number(p.count ?? 5));
+      const total = clamp(Number(p.count ?? 5), 1, 60);
       const lit = Number(p.lit ?? 3);
       const pips = Array.from({ length: total }, (_, i) => `<span class="vf-pip ${i < lit && item(i, 0.05, 0.12) >= 1 ? "lit" : ""}"></span>`).join("");
       return `<div class="vf-tally">${pips}</div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
@@ -151,8 +151,13 @@
         let shown = activeState.value ?? "";
         const k = (t - Number(activeState.start_s || 0)) / 0.6;
         const rolls = ["counter", "progress"].includes(throughLine.kind ?? "counter");
-        if (rolls && prevState && k < 1 && typeof shown === "number" && typeof prevState.value === "number") {
-          shown = (prevState.value + (shown - prevState.value) * easeOut(k)).toFixed(Number(throughLine.decimals ?? 0));
+        if (rolls && typeof shown === "number") {
+          if (prevState && typeof prevState.value === "number") {
+            shown = prevState.value + (shown - prevState.value) * easeOut(k);
+          }
+          // one precision for the whole film, or the number changes width when it lands
+          const digits = throughLine.states.map((st) => (String(st.value).split(".")[1] || "").length);
+          shown = shown.toFixed(Number(throughLine.decimals ?? Math.max(...digits)));
         }
         const val = `${throughLine.prefix || ""}${shown}${throughLine.suffix || ""}`;
         tlEl.innerHTML = `${throughLine.label ? `<div class="vf-tl-lbl">${esc(throughLine.label)}</div>` : ""}<div class="vf-tl-val">${esc(val)}</div>`;

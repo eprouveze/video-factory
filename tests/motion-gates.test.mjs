@@ -89,6 +89,15 @@ test("hold: key content under 1.5 s at rest fails, at 1.5 s passes", () => {
   assert.deepEqual(failing((m) => (m.scenes[1].graphics[0].anchor = "five")), ["hold"]);
 });
 
+test("hold: text that has only just finished arriving fails, even with its reading time met", () => {
+  const line = (hold_ms) =>
+    failing((m) =>
+      m.scenes[0].graphics.push({ kind: "terminal", anchor: "five", hold_ms, props: { lines: ["x".repeat(120)] } }),
+    );
+  assert.deepEqual(line(4000), ["hold"], "typed at 3750 ms, gone at 4000");
+  assert.deepEqual(line(5250), []);
+});
+
 test("ease: a counter that snaps, stands still or has no number fails", () => {
   const props = (p) => failing((m) => Object.assign(m.scenes[0].graphics[0].props, p));
   assert.deepEqual(props({ roll_s: 0 }), ["ease"]);
@@ -116,12 +125,13 @@ test("stagger: repeats entering together, or a list cut off before its last item
     }),
     ["stagger", "hold"],
   );
-  // a 120-character line types for 3.75 s with 3 s left; one word, so reading time is content
+  // a 120-character line types for 3.75 s with 3 s left; one word, so reading time is content.
+  // Remotion shows the full line for none of it, so hold fails too.
   assert.deepEqual(
     failing((m) =>
       m.scenes[0].graphics.push({ kind: "terminal", anchor: "eight", props: { lines: ["x".repeat(120)] } }),
     ),
-    ["stagger"],
+    ["stagger", "hold"],
   );
 });
 
@@ -239,9 +249,22 @@ test("engine: list items arrive one after the other and all are there at rest", 
   const lit = (t) => tally.graphic(t).split("vf-pip lit").length - 1;
   assert.ok(lit(1.2) > 0 && lit(1.2) < 5);
   assert.equal(lit(2), 5);
+  // the gate times at most 60 pips, so the engine draws at most 60
+  assert.equal(engine({ kind: "tally", props: { count: 100, lit: 100 } }).graphic(5).split("vf-pip lit").length - 1, 60);
   const list = engine({ kind: "checklist", props: { items: ["a", "b", "c"] } });
   const ticks = (t) => list.graphic(t).split("✓").length - 1;
   assert.deepEqual([1.1, 1.25, 1.55, 1.85].map(ticks), [0, 1, 2, 3]);
+});
+
+test("engine: the through-line keeps one precision before, during and after a roll", () => {
+  const states = [{ value: 0.2, start_s: 0 }, { value: 0.8, start_s: 5 }];
+  const shown = (device) => {
+    const e = engine(null, { kind: "counter", states, ...device });
+    return [1, 5, 5.2, 9].map((t) => e.line(t).match(/vf-tl-val">([\d.]+)/)[1]);
+  };
+  assert.deepEqual([shown({})[0], shown({})[1], shown({})[3]], ["0.2", "0.2", "0.8"]);
+  assert.deepEqual(new Set(shown({}).map((v) => v.length)), new Set([3]));
+  assert.deepEqual(new Set(shown({ decimals: 2 }).map((v) => v.length)), new Set([4]));
 });
 
 test("engine: a graphic present at frame 0 is already at rest there", () => {
