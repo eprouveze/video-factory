@@ -122,10 +122,9 @@ How to run it:
    any machine, put them on one contact sheet, and have Claude compare them with the photos.
    Expect a round of fixes: exposure too bright, surfaces fighting (coplanar faces), a prop
    clipping through another, camera framing.
-3. **Render the animation on a GPU**: a cloud GPU notebook (Google Colab, RunPod, any CUDA
-   box) running Blender headless with Cycles, the frame range split into chunks so a timeout
-   loses one chunk, not the render. Tear the runtime down in a `finally` so no paid GPU is
-   left running.
+3. **Render the animation on a GPU**: your own first (a gaming PC or an Apple Silicon Mac), a
+   rented one only when that is too slow. Which one, the commands, and how to be sure a rented
+   machine is really gone: [`docs/gpu-options.md`](../../docs/gpu-options.md).
 4. **Check duration and stray frames** like any other clip before it enters the edit.
 
 Use the 3D render as a **reference video** only to keep its camera path and layout, and check people and look
@@ -157,6 +156,6 @@ viewer cannot finish reading is not funny. This is the most common note on a fir
 | One re-voiced line (voice clone) | ~0.01 USD |
 | 3 style tests (6 s, Lite) | ~0.72 USD |
 | One 10 s generated hero shot | ~0.80 USD |
-| 8 s Blender render on a cloud GPU | GPU time only (free on an existing Colab plan) |
+| 8 s Blender render on a cloud GPU | GPU time only (Colab uses prepaid compute units, your own PC only electricity) |
 
 Plus the Claude subscription. Everything else (ffmpeg, Playwright, HTML, Blender) is free.

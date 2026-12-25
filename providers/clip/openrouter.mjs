@@ -646,10 +646,8 @@ async function main() {
     if (Number.isFinite(ms)) duration_ms = ms;
   } catch {}
 
-  const actualCost =
-    typeof statusObj?.usage?.total_cost === "number"
-      ? statusObj.usage.total_cost
-      : built.estCostUsd;
+  // usage.cost is what OpenRouter charged. Without it there is only our estimate, and it is never sent back as a cost.
+  const billed = typeof statusObj?.usage?.cost === "number" ? statusObj.usage.cost : null;
 
   writeFileSync(
     provPath,
@@ -660,7 +658,8 @@ async function main() {
         polling_url: pollingUrl,
         clip_sha256: sha256File(out),
         duration_ms,
-        cost_usd: actualCost,
+        cost_usd: billed,
+        cost_estimate_usd: built.estCostUsd,
       }),
       null,
       2,
@@ -668,7 +667,7 @@ async function main() {
   );
 
   const outObj = { clip_path: out, duration_ms };
-  if (typeof actualCost === "number") outObj.cost_usd = actualCost;
+  if (billed !== null) Object.assign(outObj, { cost_usd: billed, cost_basis: "billed", task_id: String(jobId) });
   process.stdout.write(JSON.stringify(outObj) + "\n");
 }
 

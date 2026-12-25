@@ -29,6 +29,8 @@ import {
   normalizeParallaxPlanes,
   parallaxInputFingerprint,
   unstackStillToPlanes,
+  NB3_UNSTACK_EST_USD,
+  resolveNb3Script,
 } from "./lib/parallax.mjs";
 
 function synthesizeWordTimings(text, duration_ms) {
@@ -193,7 +195,10 @@ for (let i = 0; i < scenes.length; i++) {
       try {
         let r;
         try {
-          r = runAdapter(adapterPath("stt", reg.capabilities.stt.default), { audio_path: vp });
+          const sttProv = reg.capabilities.stt.default;
+          r = spend("stt", sttProv, { scene: s.id, seconds: s.duration_ms / 1000 }, () =>
+            runAdapter(adapterPath("stt", sttProv), { audio_path: vp }),
+          );
         } catch (primarySttErr) {
           if (reg.capabilities.stt.adapters?.parakeet) {
             r = runAdapter(adapterPath("stt", "parakeet"), { audio_path: vp });
@@ -442,7 +447,8 @@ for (let i = 0; i < scenes.length; i++) {
     const cachedFail = gate?.fingerprint === fp && gate?.fallback === true && !pCfg.retry;
     if (!hasAuthorPlanes && !cachedPass && !cachedFail) {
       const outDir = join(projDir, "assets", "parallax", s.id);
-      const res = unstackStillToPlanes({
+      const unstackUsd = NB3_UNSTACK_EST_USD * (pCfg.two_pass ? 2 : 1) * (pCfg.mid_desc ? 2 : 1);
+      const unstack = () => unstackStillToPlanes({
         imagePath: join(projDir, s.visual.asset),
         outDir,
         projDir,
@@ -452,6 +458,9 @@ for (let i = 0; i < scenes.length; i++) {
         midDesc: pCfg.mid_desc,
         twoPass: Boolean(pCfg.two_pass),
       });
+      const res = resolveNb3Script()
+        ? spend("image", "nano-banana-pro", { scene: s.id, est_usd: unstackUsd }, unstack)
+        : unstack();
       s.visual._parallax_gate = {
         passed: res.ok,
         fallback: res.fallback,
