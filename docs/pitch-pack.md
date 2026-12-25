@@ -52,6 +52,7 @@ in `pitch.json`, show the request to the person who pays, and record their yes:
 `node scripts/pitch-pack.mjs <project> --approve --by "<their name>"`
 
 The stage refuses a paid call without that approval, and the approval lapses when the briefs, the
-capture, the palette, the aspect, the adapter or the cap change. Calls go through the project's
+capture, the palette, the aspect, the adapter, its model settings or the cap change. Calls go through the project's
 `ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. A frame
-already made is reused; `--remake <id>` makes one again, within the same cap.
+already made is reused; `--remake <id>` makes one again under a new
+file name, within the same cap.

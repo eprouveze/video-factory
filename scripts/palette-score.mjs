@@ -117,8 +117,10 @@ export function extractPalette(path, max = 5) {
     bins.set(key, b);
   }
   const total = rgb.length / 3;
-  const ranked = [...bins.values()]
-    .filter((b) => b.n / total >= 0.005)
+  const all = [...bins.values()];
+  const large = all.filter((b) => b.n / total >= 0.005);
+  // a busy photo can spread so thin that no bin is large: rank them all then
+  const ranked = (large.length ? large : all)
     .map((b) => {
       const c = b.sum.map((v) => Math.round(v / b.n));
       return { c, w: b.n * (1 + 3 * hcl(c).c) };

@@ -3,10 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { approvePitch, buildPitchPack, checkSpec, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
+import { approvePitch, buildPitchPack, checkSpec, imageSettings, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
 import { extractPalette } from "../scripts/palette-score.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -161,7 +161,65 @@ test("a stopped run replaces the old message and keeps the frame it did not reac
   buildPitchPack(dir, { run: fakeRun().run });
   assert.throws(() => buildPitchPack(dir, { run: fakeRun({ failOn: 1 }).run, remake: "opening" }), /provider down/);
   assert.match(messageOf(dir), /incomplete/);
-  assert.deepEqual(packOf(dir).styleframes.map((s) => s.id), ["product"]);
+  assert.deepEqual(packOf(dir).styleframes.map((s) => s.id), ["opening", "product"]);
+  assert.equal(packOf(dir).plan_seed, undefined);
+  const { run, calls } = fakeRun();
+  assert.equal(buildPitchPack(dir, { run }).status, "ready");
+  assert.equal(calls.length, 0, "the frame from before the failed remake is still good");
+});
+
+test("a remake gets a new file, so a path already in a plan keeps its picture", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const first = buildPitchPack(dir, { run: fakeRun().run }).styleframes[0];
+  const second = buildPitchPack(dir, { run: fakeRun().run, remake: "opening" }).styleframes[0];
+  assert.equal(second.image, "pitch/opening.gpt-image-2.png");
+  assert.ok(existsSync(join(dir, first.image)));
+});
+
+test("a rejected request leaves no pack or message that looks current", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  buildPitchPack(dir, { run: fakeRun().run });
+  setSpec(dir, { ...PAID, aspect: "1:1" });
+  assert.throws(() => buildPitchPack(dir, { run: fakeRun().run }), /no valid approval/);
+  assert.equal(packOf(dir).status, "incomplete");
+  assert.equal(packOf(dir).styleframes.length, 2);
+  assert.match(messageOf(dir), /incomplete/);
+});
+
+test("a picture that cannot be scored is recorded, not paid for again", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const broken = (_p, req) => (writeFileSync(req.out_path, "not an image"), { image_path: req.out_path, refs_used: 1 });
+  assert.throws(() => buildPitchPack(dir, { run: broken }), /ffprobe/);
+  assert.deepEqual(packOf(dir).styleframes.map((s) => s.id), ["opening"]);
+});
+
+test("a hand-set palette reaches the adapter, and the mock paints with it", (t) => {
+  const dir = project(t, { site: { capture: "pitch/site.png", palette: ["#c01818"] } });
+  assert.equal(buildPitchPack(dir).status, "mock", "one colour still gives two different on-palette frames");
+  setSpec(dir, { ...PAID, site: { capture: "pitch/site.png", palette: ["#c01818"] } });
+  approvePitch(dir, "A. Person");
+  const { run, calls } = fakeRun();
+  buildPitchPack(dir, { run });
+  assert.match(calls[0].brief, /#c01818/);
+});
+
+test("changing the model setting voids the approval; changing a key does not", (t) => {
+  const dir = project(t, PAID);
+  const cfg = join(dir, "config.json");
+  const settings = (image) => (writeFileSync(cfg, JSON.stringify({ image })), imageSettings(cfg, {}));
+  approvePitch(dir, "A. Person", { settings: settings({ openai_model: "a", openai_api_key: "x" }) });
+  const { run } = fakeRun();
+  assert.throws(() => buildPitchPack(dir, { run, settings: settings({ openai_model: "b" }) }), /no valid approval/);
+  assert.equal(buildPitchPack(dir, { run, settings: settings({ openai_model: "a", openai_api_key: "y" }) }).status, "ready");
+});
+
+test("a busy capture with no dominant colour still gives a palette", (t) => {
+  const out = join(project(t), "noise.png");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "nullsrc=s=128x128:d=1,format=rgb24,geq=r='mod(X,16)*16':g='mod(Y,16)*16':b='(floor(X/16)+floor(Y/16)*8)*4'", "-frames:v", "1", out]);
+  assert.ok(extractPalette(out).length > 0);
 });
 
 test("off-palette, look-alike and reference-less frames fail the pack", (t) => {
@@ -206,6 +264,8 @@ test("checkSpec reports each kind of bad input", (t) => {
   assert.match(bad((s) => delete s.message.subject), /message.subject/);
   assert.match(bad((s) => (s.message.body = "word ".repeat(MAX_MESSAGE_WORDS + 1))), /words, over/);
   assert.match(bad((s) => (s.site.capture = "../site.png")), /inside the project/);
+  symlinkSync(join(ROOT, "package.json"), join(dir, "pitch/link.png"));
+  assert.match(bad((s) => (s.site.capture = "pitch/link.png")), /inside the project/);
   assert.match(bad((s) => (s.site.capture = "pitch/none.png")), /capture\.mjs/);
   assert.match(bad((s) => (s.site.palette = ["red"])), /rrggbb/);
   assert.match(bad((s) => (s.palette_min_score = "60")), /palette_min_score/);
