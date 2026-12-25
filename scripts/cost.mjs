@@ -15,7 +15,7 @@
 //
 // Rows are only ever appended, to <project>/telemetry/costs.jsonl. `report` also reads ledger.jsonl (calls made by
 // produce.mjs) and the take records (calls made by hand), and counts a call once when they share a request id.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -138,27 +138,33 @@ export const commands = {
     return append(o.project, { ...row, usd: round((watts / 1000) * hours * num(o["usd-per-kwh"], "usd-per-kwh")), quantity: round((watts / 1000) * hours), unit: "kWh" }, o);
   },
   settle(o) {
-    const target = jsonl(file(o.project, "costs.jsonl")).find((r) => r.id === o.id && r.kind === "use");
+    const { rows, failed } = useRows(o.project, takesOf(o));
+    const target = [...rows, ...failed].find((r) => r.id === o.id);
     if (!target) throw new Error(`no cost row with id ${o.id}`);
     return append(o.project, { kind: "settle", settles: o.id, usd: num(o.usd, "usd"), basis: basisOf(o.basis), evidence: text(o.evidence, "evidence") }, o);
   },
 };
 
 // ── reading ─────────────────────────────────────────────────────────────────────────────
+const takesOf = (o) => (o.takes ? resolve(o.takes) : join(resolve(o.project), "takes"));
+
 function useRows(project, takesDir) {
   const own = jsonl(file(project, "costs.jsonl"));
   const settled = new Map(own.filter((r) => r.kind === "settle").map((r) => [r.settles, r]));
-  const rows = own
-    .filter((r) => r.kind === "use")
-    .map((r) => {
-      const s = settled.get(r.id);
-      return s ? { ...r, usd: s.usd, basis: s.basis, evidence: s.evidence } : r;
-    });
+  const settle = (r) => {
+    const s = settled.get(r.id);
+    return s ? { ...r, usd: s.usd, basis: s.basis, evidence: s.evidence } : r;
+  };
+  const rows = own.filter((r) => r.kind === "use").map(settle);
+  const failed = [];
   const seen = new Set(rows.map((r) => r.request_id).filter(Boolean));
   const once = (row) => {
     if (row.request_id && seen.has(row.request_id)) return;
     if (row.request_id) seen.add(row.request_id);
-    rows.push(row);
+    const r = settle(row);
+    // A failed call may or may not have been billed: it is counted apart, never priced from an estimate.
+    if (r.failed && r.basis !== "billed" && r.basis !== "computed") failed.push(r);
+    else rows.push(r);
   };
   if (existsSync(takesDir))
     for (const shot of listShots(takesDir))
@@ -166,26 +172,26 @@ function useRows(project, takesDir) {
         const billed = typeof t.billed_usd === "number";
         const guess = typeof t.cost_estimate_usd === "number";
         once({
-          kind: "use", from: "take", provider: t.provider || t.model, what: `${shot} take ${t.take}`,
+          kind: "use", from: "take", id: `take:${shot}:${t.take}`, provider: t.provider || t.model, what: `${shot} take ${t.take}`,
           usd: billed ? t.billed_usd : guess ? t.cost_estimate_usd : null,
           basis: billed ? "billed" : guess ? "estimate" : "unknown", request_id: t.request_id,
         });
       }
-  for (const l of jsonl(join(resolve(project), "ledger.jsonl"))) {
+  for (const [i, l] of jsonl(join(resolve(project), "ledger.jsonl")).entries()) {
     const real = typeof l.real_usd === "number";
     const guess = typeof l.est_usd === "number";
     once({
-      kind: "use", from: "ledger", provider: l.provider, what: `${l.capability}${l.scene ? ` ${l.scene}` : ""}`,
+      kind: "use", from: "ledger", id: `ledger:${i + 1}`, failed: l.status === "failed", provider: l.provider, what: `${l.capability}${l.scene ? ` ${l.scene}` : ""}`,
       usd: real ? l.real_usd : guess ? l.est_usd : null,
       basis: real ? (l.cost_basis ?? "computed") : guess ? "estimate" : "unknown", request_id: l.request_id,
       ...(l.units ? { quantity: l.units.quantity, unit: l.units.unit } : {}),
     });
   }
-  return { rows, own };
+  return { rows, own, failed };
 }
 
 export function analyse(project, { takesDir = join(resolve(project), "takes"), tokenPrices = null } = {}) {
-  const { rows, own } = useRows(project, takesDir);
+  const { rows, own, failed } = useRows(project, takesDir);
   const problems = [];
   const by = new Map();
   const total = { usd: 0, billed: 0, computed: 0, estimate: 0, unknown: 0, waste: 0 };
@@ -275,6 +281,7 @@ export function analyse(project, { takesDir = join(resolve(project), "takes"), t
   return {
     status: problems.length ? "INCOMPLETE" : "COMPLETE",
     used_by_this_video: Object.fromEntries(Object.entries(total).map(([k, v]) => [k, k === "unknown" ? v : round(v)])),
+    failed_calls_not_counted: failed.length,
     by_provider: [...by.values()].map((b) => ({ ...b, usd: round(b.usd) })).sort((a, b) => b.usd - a.usd || (a.provider < b.provider ? -1 : 1)),
     covered_by_plans: [...plans.values()],
     plan_prices: planPrices,
@@ -290,6 +297,7 @@ export function render(a) {
     `THIS VIDEO USED ${t.unknown ? "at least " : ""}${usd(t.usd)}${t.unknown ? `, plus ${t.unknown} item(s) of unknown price` : ""}   [${a.status}]`,
     `  billed ${usd(t.billed)}, computed from a price list ${usd(t.computed)}, estimated ${usd(t.estimate)}${t.waste ? `, of which wasted ${usd(t.waste)}` : ""}`,
     ...a.by_provider.map((b) => `  ${b.provider.padEnd(24)} ${usd(b.usd).padStart(9)}  ${b.rows} row(s)${b.unknown ? `, ${b.unknown} unknown` : ""}`),
+    ...(a.failed_calls_not_counted ? [`  not counted: ${a.failed_calls_not_counted} failed call(s). Check the provider's bill, then: cost.mjs settle --id ledger:LINE`] : []),
     "", "COVERED BY PLANS (no extra cash)",
     ...(a.covered_by_plans.length ? a.covered_by_plans.map((p) => `  ${p.plan}: ${p.unit ? `${p.quantity} ${p.unit}` : `${p.rows} use(s), amount not measured`}`) : ["  none"]),
     ...a.plan_prices.map((p) => `  ${p.name}: ${usd(p.usd_per_month)} a month${p.share_usd == null ? "" : `, declared share ${usd(p.share_usd)}`}`),
@@ -324,12 +332,12 @@ export function main(argv) {
     process.stdout.write(JSON.stringify(commands[cmd](o)) + "\n");
     return 0;
   }
-  const a = analyse(o.project, { ...(o.takes ? { takesDir: resolve(o.takes) } : {}), tokenPrices: o["token-prices"] ? JSON.parse(readFileSync(o["token-prices"], "utf8")) : null });
+  const a = analyse(o.project, { takesDir: takesOf(o), tokenPrices: o["token-prices"] ? JSON.parse(readFileSync(o["token-prices"], "utf8")) : null });
   process.stdout.write(o.json ? JSON.stringify(a, null, 2) + "\n" : render(a));
   return o.strict && a.status !== "COMPLETE" ? EXIT_INCOMPLETE : 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (e) {

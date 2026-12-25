@@ -666,8 +666,8 @@ async function main() {
     ) + "\n",
   );
 
-  const outObj = { clip_path: out, duration_ms };
-  if (billed !== null) Object.assign(outObj, { cost_usd: billed, cost_basis: "billed", task_id: String(jobId) });
+  const outObj = { clip_path: out, duration_ms, task_id: String(jobId) };
+  if (billed !== null) Object.assign(outObj, { cost_usd: billed, cost_basis: "billed" });
   process.stdout.write(JSON.stringify(outObj) + "\n");
 }
 

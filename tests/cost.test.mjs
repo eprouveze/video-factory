@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -92,6 +92,18 @@ test("producer calls and take records are read too, and one call is counted once
   assert.equal(a.used_by_this_video.usd, 0.5);
   assert.equal(a.used_by_this_video.estimate, 0.1);
   assert.equal(a.used_by_this_video.unknown, 1);
+  commands.settle({ project, id: "ledger:3", usd: 0.2, basis: "billed", evidence: "bill" });
+  assert.equal(analyse(project).used_by_this_video.usd, 0.7);
+});
+
+test("a failed call is not priced from its estimate, but it is shown", () => {
+  const project = fresh();
+  writeFileSync(join(project, "ledger.jsonl"), JSON.stringify({ capability: "clip", provider: "p", est_usd: 4, real_usd: null, status: "failed" }) + "\n");
+  const a = analyse(project);
+  assert.equal(a.used_by_this_video.usd, 0);
+  assert.match(render(a), /not counted: 1 failed call/);
+  commands.settle({ project, id: "ledger:1", usd: 3, basis: "billed", evidence: "bill" });
+  assert.equal(analyse(project).used_by_this_video.usd, 3);
 });
 
 test("a prepaid service without a balance reading is reported", () => {
@@ -123,6 +135,9 @@ test("bad input is refused and --strict exits 3 while something is missing", () 
   assert.equal(run("report").status, 0);
   assert.equal(run("report", "--strict").status, 3);
   assert.equal(run("nonsense").status, 1);
+  symlinkSync(resolve("scripts"), join(project, "linked"));
+  const linked = spawnSync("node", [join(project, "linked", "cost.mjs"), "report", "--project", project], { encoding: "utf8" });
+  assert.match(linked.stdout, /THIS VIDEO USED/); // a silent script would look like success
 });
 
 test("the spend ledger keeps how a cost is known, the job id and an estimate given by the caller", () => {

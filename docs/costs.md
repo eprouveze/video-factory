@@ -62,7 +62,7 @@ in this list?" If something cannot be found, deliver the film anyway and leave `
 
 ## What is recorded automatically
 
-- `produce.mjs` writes every paid call to `ledger.jsonl`, failed calls included.
+- `produce.mjs` writes every paid call to `ledger.jsonl`. Failed calls are shown but not counted: a provider may or may not bill them, so check, then `settle --id ledger:LINE`.
 - `scripts/take-record.mjs` records takes made by hand ([telemetry](telemetry.md)).
 - The report reads both. A call found in two places counts once **if both carry the same request id**; without one it is counted twice, so record a call in one place only.
 
