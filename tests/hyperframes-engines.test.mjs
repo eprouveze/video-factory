@@ -38,8 +38,8 @@ test("manifest.schema.json supports compositor_style and validate-manifest allow
         duration_estimate_s: 4,
         visual: { source: "code", component: "TitleCard", props: { headline: "One claim opens fast." } },
         graphics: [
-          { kind: "counter", anchor: "counter", props: { from: 0, to: 100 } },
-          { kind: "bar", anchor: "bar", props: { items: [{ label: "A", value: 80 }] } },
+          { kind: "counter", anchor: "First", props: { from: 0, to: 100 } },
+          { kind: "bar", anchor: "shows", props: { items: [{ label: "A", value: 80 }] } },
         ],
       },
       {
@@ -48,8 +48,8 @@ test("manifest.schema.json supports compositor_style and validate-manifest allow
         duration_estimate_s: 4,
         visual: { source: "code", component: "StatCard", props: { value: "80%" } },
         graphics: [
-          { kind: "gauge", anchor: "gauge", props: { value: 0.8 } },
-          { kind: "tally", anchor: "tally", props: { count: 5, lit: 4 } },
+          { kind: "gauge", anchor: "Second", props: { value: 0.8 } },
+          { kind: "tally", anchor: "shows", props: { count: 5, lit: 4 } },
         ],
       },
       {

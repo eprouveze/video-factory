@@ -68,14 +68,14 @@
       "captions": "auto",
       "graphics": [
         { "kind": "timeline", "anchor": "browser", "props": { "points": [{ "label": "1", "value": "Browser" }, { "label": "2", "value": "Worker" }] } },
-        { "kind": "bar", "anchor": "every hop", "props": { "items": [{ "label": "Edge", "value": 12 }, { "label": "DB", "value": 28 }], "unit": "ms" } }
+        { "kind": "bar", "anchor": "Track", "props": { "items": [{ "label": "Edge", "value": 12 }, { "label": "DB", "value": 28 }], "unit": "ms" } }
       ]
     },
     {
       "id": "s3",
       "title": "Measure First",
       "tts_script": "Audio sets the clock while every chart enters on the exact spoken word. Lock alignment before rendering.",
-      "duration_estimate_s": 6,
+      "duration_estimate_s": 8,
       "provider_assignments": { "tts": "kokoro" },
       "visual": {
         "source": "code",

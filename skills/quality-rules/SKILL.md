@@ -184,6 +184,19 @@ extracts frame 0 on every run, fails a flat colour (every channel's stddev <= 35
 near-black frame, and saves `frame0.png`; read that image yourself, since a check cannot tell
 a good poster from a bad one.
 
+## 16. Motion that reads
+
+- **Frames add up.** The scenes' frames sum to the film's length: the music master when there is
+  one, and `total_frames` when the video has a fixed length.
+- **Key content rests 1.5 s** after its entrance settles (`rules.min_hold_ms`). Text has the
+  longer hold of section 14. Anchor late graphics on an earlier word, or give the scene more time.
+- **Counters roll.** Numeric `from` and `to` that differ, and `roll_s` of 0.3 s or more.
+- **Repeats stagger.** Two graphics of one kind enter on different words, and every item of a
+  list has arrived before the graphic leaves.
+- **Fonts are loaded before frame 0.** `brand.font` is a system font or one that
+  `remotion/src/fonts.ts` loads.
+- **Nothing off canvas.** A declared `box` stays inside the frame of every `format`.
+
 ## The audit
 
 `node scripts/validate-manifest.mjs <project>` runs all of the above as gates. Run it after

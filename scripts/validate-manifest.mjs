@@ -13,6 +13,12 @@
 //   variety      enough graphic kinds; never the same kind three times running
 //   through-line one escalating device carried across the whole video
 //   pacing       no shot under the minimum outside a declared run; treatments never repeat
+//   frames       the scenes' frames add up to the length of the film
+//   hold         key content rests on screen 1.5 s or more after it settles
+//   ease         counters roll from one number to another, never snap
+//   stagger      repeated elements arrive one after the other, and all of them arrive
+//   fonts        the brand font is loaded before frame 0
+//   canvas       no declared box leaves the frame, in any output format
 //   generated-text  text belongs in code, never in a generated image or clip
 //   approval     (--require-approval) the plan is unchanged since a person approved it
 //   budget       the estimate fits under the cap, and every paid adapter has a price
@@ -49,6 +55,7 @@ import {
   checkBoxInVerticalSafeZone,
   checkReadingTimeAndSafeZone,
 } from "./lib/reading-safezone.mjs";
+import { checkMotionGates } from "./lib/motion-gates.mjs";
 
 export {
   TEXT_GRAPHIC_KINDS,
@@ -395,6 +402,9 @@ export function validate(manifest, { registry, requireApproval = false } = {}) {
   errors.push(
     ...checkReadingTimeAndSafeZone(manifest, { isMusic, isDialogue, rules }),
   );
+
+  // ── frames, hold, ease, stagger, fonts, canvas ─────────────────────────────────────
+  errors.push(...checkMotionGates(manifest, { rules }));
 
   // ── generated text ─────────────────────────────────────────────────────────────────
   for (const s of scenes) {
