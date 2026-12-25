@@ -50,6 +50,24 @@ Run the critic on the animatic too, before any paid clip. It reads a 720p proxy,
 on the full-size source before regenerating anything. A reviewer that sees only the script and the on-screen
 text can check facts and pacing, not layout or overlap.
 
+### Director check (a few seconds at a time)
+
+The whole-film critic misses small continuity and hand/sound defects. Run this as well, on the animatic and the
+final film:
+
+```bash
+node scripts/director-check.mjs <film.mp4> --script <film.srt> --facts <facts.md> --out <dir>
+```
+
+It writes `director-check.md`: every possible defect with its time. A part that got no answer is listed as NOT CHECKED
+and the exit code is 1; run the same command again to resume. The questions and the facts file are explained in
+`skills/quality-rules/SKILL.md`, section 16. Confirm each finding in the film before changing anything.
+
+Calibration on one 5-minute film with 31 comments from its owner: it found 21, four of them helped by the facts file,
+and listed 82 defects in all, many of them real and some not worth fixing. It missed a spoon held wrong side out, a
+name said two ways, a silent magic door and a strange child's voice. Listen to every voice and name yourself. The
+prompts were improved on that same film, so expect less on a new one. It takes about 20 minutes for 5 minutes of film.
+
 ### Loop: critique, edit, re-render, re-critique (max 3 rounds)
 
 1. `node scripts/critique-video.mjs film.mp4 --brief brief.md --out crit/r1`

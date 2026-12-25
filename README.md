@@ -79,7 +79,7 @@ and `providers/image/minimax.mjs`) encode hard-won production discipline:
   `ref_videos[]` motion blueprints.
 - **Two-stage 768P to 2K workflow:** iterate cheaply at `768P` (`$0.08/s`), pick winning takes by
   eye, then call `/v2/video_regeneration` via `source_task_id` (or `base_video` + `brief`) to
-  upgrade only accepted takes to `2K` (`$0.13/s`).
+  upgrade only accepted takes to `2K` (`$0.05/s`, for the source seconds sent back as well).
 - **Reference-guided 2K stills (`MiniMax-H3-Image`):** text-to-image via `/v1/images/generations`
   and multi-reference character/set repaints via `/v1/images/edits`, with token-accurate cost
   accounting from API `usage`.
@@ -88,8 +88,10 @@ and `providers/image/minimax.mjs`) encode hard-won production discipline:
   inputs, reference image aspect ratio outside `[0.4, 2.5]`, non-`.wav` reference audio, reference
   video count/size/duration limits (max 3 `.mp4`/`.mov` files, 50 MB each, 2 to 15 s each, 15 s
   total), and concrete ratios for `MiniMax-H3-Lite`.
-- **Transparent cost ledger:** every clip and image call reports `cost_usd` from billed seconds or
-  usage tokens, feeding `budget.cap_usd` and per-project telemetry.
+- **Full cost of a video:** calls made by the producer go to `ledger.jsonl` (a real cost where the
+  provider gives one, else an estimate marked as such). `scripts/cost.mjs` adds what no script sees
+  (top-ups, plans, rented machines, clips made by hand in a web app), checks it against the account
+  balances and lists what is still unknown. Guide: [docs/costs.md](docs/costs.md).
 
 ## 46 Camera Movements & 5-Slot Prompt Grammar
 
@@ -150,7 +152,7 @@ sets total duration, and every shot tiles `[0, duration]` on the beat map.
 | Captions (precise) | word-level timestamps | `ELEVENLABS_API_KEY` (Scribe, default) or `OPENAI_API_KEY` (whisper-1) |
 | Music + SFX | score + sound design | `ELEVENLABS_API_KEY` |
 | Avatar | your-own-avatar talking head | planned (adapters not yet written) |
-| Premium finish | DaVinci grade / HDR / upscale | Resolve Studio box (deferred) |
+| DaVinci Resolve | the film as an editable timeline, one sound per track, comments as markers, grade, render ([guide](docs/davinci-resolve.md)) | DaVinci Resolve Studio (paid) |
 
 The manifest's `compositor` field picks the renderer (`remotion`, the default, or `hyperframes`).
 `providers/compositor/hyperframes.mjs` supports `compositor_style` (`default`, `motion`,

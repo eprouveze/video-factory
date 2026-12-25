@@ -29,7 +29,7 @@ Whether invoked in Claude Code (`/video-factory:video`, `/video-factory:music-vi
 
 Companion skills in this plugin:
 - [`skills/manifest/SKILL.md`](../manifest/SKILL.md) — `manifest.json` lifecycle, schema (`skills/manifest/schema/manifest.schema.json`), approval hash, and ear-vs-eye phonetic decoupling (`tts_phonetic`).
-- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 15 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
+- [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 16 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
 - [`skills/camera-movements/SKILL.md`](../camera-movements/SKILL.md) — 46-move AI cinematography library (`moves.json`) + 5-slot camera prompt grammar (`Camera / Movement / Speed / Framing / End`) + first-frame reference lock assembly.
 - [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md) — 20-shot character sheet from one photo, and how to check every still against it before any clip.
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.
@@ -68,6 +68,17 @@ For any film with recurring people or places, work in this order. Each step is c
 5. **Review twice** (people, then objects) and say whether it was checked in still frames or watched at normal speed with sound.
 6. **Deliver:** choose the size before upscaling, put the title on screen, make the thumbnail on purpose, build the caption file from the script (never automatic captions), upload private. A YouTube file cannot be replaced: a fix means a new link → [`docs/youtube-delivery.md`](../../docs/youtube-delivery.md).
 7. **Keep every rejected take and superseded still.** Move them to an archive folder; they are the making-of.
+
+---
+
+## 2c. Four Guides to Read When They Apply
+
+| When | Guide |
+|---|---|
+| **Every project, from day one**: what the video really costs, top-ups, plans and rentals included | [`docs/costs.md`](../../docs/costs.md) (`scripts/cost.mjs`) |
+| A story is approved, or a large paid batch is next: models from other companies look for what we missed | [`docs/independent-review.md`](../../docs/independent-review.md) |
+| Something is slow: a 3D render, or a video model run at home. Own gaming PC first, rented machine last | [`docs/gpu-options.md`](../../docs/gpu-options.md) |
+| A person wants to edit, mix or grade by hand, or hand the film to an editor | [`docs/davinci-resolve.md`](../../docs/davinci-resolve.md) (`scripts/resolve_build.py`) |
 
 ---
 

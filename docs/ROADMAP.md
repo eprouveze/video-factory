@@ -96,8 +96,9 @@ music-video episodes.
 ## Phase 0.5: Premium finishing (DaVinci)
 **Goal:** broadcast-grade last 10% for a premium product tier.
 
-- 🔭 `davinci` finish adapter: Resolve API applies a saved PowerGrade per look to one clean
-  master on a dedicated Studio box
+- ✅ `scripts/resolve_build.py`: a cut list becomes an editable Resolve Studio timeline, with grade,
+  render and export (`docs/davinci-resolve.md`)
+- 🔭 Apply a saved PowerGrade per look to the timeline
 - 🔭 AI ops: Super Scale upscale, Magic Mask relight, noise reduction, HDR delivery
 - 🔭 External watchdog (modal-dialog hang detection)
 - 🔭 Remotion -> ProRes/EDL export handoff
