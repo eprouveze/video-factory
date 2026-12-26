@@ -316,6 +316,39 @@ test("hold/settleMs: HyperFrames boundary settlement matches actual engine timin
   assert.deepEqual(withComp("hyperframes", { ...chat, hold_ms: 3180 }, 3000), [], "HF: 180 ms settle + 3000 ms hold passes");
   assert.deepEqual(withComp("hyperframes", { ...chat, hold_ms: 3179 }, 3000), ["hold"], "HF: 180 ms settle + 2999 ms hold fails");
   assert.deepEqual(withComp("remotion", { ...chat, hold_ms: 3000 }, 3000), [], "Remotion: 0 ms settle passes at 3000 ms");
+
+  // opening HyperFrames graphic (start_s <= 0.05) is permanently settled -> 0 ms settlement,
+  // while an identical later graphic (start_s > 0.05) incurs the full 3070 ms settlement
+  const bigTally = { kind: "tally", props: { count: 60, lit: 60 }, hold_ms: 3000 };
+  assert.equal(settleMs(bigTally, "hyperframes", { startS: 0 }), 0);
+  assert.equal(settleMs(bigTally, "hyperframes", { startS: 0.05 }), 0);
+  assert.equal(settleMs(bigTally, "hyperframes", { startS: 0.051 }), 3070);
+  assert.equal(settleMs(bigTally, "remotion", { startS: 0 }), 3070);
+  assert.deepEqual(
+    withComp("hyperframes", { ...bigTally, anchor: "one" }),
+    [],
+    "HF opening tally (start_s=0) is already settled and passes hold_ms=3000",
+  );
+  assert.deepEqual(
+    withComp("hyperframes", { ...bigTally, anchor: "two" }),
+    ["stagger", "hold"],
+    "HF later tally (start_s=1.0) needs 3070 ms and fails stagger + hold at hold_ms=3000",
+  );
+  assert.deepEqual(
+    withComp("remotion", { ...bigTally, anchor: "one" }),
+    ["stagger", "hold"],
+    "Remotion opening tally still animates and fails stagger + hold at hold_ms=3000",
+  );
+  // scene 2 first word has anchorMs=0 within the scene but film start_s=10.0 > 0.05
+  assert.deepEqual(
+    failing((m) => {
+      m.compositor = "hyperframes";
+      m.compositor_style = "motion";
+      m.scenes[1].graphics = [{ ...bigTally, anchor: "one" }];
+    }),
+    ["stagger", "hold"],
+    "HF scene-2 tally is not an opening graphic and still incurs 3070 ms settlement",
+  );
 });
 
 test("engine: opening chat and timeline graphics stay settled on consecutive frames (no frame-0 flash)", () => {

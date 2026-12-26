@@ -23,9 +23,11 @@ export const CANVAS = {
 const count = (v) => (Array.isArray(v) ? v.length : 0);
 
 // ms from a graphic's entrance until its last moving part is at rest
-export function settleMs(g, compositor = "remotion") {
+export function settleMs(g, compositor = "remotion", { startS } = {}) {
   const p = g?.props ?? {};
   const isHf = compositor === "hyperframes";
+  // HyperFrames permanently settles opening graphics (t0 <= 0.05 in vf-graphics.js)
+  if (isHf && Number.isFinite(startS) && startS <= 0.05) return 0;
   const seq = (n, step, dur) => (n > 0 ? (n - 1) * step + dur : 0);
   switch (g?.kind) {
     case "counter":
@@ -191,7 +193,14 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
 
   const compositor = manifest?.compositor ?? "remotion";
   const minHold = rules.min_hold_ms ?? MIN_HOLD_MS;
+  let currentTimeMs = 0;
   for (const s of scenes) {
+    const hasInOut = Number.isFinite(s.in_ms) && Number.isFinite(s.out_ms);
+    const sceneStartMs = hasInOut ? s.in_ms : currentTimeMs;
+    const rawDur = hasInOut ? Math.max(1, s.out_ms - s.in_ms) : sceneMs(s);
+    const durMs = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : 0;
+    currentTimeMs = Math.max(currentTimeMs + durMs, sceneStartMs + durMs);
+
     const placed = (s.graphics ?? []).filter(
       // a missing or unspoken anchor is the ids / graphics gates' finding
       (g) => g.anchor && anchorIndex(s.tts_script, g.anchor, g.occurrence ?? 1) >= 0,
@@ -222,7 +231,8 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
       }
 
       const visible = visibleMs(s, g);
-      const settle = settleMs(g, compositor);
+      const startS = +(Number((sceneStartMs / 1000).toFixed(3)) + anchorMs(s, g) / 1000).toFixed(3);
+      const settle = settleMs(g, compositor, { startS });
       // ── stagger: every item of a list arrives before the graphic leaves ──
       if (visible < settle && g.kind !== "counter" && g.kind !== "gauge")
         err(
