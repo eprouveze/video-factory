@@ -75,7 +75,11 @@ export function makeSpend({ projDir, manifest, registry }) {
         owner: "spend-ledger",
         busyError: (info) =>
           new SpendRefused(
-            `another paid call is already in progress for ${projDir}${info?.pid ? ` (pid ${info.pid})` : ""}`,
+            `another paid call is already in progress for ${projDir} (lock ${lockPath}${info?.pid ? `, pid ${info.pid}` : ""})`,
+          ),
+        staleError: (info) =>
+          new SpendRefused(
+            `stale spend lock ${lockPath} left by dead process pid ${info.pid}; confirm no run is active and remove the lock file to continue`,
           ),
       },
     );

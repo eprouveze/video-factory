@@ -1,6 +1,7 @@
 // Exclusive file lock for per-project serialization. Zero dependencies.
-// Uses atomic O_CREAT|O_EXCL (`wx`) and reclaims stale locks only when the recorded
-// owner matches and the recorded PID no longer exists (ESRCH).
+// Uses atomic O_CREAT|O_EXCL (`wx`). Never removes a lock it did not create:
+// a stale lock from a dead process stops with a clear error naming the lock file
+// and dead PID so a person removes it safely (no concurrent-reclaim race).
 import { randomBytes } from "node:crypto";
 import { closeSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 
@@ -25,50 +26,49 @@ function readLock(lockPath) {
 export function withFileLock(
   lockPath,
   fn,
-  { owner = "video-factory", busyError = (info) => new Error(`lock already held: ${lockPath}${info?.pid ? ` (pid ${info.pid})` : ""}`) } = {},
+  {
+    owner = "video-factory",
+    busyError = (info) =>
+      new Error(`lock already held: ${lockPath}${info?.pid ? ` (pid ${info.pid})` : ""}`),
+    staleError = (info) =>
+      new Error(
+        `stale lock ${lockPath} left by dead process pid ${info.pid}; confirm no run is active and remove the lock file to continue`,
+      ),
+  } = {},
 ) {
   const token = randomBytes(8).toString("hex");
   const payload = JSON.stringify({ owner, pid: process.pid, token, started_at: new Date().toISOString() }) + "\n";
 
-  let acquired = false;
-  for (let attempt = 0; attempt < 2 && !acquired; attempt++) {
+  let fd;
+  try {
+    fd = openSync(lockPath, "wx", 0o600);
+  } catch (e) {
+    if (e?.code !== "EEXIST") throw e;
+    const existing = readLock(lockPath);
+    if (existing?.owner === owner && isProcessDead(existing.pid)) throw staleError(existing);
+    throw busyError(existing);
+  }
+  try {
+    writeFileSync(fd, payload);
+  } catch (e) {
     try {
-      const fd = openSync(lockPath, "wx", 0o600);
-      try {
-        writeFileSync(fd, payload);
-      } finally {
-        closeSync(fd);
-      }
-      acquired = true;
-    } catch (e) {
-      if (e?.code !== "EEXIST") throw e;
-      const existing = readLock(lockPath);
-      if (attempt === 0 && existing?.owner === owner && isProcessDead(existing.pid)) {
-        try {
-          // Only reclaim if the exact same stale lock record is still in place
-          const check = readLock(lockPath);
-          if (check?.owner === owner && check?.token === existing.token && check?.pid === existing.pid) {
-            unlinkSync(lockPath);
-            continue;
-          }
-        } catch {
-          // another process raced us; fall through to busyError
-        }
-      }
-      throw busyError(existing);
+      unlinkSync(lockPath);
+    } catch {
+      // ignore cleanup errors
     }
+    throw e;
+  } finally {
+    closeSync(fd);
   }
 
   try {
     return fn();
   } finally {
-    if (acquired) {
-      try {
-        const cur = readLock(lockPath);
-        if (cur?.owner === owner && cur?.token === token) unlinkSync(lockPath);
-      } catch {
-        // lock already gone
-      }
+    try {
+      const cur = readLock(lockPath);
+      if (cur?.owner === owner && cur?.token === token) unlinkSync(lockPath);
+    } catch {
+      // lock already gone
     }
   }
 }
