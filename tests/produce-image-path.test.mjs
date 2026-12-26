@@ -69,7 +69,7 @@ const manifest = () => ({
   ],
 });
 
-function produce(ext) {
+function produce(ext, edit = () => {}) {
   const dir = mkdtempSync(join(tmpdir(), "vf-img-path-"));
   try {
     for (const d of ["scripts", "providers"]) cpSync(join(ROOT, d), join(dir, d), { recursive: true });
@@ -83,12 +83,19 @@ function produce(ext) {
     writeFileSync(regPath, JSON.stringify(reg));
     const proj = join(dir, "proj");
     mkdirSync(proj);
-    writeFileSync(join(proj, "manifest.json"), JSON.stringify(manifest()));
-    execFileSync("node", [join(dir, "scripts/produce.mjs"), proj], {
-      encoding: "utf8",
-      stdio: "pipe",
-      env: { ...process.env, FAKE_EXT: ext },
-    });
+    const plan = manifest();
+    edit(plan);
+    writeFileSync(join(proj, "manifest.json"), JSON.stringify(plan));
+    try {
+      execFileSync("node", [join(dir, "scripts/produce.mjs"), proj], {
+        encoding: "utf8",
+        stdio: "pipe",
+        env: { ...process.env, FAKE_EXT: ext },
+      });
+    } catch (e) {
+      e.saved = JSON.parse(readFileSync(join(proj, "manifest.json"), "utf8"));
+      throw e;
+    }
     const out = JSON.parse(readFileSync(join(proj, "manifest.json"), "utf8"));
     const [, image, clip] = out.scenes;
     return {
@@ -118,6 +125,22 @@ test("produce: an adapter that wrote the requested .png is unchanged", () => {
   assert.equal(r.asset, "assets/s2.png");
   assert.ok(r.assetExists);
   assert.equal(r.refFrame, join(r.proj, "frames/s3.png"));
+});
+
+test("produce: a plan whose measured length misses total_frames fails, with its assets saved", () => {
+  // planned 5 + 5 + 6 s = 480 frames; the clip comes back at 5 s, so 450 play
+  const plan = (total_frames) => (m) => {
+    m.total_frames = total_frames;
+    delete m.scenes[2].duration_ms;
+    m.scenes[2].duration_estimate_s = 6;
+  };
+  assert.throws(() => produce("", plan(480)), (e) => {
+    assert.equal(e.status, 1);
+    assert.match(e.stderr, /\[frames\].*450 frames but total_frames is 480/);
+    assert.equal(e.saved.scenes[2].duration_ms, 5000);
+    assert.equal(e.saved.scenes[1].visual.asset, "assets/s2.png");
+    return true;
+  });
 });
 
 test("producedAsset falls back to the requested path when the report is missing or outside the project", () => {

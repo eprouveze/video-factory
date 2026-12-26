@@ -34,32 +34,39 @@
     }
   }
 
-  function renderGraphicBody(g, p, progress) {
+  function easeOut(k) {
+    return 1 - Math.pow(1 - clamp(k, 0, 1), 3);
+  }
+
+  // s = seconds since the graphic entered. Item delays match remotion/src/Graphics.tsx.
+  function renderGraphicBody(g, p, s) {
     const k = g.kind;
+    const progress = clamp(s / 0.7, 0, 1);
+    const item = (i, step, dur) => clamp((s - i * step) / dur, 0, 1);
     if (k === "counter") {
       const from = Number(p.from ?? 0);
       const to = Number(p.to ?? p.value ?? 100);
       const dec = Number(p.decimals ?? 0);
-      const val = (from + (to - from) * progress).toFixed(dec);
+      const val = (from + (to - from) * easeOut(s / Number(p.roll_s ?? 0.7))).toFixed(dec);
       return `<div class="vf-num">${esc(p.prefix || "")}${esc(val)}${esc(p.suffix || "")}</div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
     }
     if (k === "bar") {
       const items = Array.isArray(p.items) ? p.items : [];
       const max = Number(p.max || Math.max(1, ...items.map((x) => Number(x.value || 0))));
-      return items.map((it) => {
-        const pct = clamp((Number(it.value || 0) / max) * 100 * progress, 0, 100);
+      return items.map((it, i) => {
+        const pct = clamp((Number(it.value || 0) / max) * 100 * item(i, 0.18, 0.5), 0, 100);
         return `<div class="vf-bar-row"><span>${esc(it.label)}</span><div class="vf-bar-track"><div class="vf-bar-fill" style="width:${pct.toFixed(1)}%"></div></div><span>${esc(it.value)}${esc(p.unit || "")}</span></div>`;
       }).join("");
     }
     if (k === "gauge") {
       const val = clamp(Number(p.value ?? 0.5), 0, Number(p.max || 1));
-      const pct = clamp((val / Number(p.max || 1)) * 100 * progress, 0, 100);
+      const pct = clamp((val / Number(p.max || 1)) * 100 * easeOut(s / 0.8), 0, 100);
       return `<div class="vf-num">${esc(p.display || `${Math.round(pct)}%`)}</div><div class="vf-bar-track"><div class="vf-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
     }
     if (k === "tally") {
-      const total = Math.max(1, Number(p.count ?? 5));
-      const lit = Math.round(Number(p.lit ?? 3) * progress);
-      const pips = Array.from({ length: total }, (_, i) => `<span class="vf-pip ${i < lit ? "lit" : ""}"></span>`).join("");
+      const total = clamp(Number(p.count ?? 5), 1, 60);
+      const lit = Number(p.lit ?? 3);
+      const pips = Array.from({ length: total }, (_, i) => `<span class="vf-pip ${i < lit && item(i, 0.05, 0.12) >= 1 ? "lit" : ""}"></span>`).join("");
       return `<div class="vf-tally">${pips}</div>${p.label ? `<div class="vf-sub">${esc(p.label)}</div>` : ""}`;
     }
     if (k === "stamp") {
@@ -78,19 +85,18 @@
     }
     if (k === "chat") {
       const msgs = Array.isArray(p.messages) ? p.messages : [{ from: "user", text: p.text || "" }];
-      return msgs.map((m) => `<div class="vf-chat"><b>${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
+      return msgs.map((m, i) => `<div class="vf-chat" style="opacity:${item(i, 0.55, 0.18).toFixed(2)}"><b>${esc(m.from)}:</b> ${esc(m.text)}</div>`).join("");
     }
     if (k === "strike") {
       return `<div class="vf-strike"><s>${esc(p.text || "")}</s>${p.replace ? ` <span class="vf-replace">${esc(p.replace)}</span>` : ""}</div>`;
     }
     if (k === "checklist") {
       const items = Array.isArray(p.items) ? p.items : [];
-      const lit = Math.ceil(items.length * progress);
-      return items.map((it, i) => `<div class="vf-chk">${i < lit ? "✓" : "○"} ${esc(typeof it === "string" ? it : it.label || "")}</div>`).join("");
+      return items.map((it, i) => `<div class="vf-chk">${item(i, 0.3, 0.2) >= 1 ? "✓" : "○"} ${esc(typeof it === "string" ? it : it.label || "")}</div>`).join("");
     }
     if (k === "timeline") {
       const pts = Array.isArray(p.points) ? p.points : [];
-      return pts.map((pt) => `<div class="vf-tl"><b>${esc(pt.label)}</b><span>${esc(pt.value)}</span></div>`).join("");
+      return pts.map((pt, i) => `<div class="vf-tl" style="opacity:${item(i, 0.2, 0.3).toFixed(2)}"><b>${esc(pt.label)}</b><span>${esc(pt.value)}</span></div>`).join("");
     }
     return `<div class="vf-sub">${esc(p.text || k)}</div>`;
   }
@@ -130,16 +136,30 @@
         const exit = t1 - t < 0.2 ? clamp((t1 - t) / 0.2, 0, 1) : 1;
         item.el.style.opacity = String(enter * exit);
         const title = g.title ? `<div class="vf-g-title">${esc(g.title)}</div>` : "";
-        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, t0 <= 0.05 && t === 0 ? 1 : clamp((t - t0) / 0.7, 0, 1));
+        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, t0 <= 0.05 && t === 0 ? Infinity : t - t0);
       }
 
       // 2. Through-line corner device
       if (tlEl && throughLine && Array.isArray(throughLine.states) && throughLine.states.length) {
         let activeState = throughLine.states[0];
-        for (const st of throughLine.states) {
-          if (t >= Number(st.start_s || 0)) activeState = st;
+        let prevState = null;
+        for (const st of throughLine.states.slice(1)) {
+          if (t < Number(st.start_s || 0)) continue;
+          prevState = activeState;
+          activeState = st;
         }
-        const val = `${throughLine.prefix || ""}${activeState.value ?? ""}${throughLine.suffix || ""}`;
+        let shown = activeState.value ?? "";
+        const k = (t - Number(activeState.start_s || 0)) / 0.6;
+        const rolls = ["counter", "progress"].includes(throughLine.kind ?? "counter");
+        if (rolls && typeof shown === "number") {
+          if (prevState && typeof prevState.value === "number") {
+            shown = prevState.value + (shown - prevState.value) * easeOut(k);
+          }
+          // one precision for the whole film, or the number changes width when it lands
+          const digits = throughLine.states.map((st) => (String(st.value).split(".")[1] || "").length);
+          shown = shown.toFixed(Number(throughLine.decimals ?? Math.max(...digits)));
+        }
+        const val = `${throughLine.prefix || ""}${shown}${throughLine.suffix || ""}`;
         tlEl.innerHTML = `${throughLine.label ? `<div class="vf-tl-lbl">${esc(throughLine.label)}</div>` : ""}<div class="vf-tl-val">${esc(val)}</div>`;
       }
 

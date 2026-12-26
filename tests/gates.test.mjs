@@ -52,7 +52,7 @@ const good = () => ({
       id: "s2",
       tts_script:
         "Fifty percent of viewers leave in three seconds. The first frame decides.",
-      duration_estimate_s: 5,
+      duration_estimate_s: 9.5,
       visual: {
         source: "code",
         component: "StatCard",

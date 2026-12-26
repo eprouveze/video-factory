@@ -33,6 +33,8 @@ What a narration plan has to carry before anyone sees it (checked by
   strike, checklist, timeline);
 - a **through-line device**: one counter, clock, or tag carried in every frame that moves with
   the story;
+- **scenes that add up to the film's length in frames**, key content at rest for 1.5 s, counters
+  that roll, repeated elements that stagger, a brand font Remotion loads before frame 0, no box off canvas;
 - no shot under a second, no still move repeated, **every cut on a beat** of the music bed;
 - an **approval bound to a hash of the plan** and a **spend cap enforced in the runner**;
 - generated stills scored against the brand palette, with one style suffix on every brief.

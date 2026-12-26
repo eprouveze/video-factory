@@ -242,6 +242,20 @@ what stands where in each room, which oddities are intended. Check that file wit
 **Still a human's call:** whether a voice is moving or strange, whether a line is too private or can hurt someone,
 whether a person looks like themselves, what the ending should say. Ask those as separate questions.
 
+## 17. Motion that reads
+
+- **Frames add up.** The scenes' frames sum to the film's length: the music master when there is
+  one, and `total_frames` when the video has a fixed length.
+- **Key content rests 1.5 s** after its entrance settles (`rules.min_hold_ms`). Text also
+  gets the reading time of section 14. Anchor late graphics on an earlier word, or give the scene more time.
+- **Counters roll.** Numeric `from` and `to` that differ, and `roll_s` of 0.3 s or more.
+- **Repeats stagger.** Two graphics of one kind enter on different words, and every item of a
+  list has arrived before the graphic leaves.
+- **Fonts are loaded before frame 0.** `brand.font` is a system font or one that
+  `remotion/src/fonts.ts` loads. The audit does not see the picture: HyperFrames draws Inter
+  whatever `brand.font` says, so check the font on a preview frame.
+- **Nothing off canvas.** A declared `box` stays inside the frame of every `format`.
+
 ## The audit
 
 `node scripts/validate-manifest.mjs <project>` runs all of the above as gates. Run it after

@@ -37,6 +37,11 @@
       }
     },
     "fps": { "type": "integer", "default": 30, "minimum": 24, "maximum": 60 },
+    "total_frames": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Optional length the film must have, in frames at `fps`. The audit fails when the scenes do not add up to it. Set it for a fixed-length video (e.g. 900 for 30 s at 30 fps)."
+    },
     "compositor": {
       "enum": ["remotion", "hyperframes"],
       "default": "remotion",
@@ -242,6 +247,7 @@
       "properties": {
         "min_shot_ms": { "type": "integer", "default": 1000 },
         "max_static_ms": { "type": "integer", "default": 4000 },
+        "min_hold_ms": { "type": "integer", "default": 1500, "description": "How long key content rests on screen after its entrance settles." },
         "min_graphic_kinds": { "type": "integer", "default": 6 },
         "through_line": { "type": "boolean", "default": true },
         "graphic_per_sentence": { "type": "boolean", "default": true },
