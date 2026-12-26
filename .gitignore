@@ -10,6 +10,7 @@
 **/clips/
 **/output/
 remotion/out/
+remotion/public/
 
 # Rendered media
 *.mp4

@@ -2,6 +2,7 @@
 // Thin CLI to render a manifest.json to MP4 (or a sampled preview contact sheet with --preview)
 // using the selected compositor adapter (default: remotion).
 // Usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N] [--preview] [--samples 1|2] [--cols 4] [--width 480] [--at t1,t2,...]
+// --grey-box: half size, plain boxes instead of pictures, everything else real. Judge the rhythm on it first.
 import { existsSync, statSync, readFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -27,7 +28,7 @@ export function buildRenderPayload(argv = process.argv.slice(2)) {
 
   if (!target) {
     throw new Error(
-      "usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N] [--preview] [--samples 1|2] [--cols 4] [--width 480] [--at t1,t2,...]",
+      "usage: node scripts/render-manifest.mjs <manifest.json | project-dir> [--out out.mp4] [--format 16:9] [--concurrency N] [--preview] [--samples 1|2] [--cols 4] [--width 480] [--at t1,t2,...] [--grey-box]",
     );
   }
 
@@ -38,9 +39,13 @@ export function buildRenderPayload(argv = process.argv.slice(2)) {
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const format = opt("--format", manifest.format?.[0] || "16:9");
   const preview = has("--preview");
+  const greyBox = has("--grey-box");
+  if (greyBox && (manifest.compositor || "remotion") !== "remotion") {
+    throw new Error("--grey-box works with the remotion compositor only");
+  }
   const defaultOut = preview
-    ? join(dirname(manifestPath), "output", "preview-contact.jpg")
-    : join(dirname(manifestPath), "output", `${manifest.title || "video"}-${format.replace(":", "x")}.mp4`);
+    ? join(dirname(manifestPath), "output", greyBox ? "grey-box-contact.jpg" : "preview-contact.jpg")
+    : join(dirname(manifestPath), "output", `${manifest.title || "video"}${greyBox ? "-grey-box" : ""}-${format.replace(":", "x")}.mp4`);
   const outPath = resolve(opt("--out", defaultOut));
   const concurrency = opt("--concurrency", null);
   const samples = opt("--samples", null);
@@ -60,6 +65,7 @@ export function buildRenderPayload(argv = process.argv.slice(2)) {
     format,
     out_path: outPath,
     ...(concurrency ? { concurrency: Number(concurrency) } : {}),
+    ...(greyBox ? { grey_box: true, scale: 0.5 } : {}),
     ...(preview
       ? {
           preview: true,

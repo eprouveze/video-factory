@@ -26,6 +26,10 @@ For each scene:
   This brief is what the Editor scores the generated asset against — make it specific enough
   to fail a generic stand-in.
 
+**Words that carry an animation.** When the Director gives a scene `animations[]`, its `anchor` and
+`item_anchors` must be said, word for word and in that order. If you change the line, change the anchor.
+Name things in the order the drawing shows them, with a beat between them: each word brings one item.
+
 Avoid the slop tells in `skills/quality-rules` (flat delivery, generic b-roll, text-heavy
 overlays compensating for weak visuals). Keep `tts_script` and `visual_brief` consistent —
 the viewer should see what they hear.

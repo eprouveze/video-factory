@@ -144,3 +144,22 @@ test("buildMusicManifest builds exact contiguous manifest from EDL and sections"
   assert.equal(m.scenes[1].section_id, "verse1");
   assert.equal(validate(m).pass, true);
 });
+
+test("drawn shots keep their animations and transition through every rebuild from the EDL", () => {
+  const animations = [{ move: "scale-settle", at_ms: 1000, props: { text: "Four hours" } }];
+  const edl = {
+    audio_master_path: "song.m4a",
+    shots: [
+      { shot_id: "s00", in_ms: 0, out_ms: 5000, animations },
+      { shot_id: "s01", in_ms: 5000, out_ms: 10000, animations, transition_in: { move: "push-slide" } },
+    ],
+  };
+  const manifest = buildMusicManifest({ edl, audioDurationMs: 10000 });
+  const { scenes } = manifest;
+  assert.deepEqual(validate(manifest).errors, [], "the built film passes the audit");
+  assert.deepEqual(scenes.map((s) => s.visual), [{ source: "code", component: "AnimationStage" }, { source: "code", component: "AnimationStage" }]);
+  assert.ok(validate({ ...manifest, scenes: [{ ...scenes[0], animations: [] }, scenes[1]] }).errors.some((e) => /title-card/.test(e.message)), "an empty stage is still refused");
+  assert.deepEqual(scenes[1].animations, animations);
+  assert.deepEqual(scenes[1].transition_in, { move: "push-slide" });
+  assert.throws(() => buildMusicManifest({ edl: { ...edl, shots: [{ shot_id: "x", in_ms: 0, out_ms: 10000, source: "code" }] }, audioDurationMs: 10000 }), /missing video_or_image_source_path/);
+});

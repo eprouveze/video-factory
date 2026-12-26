@@ -6,6 +6,7 @@ import { QuoteCard } from "./QuoteCard";
 import { FeatureSplit } from "./FeatureSplit";
 import { ComparisonCard } from "./ComparisonCard";
 import { CTA } from "./CTA";
+import { AnimationStage } from "./AnimationStage";
 
 export const components: Record<string, any> = {
   TitleCard,
@@ -14,6 +15,7 @@ export const components: Record<string, any> = {
   FeatureSplit,
   ComparisonCard,
   CTA,
+  AnimationStage,
 };
 
-export { TitleCard, StatCard, QuoteCard, FeatureSplit, ComparisonCard, CTA };
+export { TitleCard, StatCard, QuoteCard, FeatureSplit, ComparisonCard, CTA, AnimationStage };

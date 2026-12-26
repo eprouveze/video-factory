@@ -35,6 +35,7 @@ function inferVisualSource(shot) {
   if (VIDEO_EXTS.has(ext)) return "clip";
   if (IMAGE_EXTS.has(ext)) return "image";
   if (shot.visual_brief) return "clip";
+  if (shot.animations?.length) return "code"; // drawn on an empty stage
   throw new Error(`Shot ${shot.shot_id}: cannot infer visual source from "${p}"`);
 }
 
@@ -213,7 +214,8 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
 
     const source = inferVisualSource(shot);
     const asset = shot.video_or_image_source_path || undefined;
-    if (source !== "placeholder" && !asset && !shot.visual_brief) {
+    const drawn = source === "code" && shot.animations?.length > 0;
+    if (source !== "placeholder" && !drawn && !asset && !shot.visual_brief) {
       throw new Error(`Shot ${shot.shot_id}: missing video_or_image_source_path`);
     }
     if (asset && !existsSync(resolve(baseDir, asset))) {
@@ -230,6 +232,7 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
         ? { source: "placeholder" }
         : {
             source,
+            ...(drawn ? { component: "AnimationStage" } : {}),
             ...(asset ? { asset } : {}),
             ...(shot.visual_brief ? { visual_brief: shot.visual_brief } : {}),
             ...(shot.ref_lock != null ? { ref_lock: !!shot.ref_lock } : {}),
@@ -261,6 +264,8 @@ export function buildMusicManifest({ edl, audioDurationMs, beats = null, section
       tts_script: "",
       captions: "none",
       visual,
+      ...(shot.animations?.length ? { animations: shot.animations } : {}),
+      ...(shot.transition_in ? { transition_in: shot.transition_in } : {}),
     };
   });
 
