@@ -2,11 +2,13 @@
 // injected runner in place of any paid adapter. No network, no keys, no spend.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { approvePitch, buildPitchPack, checkSpec, imageSettings, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
+import { makeSpend, SpendRefused } from "../scripts/lib/spend.mjs";
 import { extractPalette } from "../scripts/palette-score.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -48,7 +50,7 @@ const PAID = { adapter: "gpt-image", budget: { cap_usd: 1 } };
 function fakeRun({ bg = "0x102040", failOn, same } = {}) {
   const calls = [];
   const run = (_path, req) => {
-    calls.push(req);
+    calls.push({ ...req, ref_shas: (req.refs ?? []).map((r) => sha(readFileSync(r))) });
     if (failOn === calls.length) throw new Error("provider down");
     const x = same || calls.length % 2 ? 0 : 400;
     draw(req.out_path, bg, `x=${x}:y=0:w=200:h=360:color=0xff8800`);
@@ -98,7 +100,9 @@ test("a paid adapter needs a cap, then an approval that names a person", (t) => 
   const pack = buildPitchPack(dir, { run });
   assert.equal(pack.status, "ready");
   assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0].refs, [join(dir, "pitch/site.png")]);
+  assert.equal(calls[0].refs.length, 1);
+  assert.notEqual(calls[0].refs[0], join(dir, "pitch/site.png"));
+  assert.deepEqual(calls[0].ref_shas, [sha(readFileSync(join(dir, "pitch/site.png")))]);
   assert.equal(pack.plan_seed.brand.look_ref, "pitch/opening.gpt-image.png");
   assert.match(messageOf(dir), /^# A short film/);
   assert.equal(readFileSync(join(dir, "ledger.jsonl"), "utf8").trim().split("\n").length, 2);
@@ -194,6 +198,14 @@ test("a picture that cannot be scored is recorded, not paid for again", (t) => {
   const broken = (_p, req) => (writeFileSync(req.out_path, "not an image"), { image_path: req.out_path, refs_used: 1 });
   assert.throws(() => buildPitchPack(dir, { run: broken }), /ffprobe/);
   assert.deepEqual(packOf(dir).styleframes.map((s) => s.id), ["opening"]);
+  let retryCalls = 0;
+  const retry = (_p, req) => {
+    retryCalls++;
+    return broken(_p, req);
+  };
+  assert.throws(() => buildPitchPack(dir, { run: retry }), /ffprobe/);
+  assert.equal(retryCalls, 0, "retry must reuse recorded frame and not charge again");
+  assert.equal(readFileSync(join(dir, "ledger.jsonl"), "utf8").trim().split("\n").length, 1);
 });
 
 test("a hand-set palette reaches the adapter, and the mock paints with it", (t) => {
@@ -245,6 +257,19 @@ test("an adapter that cannot take the capture, or has no file, is refused", (t) 
   assert.throws(() => buildPitchPack(dir), /no file yet/);
   setSpec(dir, { adapter: "nope" });
   assert.throws(() => buildPitchPack(dir), /unknown image adapter/);
+  const noRefRegistry = {
+    capabilities: {
+      image: {
+        adapters: {
+          "no-refs": { path: "providers/image/gpt-image.mjs", refs: false, tier: "plugin", est_usd: 0.05 },
+        },
+      },
+    },
+  };
+  setSpec(dir, { adapter: "no-refs", budget: { cap_usd: 1 } });
+  const { run, calls } = fakeRun();
+  assert.throws(() => buildPitchPack(dir, { registry: noRefRegistry, run }), /does not accept reference images/);
+  assert.equal(calls.length, 0);
 });
 
 test("checkSpec reports each kind of bad input", (t) => {
@@ -257,6 +282,7 @@ test("checkSpec reports each kind of bad input", (t) => {
   };
   assert.match(bad((s) => s.styleframes.pop()), /exactly 2/);
   assert.match(bad((s) => (s.styleframes[0].id = "../x")), /id must be/);
+  assert.match(bad((s) => (s.styleframes[0].id = 1)), /id must be/);
   assert.match(bad((s) => (s.styleframes[1].id = "opening")), /two different ids/);
   assert.match(bad((s) => (s.message.body = "Hello [FIRST NAME]")), /placeholder/);
   assert.equal(bad((s) => (s.message.body = "See [our site](https://example.com), a todo app.")), "");
@@ -276,4 +302,212 @@ test("cli: bad usage exits 2 and a bad spec exits 1", (t) => {
   assert.equal(run(), 2);
   assert.equal(run("x", "--frobnicate"), 2);
   assert.equal(run(project(t, { styleframes: [] })), 1);
+});
+
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+
+test("finding 1: unowned message.md is never destroyed (wrong dir, fresh dir, or human-edited)", (t) => {
+  // Wrong directory: no pitch.json, no pitch-pack.json, only an authored message
+  const wrongDir = mkdtempSync(join(tmpdir(), "vf-pitch-wrong-"));
+  t.after(() => rmSync(wrongDir, { recursive: true, force: true }));
+  mkdirSync(join(wrongDir, "pitch"));
+  writeFileSync(join(wrongDir, "pitch/message.md"), "# Hand-written pitch\nDo not touch.\n");
+  assert.throws(() => buildPitchPack(wrongDir), /no pitch\.json/);
+  assert.equal(readFileSync(join(wrongDir, "pitch/message.md"), "utf8"), "# Hand-written pitch\nDo not touch.\n");
+
+  // Valid pitch.json, no pitch-pack.json, existing authored message.md -> refuse collision before generating
+  const freshDir = project(t);
+  writeFileSync(join(freshDir, "pitch/message.md"), "# Authored before tool\n");
+  const { run, calls } = fakeRun();
+  assert.throws(() => buildPitchPack(freshDir, { run }), /not created by pitch-pack/);
+  assert.equal(calls.length, 0);
+  assert.equal(readFileSync(join(freshDir, "pitch/message.md"), "utf8"), "# Authored before tool\n");
+
+  // Tool-created pack where human later edits message.md -> refuse to overwrite human edit
+  const editedDir = project(t);
+  buildPitchPack(editedDir);
+  writeFileSync(join(editedDir, "pitch/message.md"), "# Human edited this\n");
+  assert.throws(() => buildPitchPack(editedDir), /not created by pitch-pack/);
+  assert.equal(readFileSync(join(editedDir, "pitch/message.md"), "utf8"), "# Human edited this\n");
+
+  // Unowned pitch-pack.json or existing image with another extension is never overwritten
+  const badPackDir = project(t);
+  writeFileSync(join(badPackDir, "pitch/pitch-pack.json"), JSON.stringify({ custom: true }));
+  assert.throws(() => buildPitchPack(badPackDir), /not created by pitch-pack/);
+  assert.deepEqual(JSON.parse(readFileSync(join(badPackDir, "pitch/pitch-pack.json"), "utf8")), { custom: true });
+
+  const jpgCollideDir = project(t, PAID);
+  writeFileSync(join(jpgCollideDir, "pitch/opening.gpt-image.jpg"), "pre-existing photo");
+  approvePitch(jpgCollideDir, "A. Person");
+  const collidePack = buildPitchPack(jpgCollideDir, { run: fakeRun().run });
+  assert.equal(collidePack.styleframes[0].image, "pitch/opening.gpt-image-2.png");
+  assert.equal(readFileSync(join(jpgCollideDir, "pitch/opening.gpt-image.jpg"), "utf8"), "pre-existing photo");
+});
+
+test("finding 2: paid execution rejects approval without a non-empty approver name", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const approved = JSON.parse(readFileSync(join(dir, "pitch.json"), "utf8"));
+  const { run, calls } = fakeRun();
+
+  // Removing approval.by must block paid calls
+  const noBy = structuredClone(approved);
+  delete noBy.approval.by;
+  writeFileSync(join(dir, "pitch.json"), JSON.stringify(noBy));
+  assert.throws(() => buildPitchPack(dir, { run }), /no valid approval/);
+
+  // Whitespace-only approval.by must also block paid calls
+  const blankBy = structuredClone(approved);
+  blankBy.approval.by = "   ";
+  writeFileSync(join(dir, "pitch.json"), JSON.stringify(blankBy));
+  assert.throws(() => buildPitchPack(dir, { run }), /no valid approval/);
+  assert.equal(calls.length, 0);
+});
+
+test("finding 3: frame history survives adapter switches and verifies stored file digest", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const approvedSpec = readFileSync(join(dir, "pitch.json"), "utf8");
+  const first = fakeRun();
+  const paidPack = buildPitchPack(dir, { run: first.run });
+  assert.equal(paidPack.status, "ready");
+  assert.equal(first.calls.length, 2);
+
+  // Switch to mock and build
+  setSpec(dir, { adapter: "mock" });
+  assert.equal(buildPitchPack(dir).status, "mock");
+
+  // Restore original approved paid spec -> both paid frames must be reused with 0 paid calls
+  writeFileSync(join(dir, "pitch.json"), approvedSpec);
+  const second = fakeRun();
+  const restored = buildPitchPack(dir, { run: second.run });
+  assert.equal(restored.status, "ready");
+  assert.equal(second.calls.length, 0, "paid frames must be reused from persistent history");
+  assert.deepEqual(
+    restored.styleframes.map((s) => s.image),
+    paidPack.styleframes.map((s) => s.image),
+  );
+
+  // Brief edit whose replacement fails before succeeding must not discard previous paid frame history
+  const editedSpec = JSON.parse(approvedSpec);
+  editedSpec.styleframes[0].brief = "a brand new brief that will fail on generation";
+  writeFileSync(join(dir, "pitch.json"), JSON.stringify(editedSpec));
+  approvePitch(dir, "A. Person");
+  assert.throws(() => buildPitchPack(dir, { run: fakeRun({ failOn: 1 }).run }), /provider down/);
+  writeFileSync(join(dir, "pitch.json"), approvedSpec);
+  const revertRun = fakeRun();
+  assert.equal(buildPitchPack(dir, { run: revertRun.run }).status, "ready");
+  assert.equal(revertRun.calls.length, 0, "reverting after failed brief replacement reuses prior paid frames");
+
+  // Tamper with a stored frame file -> digest mismatch must refuse reuse and regenerate under a new name
+  const firstImg = join(dir, paidPack.styleframes[0].image);
+  writeFileSync(firstImg, "tampered bytes");
+  const third = fakeRun();
+  const rebuilt = buildPitchPack(dir, { run: third.run });
+  assert.equal(third.calls.length, 1, "only the tampered frame is regenerated");
+  assert.notEqual(rebuilt.styleframes[0].image, paidPack.styleframes[0].image);
+  assert.equal(readFileSync(firstImg, "utf8"), "tampered bytes", "tampered file is not overwritten");
+});
+
+test("finding 4: capture bytes are snapshotted immutably for all adapter calls", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const capturePath = join(dir, "pitch/site.png");
+  const approvedSha = sha(readFileSync(capturePath));
+  const seenShas = [];
+  const seenPaths = [];
+  const run = (_p, req) => {
+    seenPaths.push(req.refs[0]);
+    seenShas.push(sha(readFileSync(req.refs[0])));
+    if (seenShas.length === 1) {
+      // Mutate the original site capture while frame 1 is generating
+      draw(capturePath, "0x00ff00", "x=10:y=10:w=100:h=100:color=0xff00ff");
+      assert.notEqual(sha(readFileSync(capturePath)), approvedSha);
+    }
+    const x = seenShas.length === 1 ? 0 : 400;
+    draw(req.out_path, "0x102040", `x=${x}:y=0:w=200:h=360:color=0xff8800`);
+    return { image_path: req.out_path, refs_used: req.refs.length, cost_usd: 0.05 };
+  };
+  const pack = buildPitchPack(dir, { run });
+  assert.equal(pack.status, "ready");
+  assert.deepEqual(seenShas, [approvedSha, approvedSha], "both calls must receive exact approved capture bytes");
+  assert.notEqual(seenPaths[0], capturePath, "adapter must receive immutable snapshot, not mutable capture path");
+  assert.equal(seenPaths[0], seenPaths[1], "both calls must share the same immutable snapshot");
+  assert.ok(!existsSync(seenPaths[0]), "temporary snapshot must be cleaned up after the run");
+});
+
+test("finding 5: per-pitch lock and spend lock prevent concurrent duplicate charges", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  let nestedCalls = 0;
+  let nestedErr = null;
+  const inner = fakeRun();
+  const run = (p, req) => {
+    if (inner.calls.length === 0) {
+      // Concurrent in-process invocation while lock is held
+      try {
+        buildPitchPack(dir, {
+          run: () => {
+            nestedCalls++;
+            throw new Error("should never run");
+          },
+        });
+      } catch (e) {
+        nestedErr = e;
+      }
+    }
+    return inner.run(p, req);
+  };
+  const pack = buildPitchPack(dir, { run });
+  assert.equal(pack.status, "ready");
+  assert.equal(inner.calls.length, 2);
+  assert.equal(nestedCalls, 0);
+  assert.ok(nestedErr, "concurrent buildPitchPack must be rejected by lock");
+  assert.match(nestedErr.message, /already in progress|locked/i);
+
+  // Separate-process CLI contention on a mock project (never invokes a paid adapter)
+  const mockDir = project(t);
+  let childResult = null;
+  const mockInner = fakeRun();
+  buildPitchPack(mockDir, {
+    run: (p, req) => {
+      if (mockInner.calls.length === 0) {
+        childResult = spawnSync("node", [CLI, mockDir], { encoding: "utf8" });
+      }
+      return mockInner.run(p, req);
+    },
+  });
+  assert.equal(childResult.status, 1, "concurrent CLI invocation must exit 1");
+  assert.match(childResult.stderr, /already in progress|locked/i);
+
+  // Spend-cap lock: two overlapping paid calls under a cap that only fits one
+  const spendDir = mkdtempSync(join(tmpdir(), "vf-spend-lock-"));
+  t.after(() => rmSync(spendDir, { recursive: true, force: true }));
+  const reg = { capabilities: { image: { adapters: { p: { tier: "plugin", est_usd: 0.05 } } } } };
+  const spend = makeSpend({ projDir: spendDir, manifest: { budget: { cap_usd: 0.08 } }, registry: reg });
+  let secondRan = false;
+  let secondErr = null;
+  spend("image", "p", { scene: "one" }, () => {
+    try {
+      spend("image", "p", { scene: "two" }, () => {
+        secondRan = true;
+        return { cost_usd: 0.05 };
+      });
+    } catch (e) {
+      secondErr = e;
+    }
+    return { cost_usd: 0.05 };
+  });
+  assert.equal(secondRan, false);
+  assert.ok(secondErr instanceof SpendRefused, `expected SpendRefused, got ${secondErr}`);
+
+  // Stale lock left by a dead process is cleanly reclaimed
+  const staleDir = project(t);
+  const dead = spawnSync("node", ["-e", "process.exit(0)"]);
+  writeFileSync(
+    join(staleDir, "pitch/.pitch-pack.lock"),
+    JSON.stringify({ owner: "pitch-pack", pid: dead.pid, token: "deadbeef", started_at: new Date().toISOString() }),
+  );
+  assert.equal(buildPitchPack(staleDir).status, "mock");
+  assert.ok(!existsSync(join(staleDir, "pitch/.pitch-pack.lock")), "lock must be released after run");
 });
