@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en" data-mode="{{MODE}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  :root { --bg: #171b21; --panel: #20262e; --line: #3a434f; --text: #e6e9ed; --dim: #a3adb9; --now: #f08a4b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
+  button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  :focus-visible { outline: 2px solid var(--now); outline-offset: 2px; }
+  main { max-width: 1400px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+  .views { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+  .views > * { min-width: 0; }
+  #root { position: relative; aspect-ratio: {{WIDTH}} / {{HEIGHT}}; overflow: hidden; background: linear-gradient(#141a24, #303846); }
+  #view { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+  #problem { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; }
+  #problem[hidden], [hidden] { display: none; }
+  #map { display: block; width: 100%; height: 100%; min-height: 240px; background: var(--panel); }
+  .mapbox { position: relative; }
+  .mapbox svg { position: absolute; inset: 0; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 12px; }
+  #play { min-width: 88px; }
+  #now { font-weight: 600; }
+  #info { color: var(--dim); font-variant-numeric: tabular-nums; }
+  #reset { margin-left: auto; }
+  #timeline { position: relative; user-select: none; -webkit-user-select: none; }
+  #scrub { height: 44px; position: relative; cursor: ew-resize; touch-action: none; background: var(--panel); border-radius: 6px 6px 0 0; }
+  #ticks { position: absolute; inset: 0; pointer-events: none; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #ticks span { position: absolute; top: 14px; padding-left: 6px; }
+  #ticks span::before { content: ""; position: absolute; left: 0; top: -14px; height: 44px; border-left: 1px solid var(--line); }
+  #shots { display: flex; }
+  #shots button { flex: none; min-width: 0; min-height: 56px; padding: 6px; text-align: left; border-radius: 0; font-size: 13px; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; border-left-width: 0; }
+  #shots button:first-child { border-left-width: 1px; }
+  #shots button[aria-current="true"] { background: #4a3529; }
+  #head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--now); pointer-events: none; }
+  #head::before { content: ""; position: absolute; left: -6px; top: 0; width: 14px; height: 14px; border-radius: 0 0 7px 7px; background: var(--now); }
+  @media (max-width: 760px) {
+    .views { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .mapbox { height: 300px; }
+    #shots button { font-size: 12px; padding: 6px 4px; }
+    #info { order: 3; width: 100%; }
+  }
+  /* Render mode: the same page, only the camera view, at the authored pixel size. */
+  [data-mode="render"] body { width: {{WIDTH}}px; height: {{HEIGHT}}px; overflow: hidden; }
+  [data-mode="render"] main { max-width: none; padding: 0; }
+  [data-mode="render"] .views { display: block; }
+  [data-mode="render"] #root { width: {{WIDTH}}px; height: {{HEIGHT}}px; }
+  [data-mode="render"] :is(h1, .mapbox, .bar, #timeline) { display: none; }
+</style>
+{{THREE}}
+{{GSAP}}
+</head>
+<body>
+<main>
+  <h1>{{TITLE}}</h1>
+  <div class="views">
+    <div id="root" data-composition-id="main" data-start="0" data-duration="{{DURATION}}" data-width="{{WIDTH}}" data-height="{{HEIGHT}}">
+      <canvas id="view" aria-label="Camera view in grey boxes"></canvas>
+      <div id="problem" role="alert" hidden></div>
+    </div>
+    <div class="mapbox"><svg id="map" role="img" aria-label="Map of the room from above, with camera paths"></svg></div>
+  </div>
+  <div class="bar">
+    <button id="play" type="button">Play</button>
+    <span id="now"></span>
+    <span id="info"></span>
+    <button id="reset" type="button" hidden>Back to shot camera</button>
+  </div>
+  <div id="timeline">
+    <div id="scrub" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0"><div id="ticks"></div></div>
+    <div id="shots"></div>
+    <div id="head"></div>
+  </div>
+</main>
+<script>
+"use strict";
+const S = {{SCENE}};
+{{MATH}}
+
+const $ = (id) => document.getElementById(id);
+const rendering = document.documentElement.dataset.mode === "render";
+const last = S.totalFrames - 1;
+const label = (s) => s.name.replace(/_/g, " ");
+let frame = 0;
+let look = { yaw: 0, pitch: 0 };
+
+// ---- Camera view. Face shades and light are the C++ renderer's, so both show the same greys.
+const LIGHT = (() => { const v = [0.45, 0.85, 0.55], l = Math.hypot(...v); return v.map((x) => x / l); })();
+// Three.js box faces in order: right, left, top, bottom, front, back.
+const FACES = [[1,0,0,0.88], [-1,0,0,0.80], [0,1,0,1.12], [0,-1,0,0.55], [0,0,1,1.00], [0,0,-1,0.72]];
+const byte = (v) => Math.max(0, Math.min(255, Math.trunc(v)));
+
+function boxMesh(size, color, yaw) {
+  const geo = new THREE.BoxGeometry(...size);
+  geo.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(24 * 3), 3, true));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  mesh.rotation.y = yaw;
+  mesh.userData = { color, yaw };
+  return mesh;
+}
+
+function paint(mesh, tint) {
+  const { color, yaw } = mesh.userData;
+  const attr = mesh.geometry.attributes.color;
+  FACES.forEach(([x, y, z, shade], f) => {
+    const nx = x * Math.cos(yaw) + z * Math.sin(yaw), nz = -x * Math.sin(yaw) + z * Math.cos(yaw);
+    const light = 0.45 + 0.55 * Math.max(0, nx * LIGHT[0] + y * LIGHT[1] + nz * LIGHT[2]);
+    const c = color.map((v, i) => byte(byte(v * shade) * light + tint[i] * 0.12));
+    for (let i = 0; i < 4; i++) attr.setXYZ(f * 4 + i, ...c.map((v) => v / 255));
+  });
+  attr.needsUpdate = true;
+}
+
+function actorParts(tSec) {
+  const bob = Math.sin(tSec * 2.4) * 0.03, swing = Math.sin(tSec * 5) * 0.22;
+  const parts = [
+    [[0, 1.15, 0], [0.48, 0.68, 0.28], [225, 118, 48]],
+    [[0, 1.68, 0], [0.30, 0.30, 0.30], [244, 210, 180]],
+    [[0, 1.69, 0.16], [0.22, 0.08, 0.06], [35, 48, 72]],
+  ];
+  if (!S.limbFree) parts.push(
+    [[-0.34, 1.12, swing], [0.16, 0.62, 0.16], [160, 82, 36]],
+    [[0.34, 1.12, -swing], [0.16, 0.62, 0.16], [160, 82, 36]],
+    [[-0.13, 0.42, -swing * 0.9], [0.18, 0.80, 0.18], [66, 86, 128]],
+    [[0.13, 0.42, swing * 0.9], [0.18, 0.80, 0.18], [66, 86, 128]],
+  );
+  return parts.map(([at, size, color]) => ({ at: [at[0], at[1] + bob, at[2]], size, color }));
+}
+
+function createView() {
+  const renderer = new THREE.WebGLRenderer({ canvas: $("view"), alpha: true, antialias: true, preserveDrawingBuffer: true });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(48, S.width / S.height, 0.12, 200);
+  const floor = new THREE.PlaneGeometry(12, 12, 12, 12).toNonIndexed();
+  floor.rotateX(-Math.PI / 2);
+  const p = floor.attributes.position, colors = new Uint8Array(p.count * 3);
+  for (let v = 0; v < p.count; v += 6) {
+    let x = 0, z = 0;
+    for (let i = 0; i < 6; i++) { x += p.getX(v + i) / 6; z += p.getZ(v + i) / 6; }
+    const c = (Math.floor(x) + Math.floor(z)) & 1 ? [42, 48, 56] : [56, 63, 72];
+    for (let i = 0; i < 6; i++) colors.set(c, (v + i) * 3);
+  }
+  floor.setAttribute("color", new THREE.BufferAttribute(colors, 3, true));
+  scene.add(new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+
+  const boxes = S.props.map((b) => { const m = boxMesh(b.size, b.color, b.yaw); m.position.set(...b.center); return m; });
+  const actor = S.actor ? actorParts(0).map((part) => boxMesh(part.size, part.color, S.actor.yaw)) : [];
+  scene.add(...boxes, ...actor);
+  let painted = null;
+
+  function draw() {
+    const pose = poseAt(S.shots, frame);
+    const tint = S.shots[pose.index].tint;
+    if (painted !== String(tint)) { [...boxes, ...actor].forEach((m) => paint(m, tint)); painted = String(tint); }
+    if (S.actor) {
+      const c = Math.cos(S.actor.yaw), s = Math.sin(S.actor.yaw);
+      actorParts(frame / S.fps).forEach(({ at }, i) => actor[i].position.set(
+        S.actor.pos[0] + at[0] * c + at[2] * s, S.actor.pos[1] + at[1], S.actor.pos[2] - at[0] * s + at[2] * c));
+    }
+    const dir = new THREE.Vector3(...pose.target).sub(new THREE.Vector3(...pose.pos)).normalize();
+    camera.position.set(...pose.pos);
+    camera.up.set(0, 1, 0);
+    if (Math.abs(dir.y) > 0.99) camera.up.set(0, 0, 1);
+    camera.lookAt(...pose.target);
+    if (look.yaw || look.pitch) {
+      camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), look.yaw);
+      camera.rotateX(look.pitch);
+    }
+    camera.fov = pose.fov;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    const box = $("root").getBoundingClientRect();
+    renderer.setPixelRatio(rendering ? 1 : Math.min(2, window.devicePixelRatio || 1));
+    renderer.setSize(rendering ? S.width : Math.round(box.width), rendering ? S.height : Math.round(box.height), false);
+    draw();
+  }
+  return { draw, resize };
+}
+
+// ---- Map from above. +z is up and +x is left, so left on the map is left on screen when the camera faces +z.
+const NS = "http://www.w3.org/2000/svg";
+function el(name, attrs, text) {
+  const e = document.createElementNS(NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+const mx = (p) => -p[0], my = (p) => -p[2];
+const set = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
+
+function createMap() {
+  const map = $("map");
+  const reach = S.props.map((b) => ({ at: b.center, r: Math.hypot(b.size[0], b.size[2]) / 2 }));
+  S.shots.forEach((s) => [s.camFrom, s.camTo].forEach((at) => reach.push({ at, r: 0.6 })));
+  if (S.actor) reach.push({ at: S.actor.pos, r: 0.5 });
+  const x0 = Math.min(...reach.map((o) => mx(o.at) - o.r)), x1 = Math.max(...reach.map((o) => mx(o.at) + o.r));
+  const y0 = Math.min(...reach.map((o) => my(o.at) - o.r)), y1 = Math.max(...reach.map((o) => my(o.at) + o.r));
+  const pad = 0.4, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2, unit = Math.max(w, h) / 100;
+  map.setAttribute("viewBox", `${x0 - pad} ${y0 - pad} ${w} ${h}`);
+
+  for (let i = -6; i <= 6; i++) {
+    map.append(el("path", { d: `M${i} -6V6M-6 ${i}H6`, stroke: "#303945", "stroke-width": unit * 0.25 }));
+  }
+  [...S.props].sort((a, b) => (a.center[1] + a.size[1] / 2) - (b.center[1] + b.size[1] / 2)).forEach((b) => {
+    const at = `translate(${mx(b.center)} ${my(b.center)})`;
+    const box = el("rect", {
+      x: -b.size[0] / 2, y: -b.size[2] / 2, width: b.size[0], height: b.size[2],
+      transform: `${at} rotate(${-b.yaw * 180 / Math.PI})`, fill: `rgb(${b.color})`, stroke: "#11151a", "stroke-width": unit * 0.3,
+    });
+    if (b.name) box.append(el("title", {}, b.name));
+    map.append(box);
+  });
+  if (S.actor) {
+    const g = el("g", { transform: `translate(${mx(S.actor.pos)} ${my(S.actor.pos)}) rotate(${-S.actor.yaw * 180 / Math.PI})` });
+    g.append(el("circle", { r: 0.3, fill: "#e17630", stroke: "#11151a", "stroke-width": unit * 0.3 }));
+    g.append(el("path", { d: "M-0.14 -0.24L0 -0.5L0.14 -0.24Z", fill: "#e17630" }));
+    g.append(el("title", {}, "actor"));
+    map.append(g);
+  }
+  const paths = S.shots.map((s, i) => {
+    const g = el("g", { fill: "none", "stroke-width": unit * 0.7 });
+    const a = [mx(s.camFrom), my(s.camFrom)], b = [mx(s.camTo), my(s.camTo)];
+    g.append(el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: "currentColor" }));
+    g.append(el("circle", { cx: b[0], cy: b[1], r: unit * 1.1, fill: "currentColor" }));
+    g.append(el("circle", { cx: a[0], cy: a[1], r: unit * 2.6, fill: "#20262e", stroke: "currentColor", "stroke-width": unit * 0.5 }));
+    g.append(el("text", { x: a[0], y: a[1], "font-size": unit * 3.8, "text-anchor": "middle", "dominant-baseline": "central", fill: "currentColor" }, i + 1));
+    g.append(el("title", {}, label(s)));
+    map.append(g);
+    return g;
+  });
+  const wedge = el("path", { fill: "#f08a4b", "fill-opacity": 0.16, stroke: "#f08a4b", "stroke-width": unit * 0.3 });
+  const dot = el("circle", { r: unit * 1.7, fill: "#f08a4b", stroke: "#11151a", "stroke-width": unit * 0.4 });
+  map.append(wedge, dot);
+
+  return () => {
+    const pose = poseAt(S.shots, frame);
+    paths.forEach((g, i) => g.style.color = i === pose.index ? "#f08a4b" : "#a3adb9");
+    const x = mx(pose.pos), y = my(pose.pos);
+    const dir = Math.atan2(my(pose.target) - y, mx(pose.target) - x) - look.yaw;
+    const half = Math.atan(Math.tan(pose.fov * Math.PI / 360) * S.width / S.height);
+    const reachM = Math.max(1, Math.hypot(mx(pose.target) - x, my(pose.target) - y));
+    const side = (a) => `${x + Math.cos(a) * reachM} ${y + Math.sin(a) * reachM}`;
+    set(wedge, { d: `M${x} ${y}L${side(dir - half)}L${side(dir + half)}Z` });
+    set(dot, { cx: x, cy: y });
+  };
+}
+
+// ---- Everything on screen follows one frame number.
+let view = null, drawMap = () => {};
+function show(f) {
+  frame = Math.min(last, Math.max(0, f));
+  if (view) view.draw();
+  if (rendering) return;
+  drawMap();
+  const i = shotIndexAt(S.shots, frame), s = S.shots[i], pose = poseAt(S.shots, frame);
+  $("now").textContent = `${i + 1}. ${label(s)}`;
+  $("info").textContent = `${(frame / S.fps).toFixed(2)} s of ${(S.totalFrames / S.fps).toFixed(2)} s, frame ${frame}, camera ${pose.pos.map((v) => v.toFixed(2)).join(" / ")}, ${s.fov}° lens`;
+  $("head").style.left = `${(frame / Math.max(1, S.totalFrames)) * 100}%`;
+  $("scrub").setAttribute("aria-valuenow", frame);
+  $("scrub").setAttribute("aria-valuetext", `${(frame / S.fps).toFixed(1)} seconds, ${label(s)}`);
+  [...$("shots").children].forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  $("reset").hidden = !look.yaw && !look.pitch;
+}
+const seekTime = (t) => show(frameAtTime(t, S.fps, S.totalFrames));
+
+try {
+  if (!window.THREE) throw new Error("three.js did not load. Connect to the internet and reload, or build this page with --three to work offline.");
+  view = createView();
+  view.resize();
+} catch (err) {
+  // In a render a blank clip must not pass as a good one.
+  if (rendering) throw err;
+  $("problem").hidden = false;
+  $("problem").textContent = `No 3D view. ${err.message}`;
+}
+
+if (rendering) {
+  const tl = gsap.timeline({ paused: true });
+  tl.to({}, { duration: S.totalFrames / S.fps }, 0);
+  tl.eventCallback("onUpdate", () => seekTime(tl.time()));
+  window.__timelines = window.__timelines || {};
+  window.__timelines.main = tl;
+} else {
+  drawMap = createMap();
+  let timer = 0;
+  const stop = () => { cancelAnimationFrame(timer); timer = 0; $("play").textContent = "Play"; };
+  const play = () => {
+    if (frame >= last) show(0);
+    const from = frame, t0 = performance.now();
+    $("play").textContent = "Pause";
+    const step = (now) => {
+      const f = from + Math.floor(Math.max(0, now - t0) / 1000 * S.fps);
+      if (f !== frame) show(f);
+      if (f >= last) stop(); else timer = requestAnimationFrame(step);
+    };
+    timer = requestAnimationFrame(step);
+  };
+  const toggle = () => timer ? stop() : play();
+  const jump = (f) => { stop(); show(f); };
+  $("play").onclick = toggle;
+  $("reset").onclick = () => { look = { yaw: 0, pitch: 0 }; show(frame); };
+
+  S.shots.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.title = label(s);
+    b.style.width = `${(s.end - s.start) / S.totalFrames * 100}%`;
+    b.textContent = `${i + 1}. ${label(s)}`;
+    b.onclick = () => jump(s.start);
+    $("shots").append(b);
+    const tick = document.createElement("span");
+    tick.style.left = `${s.start / S.totalFrames * 100}%`;
+    tick.textContent = `${+(s.start / S.fps).toFixed(1)} s`;
+    $("ticks").append(tick);
+  });
+
+  const scrub = $("scrub");
+  scrub.setAttribute("aria-valuemax", last);
+  const scrubTo = (e) => {
+    const r = scrub.getBoundingClientRect();
+    jump(Math.floor((e.clientX - r.left) / r.width * S.totalFrames));
+  };
+  scrub.onpointerdown = (e) => { scrub.setPointerCapture(e.pointerId); scrubTo(e); };
+  scrub.onpointermove = (e) => { if (scrub.hasPointerCapture(e.pointerId)) scrubTo(e); };
+  addEventListener("keydown", (e) => {
+    if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); toggle(); }
+    const to = { ArrowLeft: frame - 1, ArrowRight: frame + 1, Home: 0, End: last }[e.key];
+    if (to !== undefined && !e.altKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); jump(to); }
+  });
+
+  const canvas = $("view");
+  canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
+  canvas.onpointermove = (e) => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return;
+    const k = Math.PI / 2 / canvas.clientWidth;
+    look = { yaw: look.yaw + e.movementX * k, pitch: Math.max(-1.2, Math.min(1.2, look.pitch + e.movementY * k)) };
+    show(frame);
+  };
+  if (view) new ResizeObserver(() => view.resize()).observe($("root"));
+}
+
+// HyperFrames announces each frame it wants with this event (see engines/stage.js).
+addEventListener("hf-seek", (e) => { if (e.detail && typeof e.detail.time === "number") seekTime(e.detail.time); });
+show(0);
+</script>
+</body>
+</html>
