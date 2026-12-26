@@ -39,8 +39,15 @@ const PLACEHOLDER = /\[[A-Z][A-Z0-9_ ]+\]|\{\{|<[A-Z][A-Z_ ]+>|\bTODO\b|\bTBD\b|
 const REF_NOTE =
   " Reference image 1 is a capture of the brand's own site: match its colours, contrast and mood. Do not copy its layout, its text or any logo.";
 const STALE_MESSAGE = "> Pitch pack incomplete: run the stage again.\n";
+const PACK_KEYS = new Set([
+  "version", "status", "adapter", "aspect", "site", "palette_min_score",
+  "styleframes", "problems", "plan_seed", "message_sha256",
+]);
+const HISTORY_KEYS = new Set(["version", "managed", "frames"]);
+const MANAGED_KEYS = new Set(["pack_sha256", "message_sha256"]);
 
 const sha = (x) => createHash("sha256").update(x).digest("hex");
+const isPlainObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
 // Written to a unique sibling temp file, then renamed: atomic and safe against collisions.
 const writeAtomic = (path, content) => {
@@ -57,7 +64,11 @@ const writeAtomic = (path, content) => {
     throw e;
   }
 };
-const writeJson = (path, value) => writeAtomic(path, JSON.stringify(value, null, 2) + "\n");
+const writeJson = (path, value) => {
+  const raw = JSON.stringify(value, null, 2) + "\n";
+  writeAtomic(path, raw);
+  return sha(raw);
+};
 
 const outside = (dir, path) => {
   const rel = relative(dir, path);
@@ -193,52 +204,93 @@ function ensurePitchDir(projDir) {
 
 function withPitchLock(projDir, fn) {
   const pitchDir = ensurePitchDir(projDir);
-  return withFileLock(join(pitchDir, ".pitch-pack.lock"), fn, {
+  const lockPath = join(pitchDir, ".pitch-pack.lock");
+  return withFileLock(lockPath, fn, {
     owner: "pitch-pack",
     busyError: (info) =>
-      new Error(`another pitch-pack run is already in progress for ${projDir}${info?.pid ? ` (pid ${info.pid})` : ""}`),
+      new Error(
+        `another pitch-pack run is already in progress for ${projDir} (lock ${lockPath}${info?.pid ? `, pid ${info.pid}` : ""})`,
+      ),
   });
 }
 
-function readOwnedPack(packPath) {
-  if (!existsSync(packPath)) return null;
-  const st = lstatSync(packPath);
-  if (!st.isFile() || st.isSymbolicLink()) throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
-  let data;
-  try {
-    data = JSON.parse(readFileSync(packPath, "utf8"));
-  } catch {
-    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
-  }
-  if (!data || typeof data !== "object" || data.version !== "1" || !Array.isArray(data.styleframes) || typeof data.status !== "string")
-    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
-  return data;
+// Verifies that an output file either does not exist yet or still holds the exact bytes
+// pitch-pack last wrote. Re-called right before every replacement so mid-run edits survive.
+function verifyOwnedFile(filePath, expectedSha, label) {
+  if (!existsSync(filePath)) return false;
+  const st = lstatSync(filePath);
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error(`${label} already exists and was not created by pitch-pack`);
+  const curSha = sha(readFileSync(filePath));
+  if (!expectedSha || curSha !== expectedSha)
+    throw new Error(`${label} already exists or was modified outside pitch-pack (not created by pitch-pack)`);
+  return true;
 }
 
 function readOwnedHistory(historyPath) {
-  if (!existsSync(historyPath)) return { version: "1", frames: {} };
+  if (!existsSync(historyPath))
+    return {
+      existed: false,
+      digest: null,
+      history: { version: "1", managed: { pack_sha256: null, message_sha256: null }, frames: {} },
+    };
   const st = lstatSync(historyPath);
-  if (!st.isFile() || st.isSymbolicLink()) throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
+  if (!st.isFile() || st.isSymbolicLink())
+    throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
+  const raw = readFileSync(historyPath);
   let data;
   try {
-    data = JSON.parse(readFileSync(historyPath, "utf8"));
+    data = JSON.parse(raw.toString("utf8"));
   } catch {
     throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
   }
-  if (!data || typeof data !== "object" || data.version !== "1" || !data.frames || typeof data.frames !== "object" || Array.isArray(data.frames))
+  if (
+    !isPlainObject(data) ||
+    data.version !== "1" ||
+    !isPlainObject(data.frames) ||
+    Object.keys(data).some((k) => !HISTORY_KEYS.has(k)) ||
+    (data.managed !== undefined &&
+      (!isPlainObject(data.managed) || Object.keys(data.managed).some((k) => !MANAGED_KEYS.has(k))))
+  )
     throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
-  return data;
+  return {
+    existed: true,
+    digest: sha(raw),
+    history: {
+      version: "1",
+      managed: {
+        pack_sha256: typeof data.managed?.pack_sha256 === "string" ? data.managed.pack_sha256 : null,
+        message_sha256: typeof data.managed?.message_sha256 === "string" ? data.managed.message_sha256 : null,
+      },
+      frames: data.frames,
+    },
+  };
 }
 
-function verifyMessageOwnership(messagePath, existingPack) {
-  if (!existsSync(messagePath)) return { exists: false };
-  const st = lstatSync(messagePath);
+function readOwnedPack(packPath, history, historyExisted) {
+  if (!existsSync(packPath)) return { pack: null, digest: null };
+  const st = lstatSync(packPath);
   if (!st.isFile() || st.isSymbolicLink())
-    throw new Error("pitch/message.md already exists and was not created by pitch-pack");
-  const digest = sha(readFileSync(messagePath));
-  if (!existingPack || typeof existingPack.message_sha256 !== "string" || existingPack.message_sha256 !== digest)
-    throw new Error("pitch/message.md already exists and was not created by pitch-pack");
-  return { exists: true, digest };
+    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  const raw = readFileSync(packPath);
+  const digest = sha(raw);
+  let data;
+  try {
+    data = JSON.parse(raw.toString("utf8"));
+  } catch {
+    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  }
+  if (
+    !isPlainObject(data) ||
+    data.version !== "1" ||
+    !Array.isArray(data.styleframes) ||
+    typeof data.status !== "string" ||
+    Object.keys(data).some((k) => !PACK_KEYS.has(k))
+  )
+    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  // When frame-history.json tracks the pack digest, any out-of-band edit is refused.
+  if (historyExisted && history.managed.pack_sha256 !== digest)
+    throw new Error("pitch/pitch-pack.json was modified outside pitch-pack and will not be overwritten");
+  return { pack: data, digest };
 }
 
 function verifyStoredFrame(projDir, rec) {
@@ -264,21 +316,6 @@ export function approvePitch(projDir, by, { registry = loadRegistry(), settings 
       ctx.cleanup();
     }
   });
-}
-
-// The last run's pack and message must not look current once the request may have changed.
-// Only touches files verified as created by pitch-pack; frame records stay intact.
-function markStale(packPath, messagePath, existingPack, messageOwned) {
-  if (!existingPack) return null;
-  const { plan_seed, ...pack } = existingPack;
-  let messageSha = existingPack.message_sha256;
-  if (messageOwned.exists) {
-    writeAtomic(messagePath, STALE_MESSAGE);
-    messageSha = sha(STALE_MESSAGE);
-  }
-  const stalePack = { ...pack, status: "incomplete", ...(messageSha ? { message_sha256: messageSha } : {}) };
-  writeJson(packPath, stalePack);
-  return messageSha ?? null;
 }
 
 // A new picture never replaces an older one or an unrelated file of any extension.
@@ -308,25 +345,59 @@ export function buildPitchPack(
   if (!existsSync(specPath) && !existsSync(packPath)) throw new Error(`no pitch.json in ${projDir}`);
 
   return withPitchLock(projDir, () => {
-    const existingPack = readOwnedPack(packPath);
-    const history = readOwnedHistory(historyPath);
-    // Preserve any records from an existing pack even if frame-history.json did not exist yet
+    const { existed: historyExisted, digest: initialHistorySha, history } = readOwnedHistory(historyPath);
+    const { pack: existingPack, digest: existingPackSha } = readOwnedPack(packPath, history, historyExisted);
+    let expectedHistorySha = initialHistorySha;
+    let expectedPackSha = existingPackSha;
+    let expectedMessageSha = historyExisted
+      ? history.managed.message_sha256
+      : typeof existingPack?.message_sha256 === "string"
+        ? existingPack.message_sha256
+        : null;
+
+    // Refuse output collisions on pitch/message.md before mutating anything or calling adapters.
+    const messagePresent = verifyOwnedFile(messagePath, expectedMessageSha, "pitch/message.md");
+    if (!messagePresent) expectedMessageSha = null;
+
+    const saveHistory = () => {
+      verifyOwnedFile(historyPath, expectedHistorySha, "pitch/frame-history.json");
+      expectedHistorySha = writeJson(historyPath, history);
+    };
+    // Import any records from a previous-format pack and persist history BEFORE anything else changes.
+    let imported = false;
     for (const s of existingPack?.styleframes ?? []) {
       if (s?.id && s?.key && !history.frames[historyKey(s.id, s.key)]) {
         history.frames[historyKey(s.id, s.key)] = s;
+        imported = true;
       }
+    }
+    if (imported || (existingPack && !historyExisted)) {
+      history.managed.pack_sha256 = expectedPackSha;
+      history.managed.message_sha256 = messagePresent ? expectedMessageSha : null;
+      saveHistory();
     }
 
-    // Refuse output collisions before mutating any file or calling any adapter.
-    if (!existsSync(specPath)) {
-      if (existingPack) {
-        const msgOwned = existsSync(messagePath) ? verifyMessageOwnership(messagePath, existingPack) : { exists: false };
-        markStale(packPath, messagePath, existingPack, msgOwned);
-      }
-      throw new Error(`no pitch.json in ${projDir}`);
+    const writeOwnedPack = (value) => {
+      verifyOwnedFile(packPath, expectedPackSha, "pitch/pitch-pack.json");
+      expectedPackSha = writeJson(packPath, value);
+      history.managed.pack_sha256 = expectedPackSha;
+      saveHistory();
+    };
+    const writeOwnedMessage = (content) => {
+      verifyOwnedFile(messagePath, expectedMessageSha, "pitch/message.md");
+      writeAtomic(messagePath, content);
+      expectedMessageSha = sha(content);
+      history.managed.message_sha256 = expectedMessageSha;
+      saveHistory();
+    };
+
+    // Mark an existing owned pack/message stale once a new run begins.
+    if (existingPack) {
+      if (messagePresent) writeOwnedMessage(STALE_MESSAGE);
+      const { plan_seed, message_sha256: _legacySha, ...stale } = existingPack;
+      writeOwnedPack({ ...stale, status: "incomplete" });
     }
-    const messageOwned = verifyMessageOwnership(messagePath, existingPack);
-    let currentMessageSha = markStale(packPath, messagePath, existingPack, messageOwned);
+    if (!existsSync(specPath)) throw new Error(`no pitch.json in ${projDir}`);
 
     const ctx = context(projDir, registry, settings);
     try {
@@ -357,15 +428,10 @@ export function buildPitchPack(
         styleframes: [],
         problems: [],
       };
-      const saveHistory = () => writeJson(historyPath, history);
       const save = () => {
         // frames not reached yet stay recorded, so a stopped run does not lose them
         const kept = jobs.filter((j) => j.last && !pack.styleframes.some((s) => s.id === j.f.id)).map((j) => j.last);
-        writeJson(packPath, {
-          ...pack,
-          ...(currentMessageSha ? { message_sha256: currentMessageSha } : {}),
-          styleframes: [...pack.styleframes, ...kept],
-        });
+        writeOwnedPack({ ...pack, styleframes: [...pack.styleframes, ...kept] });
       };
       save();
 
@@ -390,8 +456,8 @@ export function buildPitchPack(
             refs_used: res.refs_used ?? 0,
             crop_required: res.crop_required ?? false,
           };
-          // recorded in persistent history before scoring: a scoring error or adapter switch
-          // must never lose a picture already paid for
+          // recorded in persistent history before scoring: a scoring error, edit conflict,
+          // or adapter switch must never lose a picture already paid for
           history.frames[historyKey(f.id, key)] = frame;
           saveHistory();
         }
@@ -422,9 +488,9 @@ export function buildPitchPack(
       const messageContent = `${banner}# ${m.subject.trim()}\n\n${m.body.trim()}\n\n${pack.styleframes
         .map((s) => `![${s.id}](${relative("pitch", s.image)})`)
         .join("\n\n")}\n\n${m.call_to_action.trim()}\n`;
-      writeAtomic(messagePath, messageContent);
-      currentMessageSha = sha(messageContent);
-      // last, so a final status always has its message and ownership digest next to it
+      // Re-verified right before replacement: a human edit made during generation survives.
+      writeOwnedMessage(messageContent);
+      // last, so a final status always has its message next to it
       save();
       return pack;
     } finally {
