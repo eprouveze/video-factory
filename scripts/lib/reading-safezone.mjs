@@ -128,6 +128,20 @@ function collectBoxCandidates(obj, label) {
   return out;
 }
 
+// Every explicit pixel box a scene declares: on itself, its visual and its graphics.
+export function sceneBoxCandidates(s) {
+  const candidates = [
+    ...collectBoxCandidates(s, "scene"),
+    ...collectBoxCandidates(s.visual, "visual"),
+    ...collectBoxCandidates(s.visual?.props, "visual.props"),
+  ];
+  (s.graphics ?? []).forEach((g, gi) => {
+    candidates.push(...collectBoxCandidates(g, `graphics[${gi}](${g.kind})`));
+    candidates.push(...collectBoxCandidates(g.props, `graphics[${gi}].props`));
+  });
+  return candidates;
+}
+
 export function checkBoxInVerticalSafeZone(box, zone = VERTICAL_SAFE_ZONE) {
   const bad = [];
   for (const k of ["x", "y", "left", "right", "top", "bottom", "width", "height"]) {
@@ -324,16 +338,7 @@ export function checkReadingTimeAndSafeZone(
 
   if ((manifestFormats.includes("9:16") || renderedIsPortrait) && rules.safe_zone !== false) {
     for (const s of scenes) {
-      const candidates = [
-        ...collectBoxCandidates(s, "scene"),
-        ...collectBoxCandidates(s.visual, "visual"),
-        ...collectBoxCandidates(s.visual?.props, "visual.props"),
-      ];
-      (s.graphics ?? []).forEach((g, gi) => {
-        candidates.push(...collectBoxCandidates(g, `graphics[${gi}](${g.kind})`));
-        candidates.push(...collectBoxCandidates(g.props, `graphics[${gi}].props`));
-      });
-      for (const c of candidates) {
+      for (const c of sceneBoxCandidates(s)) {
         const bad = checkBoxInVerticalSafeZone(c.box);
         if (bad.length) {
           err(

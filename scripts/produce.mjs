@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { estimateCost, imageRefs, isApproved } from "./lib/manifest-lib.mjs";
 import { validate } from "./validate-manifest.mjs";
+import { checkMotionGates } from "./lib/motion-gates.mjs";
 import { makeSpend, SpendRefused } from "./lib/spend.mjs";
 import { lookOf } from "./palette-score.mjs";
 import { beatMap } from "./beat-map.mjs";
@@ -586,4 +587,14 @@ if (manifest.target_duration_s != null && manifest.mode !== "music") {
 }
 
 save();
+
+// Measured lengths replaced the estimates the plan was audited on: run the timing gates again.
+// Everything is saved first, so a failure here costs no paid work.
+const timing = checkMotionGates(manifest, { rules: manifest.rules });
+if (timing.length) {
+  for (const e of timing)
+    process.stderr.write(`  ERROR [${e.gate}] ${e.scene ?? ""} ${e.message}\n`);
+  process.stderr.write("produce: all assets are saved, but the measured plan fails its timing gates; fix the manifest before rendering\n");
+  process.exit(1);
+}
 process.stdout.write(`produced ${scenes.length} scenes → ${manifestPath}\n`);
