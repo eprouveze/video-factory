@@ -7,11 +7,13 @@
 // `scripts/cost.mjs report` joins this file with the take records and the costs written by hand.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { withFileLock } from "./lock.mjs";
 
 export class SpendRefused extends Error {}
 
 export function makeSpend({ projDir, manifest, registry }) {
   const ledgerPath = join(projDir, "ledger.jsonl");
+  const lockPath = join(projDir, ".ledger.lock");
   const read = () =>
     existsSync(ledgerPath)
       ? readFileSync(ledgerPath, "utf8")
@@ -25,45 +27,57 @@ export function makeSpend({ projDir, manifest, registry }) {
   return function spend(capability, provider, { scene = null, seconds = 0, est_usd } = {}, fn) {
     const a = registry.capabilities?.[capability]?.adapters?.[provider];
     if (!a || a.tier === "core") return fn();
-    const b = manifest.budget ?? {};
-    if (b.frozen) throw new SpendRefused(`budget.frozen is set: ${capability}:${provider} not run`);
-    const est =
-      typeof est_usd === "number" ? est_usd : typeof a.est_usd === "number" ? (a.est_unit === "second" ? a.est_usd * seconds : a.est_usd) : null;
-    if (typeof b.cap_usd === "number") {
-      if (est === null)
-        throw new SpendRefused(`a cap is set but ${capability}:${provider} has no est_usd in providers.json`);
-      const after = spent() + est;
-      if (after > b.cap_usd)
-        throw new SpendRefused(
-          `${capability}:${provider} would take spend to $${after.toFixed(2)}, over the $${b.cap_usd} cap`,
-        );
-    }
-    // the ledger line is written even when the adapter throws: a call that failed after
-    // reaching the provider may still have been billed, and the cap must count it
-    let res;
-    let failed = false;
-    try {
-      res = fn();
-    } catch (e) {
-      failed = true;
-      throw e;
-    } finally {
-      appendFileSync(
-        ledgerPath,
-        JSON.stringify({
-          ts: new Date().toISOString(),
-          capability,
-          provider,
-          scene,
-          seconds: +seconds.toFixed(2),
-          est_usd: typeof res?.est_usd === "number" ? res.est_usd : est,
-          real_usd: typeof res?.cost_usd === "number" ? res.cost_usd : null,
-          ...(res?.cost_basis ? { cost_basis: res.cost_basis } : {}),
-          ...(res?.task_id ? { request_id: res.task_id } : {}),
-          ...(failed ? { status: "failed" } : {}),
-        }) + "\n",
-      );
-    }
-    return res;
+    return withFileLock(
+      lockPath,
+      () => {
+        const b = manifest.budget ?? {};
+        if (b.frozen) throw new SpendRefused(`budget.frozen is set: ${capability}:${provider} not run`);
+        const est =
+          typeof est_usd === "number" ? est_usd : typeof a.est_usd === "number" ? (a.est_unit === "second" ? a.est_usd * seconds : a.est_usd) : null;
+        if (typeof b.cap_usd === "number") {
+          if (est === null)
+            throw new SpendRefused(`a cap is set but ${capability}:${provider} has no est_usd in providers.json`);
+          const after = spent() + est;
+          if (after > b.cap_usd)
+            throw new SpendRefused(
+              `${capability}:${provider} would take spend to $${after.toFixed(2)}, over the $${b.cap_usd} cap`,
+            );
+        }
+        // the ledger line is written even when the adapter throws: a call that failed after
+        // reaching the provider may still have been billed, and the cap must count it
+        let res;
+        let failed = false;
+        try {
+          res = fn();
+        } catch (e) {
+          failed = true;
+          throw e;
+        } finally {
+          appendFileSync(
+            ledgerPath,
+            JSON.stringify({
+              ts: new Date().toISOString(),
+              capability,
+              provider,
+              scene,
+              seconds: +seconds.toFixed(2),
+              est_usd: typeof res?.est_usd === "number" ? res.est_usd : est,
+              real_usd: typeof res?.cost_usd === "number" ? res.cost_usd : null,
+              ...(res?.cost_basis ? { cost_basis: res.cost_basis } : {}),
+              ...(res?.task_id ? { request_id: res.task_id } : {}),
+              ...(failed ? { status: "failed" } : {}),
+            }) + "\n",
+          );
+        }
+        return res;
+      },
+      {
+        owner: "spend-ledger",
+        busyError: (info) =>
+          new SpendRefused(
+            `another paid call is already in progress for ${projDir}${info?.pid ? ` (pid ${info.pid})` : ""}`,
+          ),
+      },
+    );
   };
 }
