@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { approvePitch, buildPitchPack, checkSpec, imageSettings, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
@@ -501,13 +501,147 @@ test("finding 5: per-pitch lock and spend lock prevent concurrent duplicate char
   assert.equal(secondRan, false);
   assert.ok(secondErr instanceof SpendRefused, `expected SpendRefused, got ${secondErr}`);
 
-  // Stale lock left by a dead process is cleanly reclaimed
+  // Stale lock left by a dead process fails closed with a clear message naming the lock and dead PID
   const staleDir = project(t);
   const dead = spawnSync("node", ["-e", "process.exit(0)"]);
+  const staleLock = join(staleDir, "pitch/.pitch-pack.lock");
   writeFileSync(
-    join(staleDir, "pitch/.pitch-pack.lock"),
+    staleLock,
     JSON.stringify({ owner: "pitch-pack", pid: dead.pid, token: "deadbeef", started_at: new Date().toISOString() }),
   );
+  assert.throws(
+    () => buildPitchPack(staleDir),
+    (e) => e.message.includes(".pitch-pack.lock") && e.message.includes(String(dead.pid)),
+  );
+  assert.ok(existsSync(staleLock), "stale lock must not be removed automatically");
+  unlinkSync(staleLock);
   assert.equal(buildPitchPack(staleDir).status, "mock");
-  assert.ok(!existsSync(join(staleDir, "pitch/.pitch-pack.lock")), "lock must be released after run");
+  assert.ok(!existsSync(staleLock), "lock must be released after run");
+});
+
+test("round 2 finding 1: message.md created or edited during generation is never overwritten", (t) => {
+  // Case A: message.md created by a human while paid adapter is running
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const inner = fakeRun();
+  const run = (p, req) => {
+    const res = inner.run(p, req);
+    if (inner.calls.length === 1) {
+      writeFileSync(join(dir, "pitch/message.md"), "# Human draft written mid-run\n");
+    }
+    return res;
+  };
+  assert.throws(() => buildPitchPack(dir, { run }), /message\.md/);
+  assert.equal(readFileSync(join(dir, "pitch/message.md"), "utf8"), "# Human draft written mid-run\n");
+  assert.equal(packOf(dir).status, "incomplete", "pack must not claim ready when message write was refused");
+  // Removing the conflicting file and re-running reuses both paid frames with 0 adapter calls
+  unlinkSync(join(dir, "pitch/message.md"));
+  const retry = fakeRun();
+  assert.equal(buildPitchPack(dir, { run: retry.run }).status, "ready");
+  assert.equal(retry.calls.length, 0, "paid frames generated before refusal must not be lost");
+
+  // Case B: existing tool-owned message.md edited by a human while remake adapter is running
+  const inner2 = fakeRun();
+  assert.throws(
+    () =>
+      buildPitchPack(dir, {
+        remake: "opening",
+        run: (p, req) => {
+          const res = inner2.run(p, req);
+          writeFileSync(join(dir, "pitch/message.md"), "# Human edit during remake\n");
+          return res;
+        },
+      }),
+    /message\.md/,
+  );
+  assert.equal(readFileSync(join(dir, "pitch/message.md"), "utf8"), "# Human edit during remake\n");
+});
+
+test("round 2 finding 2: hand-edited pack metadata is never silently dropped or overwritten", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  buildPitchPack(dir, { run: fakeRun().run });
+
+  // Add human-authored notes to the generated pack
+  const packPath = join(dir, "pitch/pitch-pack.json");
+  const edited = JSON.parse(readFileSync(packPath, "utf8"));
+  edited.notes = "Client asked for warmer dusk light";
+  writeFileSync(packPath, JSON.stringify(edited, null, 2) + "\n");
+
+  const { run, calls } = fakeRun();
+  assert.throws(() => buildPitchPack(dir, { run }), /pitch-pack\.json/);
+  assert.equal(calls.length, 0, "refusal must happen before any adapter call");
+  assert.equal(JSON.parse(readFileSync(packPath, "utf8")).notes, "Client asked for warmer dusk light");
+
+  // Even without frame-history.json, a schema-valid pack containing unknown human metadata is refused
+  const legacyEditedDir = project(t);
+  writeFileSync(
+    join(legacyEditedDir, "pitch/pitch-pack.json"),
+    JSON.stringify({ version: "1", status: "incomplete", styleframes: [], notes: "hand-written note" }),
+  );
+  assert.throws(() => buildPitchPack(legacyEditedDir), /pitch-pack\.json/);
+  assert.equal(
+    JSON.parse(readFileSync(join(legacyEditedDir, "pitch/pitch-pack.json"), "utf8")).notes,
+    "hand-written note",
+  );
+});
+
+test("round 2 finding 3: imported paid frames from previous-format pack survive a failed replacement", (t) => {
+  const dir = project(t, PAID);
+  approvePitch(dir, "A. Person");
+  const originalSpec = readFileSync(join(dir, "pitch.json"), "utf8");
+
+  // Create an incomplete paid pack (frame 1 paid, frame 2 failed) and simulate pre-history format
+  assert.throws(() => buildPitchPack(dir, { run: fakeRun({ failOn: 2 }).run }), /provider down/);
+  assert.ok(!existsSync(join(dir, "pitch/message.md")));
+  unlinkSync(join(dir, "pitch/frame-history.json"));
+  assert.equal(packOf(dir).styleframes.length, 1);
+
+  // Switch request to a new brief, approve, and fail on the first replacement call
+  const changed = JSON.parse(originalSpec);
+  changed.styleframes[0].brief = "completely different opening brief that fails";
+  writeFileSync(join(dir, "pitch.json"), JSON.stringify(changed));
+  approvePitch(dir, "A. Person");
+  assert.throws(() => buildPitchPack(dir, { run: fakeRun({ failOn: 1 }).run }), /provider down/);
+
+  // Restore original approved spec: frame 1 must be reused from imported history, only frame 2 generated
+  writeFileSync(join(dir, "pitch.json"), originalSpec);
+  const restored = fakeRun();
+  restored.calls.push(null); // draw right block so frame 2 differs from frame 1
+  const pack = buildPitchPack(dir, { run: restored.run });
+  assert.equal(pack.status, "ready");
+  assert.equal(restored.calls.length - 1, 1, "imported frame 1 must not be paid for again");
+});
+
+test("round 2 finding 4: simultaneous processes hitting the same stale lock both stop safely", async (t) => {
+  const dir = project(t);
+  const dead = spawnSync("node", ["-e", "process.exit(0)"]);
+  const lockPath = join(dir, "pitch/.pitch-pack.lock");
+  writeFileSync(
+    lockPath,
+    JSON.stringify({ owner: "pitch-pack", pid: dead.pid, token: "deadbeef", started_at: new Date().toISOString() }),
+  );
+
+  const runChild = () =>
+    new Promise((resolveRun) => {
+      const child = spawn("node", [CLI, dir], { stdio: ["ignore", "pipe", "pipe"] });
+      let stderr = "";
+      child.stderr.on("data", (d) => (stderr += d));
+      child.on("close", (code) => resolveRun({ code, stderr }));
+    });
+
+  const [a, b] = await Promise.all([runChild(), runChild()]);
+  assert.equal(a.code, 1, `process A must refuse stale lock, stderr=${a.stderr}`);
+  assert.equal(b.code, 1, `process B must refuse stale lock, stderr=${b.stderr}`);
+  for (const res of [a, b]) {
+    assert.ok(res.stderr.includes(".pitch-pack.lock"), res.stderr);
+    assert.ok(res.stderr.includes(String(dead.pid)), res.stderr);
+  }
+  assert.ok(existsSync(lockPath), "stale lock must remain until removed by a person");
+  assert.ok(!existsSync(join(dir, "pitch/pitch-pack.json")), "neither process may enter the protected section");
+
+  // Once a person removes the stale lock, a run succeeds
+  unlinkSync(lockPath);
+  const clean = await runChild();
+  assert.equal(clean.code, 0, clean.stderr);
 });
