@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { validate } from "../scripts/validate-manifest.mjs";
-import { loadedFonts, unloadedFont } from "../scripts/lib/motion-gates.mjs";
+import { loadedFonts, settleMs, unloadedFont } from "../scripts/lib/motion-gates.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(join(ROOT, p), "utf8");
@@ -105,6 +105,12 @@ test("ease: a counter that snaps, stands still or has no number fails", () => {
   assert.deepEqual(props({ to: 0 }), ["ease"]);
   assert.deepEqual(props({ to: "90" }), ["ease"]);
   assert.deepEqual(props({ roll_s: 1.2 }), []);
+  // fractional counter that rounds to identical displayed digits at effective precision
+  assert.deepEqual(props({ from: 0, to: 0.4 }), ["ease"]);
+  assert.deepEqual(props({ from: 0, to: 0.4, decimals: 0 }), ["ease"]);
+  assert.deepEqual(props({ from: 0, to: 0.4, decimals: 1 }), []);
+  assert.deepEqual(props({ from: 10.001, to: 10.004, decimals: 2 }), ["ease"]);
+  assert.deepEqual(props({ from: 0, to: 0.5 }), []);
 });
 
 test("stagger: repeats entering together, or a list cut off before its last item, fail", () => {
@@ -137,7 +143,10 @@ test("stagger: repeats entering together, or a list cut off before its last item
 
 test("fonts: a brand font nothing loads fails; loaded and system fonts pass", () => {
   assert.deepEqual(failing((m) => (m.brand.font = "Space Grotesk, sans-serif")), ["fonts"]);
-  for (const f of ["Inter", "'IBM Plex Mono', monospace", "Georgia, serif", "system-ui"])
+  // unspaced module identifiers must not match spaced CSS family names
+  assert.deepEqual(failing((m) => (m.brand.font = "IBMPlexMono, monospace")), ["fonts"]);
+  assert.deepEqual(failing((m) => (m.brand.font = "HelveticaNeue, sans-serif")), ["fonts"]);
+  for (const f of ["Inter", "'IBM Plex Mono', monospace", "Georgia, serif", "Helvetica Neue, sans-serif", "system-ui"])
     assert.deepEqual(failing((m) => (m.brand.font = f)), [], f);
 });
 
@@ -145,6 +154,7 @@ test("fonts: an import that is never called does not count as loaded", () => {
   const line = 'import { loadFont as loadX } from "@remotion/google-fonts/SpaceGrotesk";\n';
   assert.equal(unloadedFont("Space Grotesk", loadedFonts(line)), "Space Grotesk");
   assert.equal(unloadedFont("Space Grotesk", loadedFonts(`${line}loadX();\n`)), null);
+  assert.equal(unloadedFont("SpaceGrotesk", loadedFonts(`${line}loadX();\n`)), "SpaceGrotesk");
 });
 
 test("fonts: every font the Remotion compositor names is loaded before frame 0", () => {
@@ -270,4 +280,63 @@ test("engine: the through-line keeps one precision before, during and after a ro
 test("engine: a graphic present at frame 0 is already at rest there", () => {
   const e = engine({ kind: "bar", start_s: 0, props: { items: [{ value: 5 }, { value: 5 }] } });
   assert.equal(e.graphic(0).split("width:100.0%").length - 1, 2);
+});
+
+test("hold/settleMs: HyperFrames boundary settlement matches actual engine timing (timeline, tally, chat fallback)", () => {
+  const withComp = (compositor, graphic, minHold) =>
+    failing((m) => {
+      m.compositor = compositor;
+      if (compositor === "hyperframes") m.compositor_style = "motion";
+      if (minHold != null) m.rules.min_hold_ms = minHold;
+      m.scenes[0].graphics = [graphic];
+    });
+
+  // 2-point timeline finishes at 500 ms in HyperFrames (700 ms in Remotion).
+  // Use min_hold_ms=3000 so the 2900 ms reading-time floor stays satisfied on both sides of the boundary.
+  const tl = { kind: "timeline", anchor: "two", props: { points: [{ label: "1" }, { label: "2" }] } };
+  assert.equal(settleMs(tl, "hyperframes"), 500);
+  assert.equal(settleMs(tl, "remotion"), 700);
+  assert.deepEqual(withComp("hyperframes", { ...tl, hold_ms: 3500 }, 3000), [], "HF: 500 ms settle + 3000 ms hold passes");
+  assert.deepEqual(withComp("hyperframes", { ...tl, hold_ms: 3499 }, 3000), ["hold"], "HF: 500 ms settle + 2999 ms hold fails");
+  assert.deepEqual(withComp("remotion", { ...tl, hold_ms: 3500 }, 3000), ["hold"], "Remotion: 700 ms settle needs 3700 ms");
+
+  // tally(count: 60, lit: 3) finishes changing at 220 ms in HyperFrames (3070 ms in Remotion)
+  const tally = { kind: "tally", anchor: "two", props: { count: 60, lit: 3 } };
+  assert.equal(settleMs(tally, "hyperframes"), 220);
+  assert.equal(settleMs(tally, "remotion"), 3070);
+  assert.deepEqual(withComp("hyperframes", { ...tally, hold_ms: 1720 }), [], "HF: 220 ms settle + 1500 ms hold passes");
+  assert.deepEqual(withComp("hyperframes", { ...tally, hold_ms: 1719 }), ["hold"], "HF: 220 ms settle + 1499 ms hold fails");
+  assert.deepEqual(withComp("remotion", { ...tally, hold_ms: 4569 }), ["hold"], "Remotion: 3070 ms settle needs 4570 ms");
+  assert.deepEqual(withComp("remotion", { ...tally, hold_ms: 4570 }), [], "Remotion: 3070 ms settle + 1500 ms hold passes");
+
+  // chat using props.text without messages takes 180 ms in HyperFrames (0 ms in Remotion)
+  const chat = { kind: "chat", anchor: "two", props: { text: "Hi" } };
+  assert.equal(settleMs(chat, "hyperframes"), 180);
+  assert.equal(settleMs(chat, "remotion"), 0);
+  assert.deepEqual(withComp("hyperframes", { ...chat, hold_ms: 3180 }, 3000), [], "HF: 180 ms settle + 3000 ms hold passes");
+  assert.deepEqual(withComp("hyperframes", { ...chat, hold_ms: 3179 }, 3000), ["hold"], "HF: 180 ms settle + 2999 ms hold fails");
+  assert.deepEqual(withComp("remotion", { ...chat, hold_ms: 3000 }, 3000), [], "Remotion: 0 ms settle passes at 3000 ms");
+});
+
+test("engine: opening chat and timeline graphics stay settled on consecutive frames (no frame-0 flash)", () => {
+  const frames = [0, 1 / 30, 2 / 30, 0.5];
+  const chat = engine({
+    kind: "chat",
+    start_s: 0,
+    props: { messages: [{ from: "user", text: "one" }, { from: "me", text: "two" }, { from: "user", text: "three" }] },
+  });
+  for (const t of frames) {
+    const opacities = [...chat.graphic(t).matchAll(/opacity:([\d.]+)/g)].map((m) => Number(m[1]));
+    assert.deepEqual(opacities, [1, 1, 1], `chat at t=${t.toFixed(4)} must stay settled`);
+  }
+
+  const timeline = engine({
+    kind: "timeline",
+    start_s: 0,
+    props: { points: [{ label: "1", value: "a" }, { label: "2", value: "b" }, { label: "3", value: "c" }] },
+  });
+  for (const t of frames) {
+    const opacities = [...timeline.graphic(t).matchAll(/opacity:([\d.]+)/g)].map((m) => Number(m[1]));
+    assert.deepEqual(opacities, [1, 1, 1], `timeline at t=${t.toFixed(4)} must stay settled`);
+  }
 });
