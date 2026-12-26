@@ -59,6 +59,11 @@ visuals to the **real** audio duration — never estimate. This is what prevents
 - After a person approves: `node scripts/approve.mjs <project> --by "<name>"`. The approval is
   stored against a hash of the plan; **any edit after that needs approval again**, and the
   producer refuses paid calls until it has it. Never run `approve.mjs` on your own say-so.
+- `animations[]` on drawn scenes and `transition_in` on the few cuts that need one, both by name from
+  `skills/animation-moves` (`node scripts/animation-move.mjs build` prints the block). Each
+  animation is anchored on a spoken word (or `at_ms` when nobody speaks), is at rest long enough to be read,
+  and never moves while another one does. A transition takes no anchor: it starts at the cut. Both fields are
+  for the Remotion compositor. A generated clip takes `visual.shot.move` from `skills/camera-movements` instead.
 - `budget.cap_usd` set when there is a spend limit; `budget.frozen: true` stops every paid
   call the moment quality is in doubt.
 - After render: run `/video-factory:review` (18-frame contact sheet audit, target $\ge 8.0/10$).

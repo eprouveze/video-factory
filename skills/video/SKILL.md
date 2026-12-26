@@ -31,6 +31,7 @@ Companion skills in this plugin:
 - [`skills/manifest/SKILL.md`](../manifest/SKILL.md) — `manifest.json` lifecycle, schema (`skills/manifest/schema/manifest.schema.json`), approval hash, and ear-vs-eye phonetic decoupling (`tts_phonetic`).
 - [`skills/quality-rules/SKILL.md`](../quality-rules/SKILL.md) — The 16 encodable rules that separate incredible video from AI slop (hook, pacing, semantic b-roll, sound design, captions, LUT/palette lock, shot variety, script tells, real events, one graphic per sentence, through-line device, beat grid, look lock, reading time, frame 0 as thumbnail).
 - [`skills/camera-movements/SKILL.md`](../camera-movements/SKILL.md) — 46-move AI cinematography library (`moves.json`) + 5-slot camera prompt grammar (`Camera / Movement / Speed / Framing / End`) + first-frame reference lock assembly.
+- [`skills/animation-moves/SKILL.md`](../animation-moves/SKILL.md) — 39 named animations for everything we draw (`animations.json`): entrances, exits, text, emphasis, comparison, data, screens and code, transitions, and moves on a still. Each has its meaning, timing, reading hold and a recipe for Remotion, HTML or Python.
 - [`skills/identity-sheet/SKILL.md`](../identity-sheet/SKILL.md) — 20-shot character sheet from one photo, and how to check every still against it before any clip.
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.
 - [`skills/talking-head-short/SKILL.md`](../talking-head-short/SKILL.md) — One raw talking-head recording → a short, cut in the silences of its waveform.
@@ -54,6 +55,25 @@ During **storyboard and cut-list creation** (Phase A of `/video`, Phase 3 of `/m
    - **Raw human tension or vertigo:** `handheld-shot` (`23`) or `snorricam` (`24`).
    - **Surreal or scale transitions:** `fpv` (`S1`), `tilt-shift` (`S2`), `infinite-zoom` (`S3`), `earth-zoom-out` (`S4`), `time-lapse` (`S5`), or `pass-through` (`S6`).
 4. **Separate start-still composition from clip camera motion.** When using reference-frame lock (`ref_lock: true` or Phase 5 start stills), keep the image generation prompt static and clean; apply the 5-slot camera prompt (`visual.shot.move` / `node scripts/camera-move.mjs build`) only to the video clip generation call.
+
+---
+
+## 2.1 Drawn and Animated Scenes (39 Animation Moves)
+
+Camera movements are for shots that a video model makes. Everything that **we draw** (text, numbers, charts, diagrams, interfaces, code, a before and after, the join between two scenes, a flat picture that needs life) takes its motion from [`skills/animation-moves`](../animation-moves/SKILL.md). Ask the same question at storyboard time for each scene:
+
+| The scene is | Choose from | Field |
+|---|---|---|
+| A generated clip with a camera in it | `skills/camera-movements` | `visual.shot.move` |
+| Drawn in code, or a drawing over a photo or clip | `skills/animation-moves` | `scene.animations[]` |
+| A still that must hold the screen | `skills/animation-moves`, "Camera on a Still" | `visual.shot.motion`, `parallax-2.5d`, or `zoom-to-detail` |
+| A change of chapter | `skills/animation-moves`, "Transitions" | `scene.transition_in` |
+
+1. **Write what the motion must say, then pick the move that says it.** `before-after-wipe` for "same thing, changed", `arrow-point` for "this one", `step-chain` for "one leads to the next". No sentence, no animation.
+2. **Tie it to the spoken word** (`anchor`, `item_anchors`). One lead per moment, three animations in a scene at the most, and a plain cut as the default join.
+3. **Leave time to read:** at least 2.5 s after the text is at rest. Frame 0 is already finished.
+4. **Grey boxes first, Blender only for depth or physics.** Before the real pictures, render the film with plain boxes in the final tool and watch it in motion with its sound: `node scripts/render-manifest.mjs <project-dir> --grey-box`. Judge rhythm, order and reading time, then put the pictures into the same code. (Whole film: Remotion compositor only. HyperFrames: one move at a time, `node scripts/animation-move.mjs build --move <slug> --target html --grey-box --out move.html`.) Do not prototype flat 2D motion in Blender; go there for depth, physics, hand-drawn characters, or a rough move that will guide an AI video tool (section 2 of the skill).
+5. **Web motion skills are for websites and apps.** Skills such as `/animate`, `/choreograph` or `/animation-performance` answer to clicks, hover and scroll. Do not take their timings for a film.
 
 ---
 
@@ -109,6 +129,16 @@ node scripts/camera-move.mjs build \
   --ref-context "Locked medium start frame, warm tungsten key light" \
   --style "35mm anamorphic lens, shallow depth of field, fine film grain" \
   --no-text-guard
+
+# 1b. Pick an animation for a drawn scene, and get the block for the manifest (39 moves)
+node scripts/animation-move.mjs list --category "Comparison"
+node scripts/animation-move.mjs get before-after-wipe
+node scripts/animation-move.mjs build --move highlight-sweep --anchor "flavour" \
+  --props '{"text": "Most of the flavour is made at night", "mark": "at night"}'
+node scripts/animation-move.mjs build --move line-draw --target html --out line.html   # or remotion, python
+
+# 1c. Grey-box pass (Remotion compositor): the whole film with plain boxes for pictures, to judge the rhythm in motion
+node scripts/render-manifest.mjs <project-dir> --grey-box
 
 # 2. Validate & audit a manifest before showing the storyboard to a human
 node scripts/validate-manifest.mjs <project-dir>

@@ -394,6 +394,40 @@
         }
       }
     },
+    "animation": {
+      "type": "object",
+      "required": ["move"],
+      "additionalProperties": false,
+      "description": "One named animation. `node scripts/animation-move.mjs build --move <slug>` prints a ready block.",
+      "properties": {
+        "move": { "enum": ["rise-in", "scale-settle", "mask-reveal", "list-wave", "typewriter", "highlight-sweep", "kinetic-caption", "word-swap", "circle-mark", "underline-draw", "arrow-point", "zoom-to-detail", "spotlight-dim", "before-after-wipe", "side-by-side", "cross-dissolve", "version-stack", "line-draw", "step-chain", "code-reveal", "line-focus", "log-scroll", "comment-cards", "cursor-tap"], "description": "Slug from skills/animation-moves/animations.json." },
+        "anchor": { "type": "string", "description": "A word or short phrase from this scene's tts_script. The animation starts (or lands, see cue) when it is spoken." },
+        "occurrence": { "type": "integer", "minimum": 1, "description": "Which occurrence of the anchor, when it is said more than once." },
+        "at_ms": { "type": "integer", "minimum": 0, "description": "Start time from the scene start, when there is no spoken anchor. Default 0." },
+        "cue": { "enum": ["start", "land"], "description": "start = begin on the anchor word; land = be at rest on it." },
+        "item_anchors": { "type": "array", "items": { "type": ["string", "null"] }, "description": "Spoken words, in order, for the later beats: each list item, step, version, code line or comment, or the mark, swap, wipe, zoom or tap. null = the default gap." },
+        "duration_ms": { "type": "integer", "minimum": 1, "description": "Override the catalogue duration of one movement." },
+        "easing": { "enum": ["linear", "out-cubic", "out-quint", "in-cubic", "in-out-cubic", "in-out-sine", "out-back"], "description": "Override the catalogue easing." },
+        "region": { "enum": ["full", "upper", "lower", "left", "right"], "description": "Part of the frame for drawn content. Moves on a picture always use the whole frame." },
+        "role": { "enum": ["lead", "support"], "description": "Two leads may not move at the same time; a support may. Default lead." },
+        "hold_ms": { "type": "integer", "minimum": 1, "description": "Time from the start until it leaves. Omit to keep it to the end of the scene." },
+        "exit": { "enum": ["fade-out", "lift-out", "shrink-to-corner"], "description": "How it leaves after hold_ms. Without it the drawing is cut." },
+        "props": { "type": "object", "description": "Content of the move: see `animation-move.mjs get <slug>` for the list." }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "required": ["move"],
+      "additionalProperties": false,
+      "description": "How this scene replaces the one before. Plays inside the first moments of this scene over the frozen last frame of the other, so cut times and film length do not change. Omit for a plain cut, the default.",
+      "properties": {
+        "move": { "enum": ["push-slide", "panel-wipe", "colour-dip", "zoom-through"] },
+        "duration_ms": { "type": "integer", "minimum": 1 },
+        "easing": { "enum": ["linear", "out-cubic", "out-quint", "in-cubic", "in-out-cubic", "in-out-sine", "out-back"] },
+        "direction": { "enum": ["left", "right", "up", "down"], "description": "push-slide and panel-wipe: where the movement goes." },
+        "colour": { "type": "string", "description": "colour-dip: the colour in the middle. Default near-black." }
+      }
+    },
     "scene": {
       "type": "object",
       "required": ["id", "visual"],
@@ -640,7 +674,7 @@
             },
             "component": {
               "type": "string",
-              "description": "For source=code: Remotion component name (e.g. 'TitleCard', 'StatCard', 'BeforeAfter')."
+              "description": "For source=code: Remotion component name (e.g. 'TitleCard', 'StatCard', 'QuoteCard', 'FeatureSplit', 'ComparisonCard', 'CTA'), or 'AnimationStage': an empty stage in the brand colour for scene.animations[]."
             },
             "props": {
               "type": "object",
@@ -719,6 +753,12 @@
             }
           }
         },
+        "animations": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/animation" },
+          "description": "Named animations from skills/animation-moves, drawn over the scene (or alone, on visual.component 'AnimationStage'). One lead per moment. Remotion compositor only."
+        },
+        "transition_in": { "$ref": "#/definitions/transition" },
         "stillness": {
           "type": "string",
           "description": "The written reason this scene deliberately carries no explaining graphic (e.g. 'the quote holds alone'). Exempts it from the graphic-per-sentence gate."

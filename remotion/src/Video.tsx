@@ -6,6 +6,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Scene } from "./Scene";
+import { SceneTransition } from "./Animations";
 import { ThroughLine } from "./ThroughLine";
 
 const sceneMs = (s: any) =>
@@ -71,9 +72,24 @@ export const Video = ({ manifest, format }: any) => {
       <Series>
         {scenes.map((s: any, idx: number) => {
           const dur = sceneDurationFrames(s, fps);
+          const shot = (x: any, i: number, still = false) => (
+            <Scene scene={x} sceneIndex={i} brand={manifest?.brand} format={format} mode={manifest?.mode} still={still} />
+          );
+          const prev = scenes[idx - 1];
           return (
             <Series.Sequence key={s.id} durationInFrames={dur}>
-              <Scene scene={s} sceneIndex={idx} brand={manifest?.brand} format={format} mode={manifest?.mode} />
+              {s.transition_in && prev ? (
+                <SceneTransition
+                  move={s.transition_in}
+                  previous={shot(prev, idx - 1, true)}
+                  previousFrames={sceneDurationFrames(prev, fps)}
+                  brand={manifest?.brand}
+                >
+                  {shot(s, idx)}
+                </SceneTransition>
+              ) : (
+                shot(s, idx)
+              )}
             </Series.Sequence>
           );
         })}

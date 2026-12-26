@@ -34,14 +34,23 @@ If the film has recurring people or places, also follow "Character Films: Order 
 1. Invoke the **director** and **screenwriter** agents (Task tool) on the project brief.
    They produce the manifest: `intent`, `hook` (must work muted), per-scene `tts_script`
    (exact narration) and `visual_brief` (semantic art direction, never a keyword).
-   Apply `skills/quality-rules` and `skills/camera-movements` — hook in first 3s, motivated
+   Apply `skills/quality-rules`, `skills/camera-movements` and `skills/animation-moves` — hook in first 3s, motivated
    b-roll, pacing, shot variety, and deliberate camera movement selection (`visual.shot.move`
    from the 46-move library: consider camera movements for any and all shots during storyboard
-   creation for cinematic impact, without overdoing motion), plus a **`/deslop` pass** on all
+   creation for cinematic impact, without overdoing motion), a named animation on its spoken word for
+   every drawn scene (39 moves; `node scripts/animation-move.mjs build --move <slug>` prints the block and the
+   field it goes in: `animations[]`, `transition_in`, `graphics[]` or `visual`; Remotion compositor, while a
+   HyperFrames page takes `--target html`), plus a **`/deslop` pass** on all
    narration + on-screen text (strip AI-writing tells before the manifest is locked — §8).
 2. Validate the manifest against `skills/manifest/schema/manifest.schema.json`, then run the
    audit: `node scripts/validate-manifest.mjs <project>`. Fix every error (hook, a graphic per
    sentence, the through-line, pacing, budget) before going on.
+2b. **Grey-box pass, for a film with drawn motion:** `node scripts/render-manifest.mjs <project> --grey-box`
+   renders it at half size with plain boxes for the pictures. Watch it in motion, fix rhythm, order and
+   reading time, and show it with the storyboard. Free. After TTS (step 4) render it again: now the words
+   are at their real times. (Remotion compositor only. For HyperFrames, preview one move at a time:
+   `node scripts/animation-move.mjs build --move <slug> --target html --grey-box --out move.html`.) Blender only for depth, physics, hand-drawn characters or a guide for an AI
+   clip (`skills/animation-moves`, section 2).
 
 ## Phase B — HUMAN GATE (the reversibility checkpoint)
 3. Show the user the manifest as a readable storyboard (scene list: narration + visual brief
@@ -75,6 +84,7 @@ Run the **producer** agent. Per scene, in this order:
    from `skills/camera-movements`, or via `node scripts/camera-move.mjs build`) and prepends it
    with the first-frame preservation note. Clip prompts, known failures and the rescue order (trim
    before regenerating): `docs/image-to-video-clips.md`.
+   `code` scenes need no adapter: the Remotion compositor draws `scene.animations[]` and `scene.transition_in`.
 7. **Per-scene review** (editor agent / `:scene-review`): score the asset against
    `visual_brief`. Below `min_semantic_score` → regenerate, don't continue silently.
 8. **Captions**: if `word_timings` empty, recover the times via `stt`; the words always come from the script.

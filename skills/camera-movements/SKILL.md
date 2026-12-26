@@ -26,6 +26,11 @@ Consider this 46-move library for **every shot during storyboard and cut-list cr
    - *Physical dolly/truck/slider (`08`–`15B`)*: camera body moves through 3D space at fixed focal length (creates foreground/background parallax and physical presence).
 5. **Keep start-still (`ref_frame`) prompts free of camera motion.** Generate the start still first from a static composition brief, then apply the 5-slot camera movement prompt only to the video (`clip`) generation call.
 
+**The other half is [`skills/animation-moves`](../animation-moves/SKILL.md).** This library writes prompts for a
+clip that a video model makes. If the picture exists already and only slides, scales or layers in the edit
+(Ken Burns, parallax, a zoom on a detail), or if the scene is drawn in code (text, charts, diagrams,
+interfaces, transitions), take a named animation from there. One shot gets one or the other, never both.
+
 ---
 
 ## 2. The 5-Slot Camera Prompt Grammar

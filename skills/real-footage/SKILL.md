@@ -115,6 +115,10 @@ What it gives you:
   3D set and repaint its first and last frames as the two ends of a clip. Handing the render to a video
   model as a motion reference is less reliable (`docs/blockout-set-route.md`).
 
+This is where 3D pays: depth, and a camera that travels. Flat motion graphics over the footage (labels,
+arrows, counters) do not need Blender: take them from `skills/animation-moves` and make a grey-box version
+in the final tool first.
+
 How to run it:
 1. **Inventory the photos into a spec** (what is where, sizes, materials, colours) before any
    modelling. Several angles of the same room are worth more than one high-res shot.

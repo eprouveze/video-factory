@@ -11,6 +11,7 @@ import {
 import { components } from "./components";
 import { Captions } from "./Captions";
 import { GraphicsLayer } from "./Graphics";
+import { AnimationsLayer } from "./Animations";
 import {
   isMediaVisualSource,
   isParallaxVisual,
@@ -365,7 +366,8 @@ const TechTestPlaceholder = ({ scene }: any) => {
   );
 };
 
-export const Scene = ({ scene, sceneIndex = 0, brand, mode }: any) => {
+// still = the outgoing picture of a transition: drawn, but silent and without captions
+export const Scene = ({ scene, sceneIndex = 0, brand, mode, still = false }: any) => {
   const v = scene.visual ?? {};
   const bg = brand?.palette?.[0] ?? "#0b0b0f";
   const hasMedia = !!v.asset && isMediaVisualSource(v.source);
@@ -421,7 +423,7 @@ export const Scene = ({ scene, sceneIndex = 0, brand, mode }: any) => {
     visual = (
       <OffthreadVideo
         src={asset(v.asset)}
-        muted={isMusic && !scene.keep_clip_audio}
+        muted={still || (isMusic && !scene.keep_clip_audio)}
         style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     );
@@ -442,12 +444,13 @@ export const Scene = ({ scene, sceneIndex = 0, brand, mode }: any) => {
       {visual}
       {scrim ? <Scrim center={v.overlay?.position === "center"} /> : null}
       {overlayOnMedia ? <Overlay overlay={v.overlay} brand={brand} /> : null}
+      <AnimationsLayer scene={scene} brand={brand} isFirstScene={isFirstScene} />
       <GraphicsLayer scene={scene} brand={brand} />
-      {scene._audio ? <Audio src={asset(scene._audio)} /> : null}
-      {(scene._sfx ?? []).map((p: string, i: number) => (
+      {!still && scene._audio ? <Audio src={asset(scene._audio)} /> : null}
+      {(still ? [] : scene._sfx ?? []).map((p: string, i: number) => (
         <Audio key={i} src={asset(p)} volume={brand?.sfx_volume ?? 0.7} />
       ))}
-      {scene.captions !== "none" && scene.word_timings?.length ? (
+      {!still && scene.captions !== "none" && scene.word_timings?.length ? (
         <Captions words={scene.word_timings} brand={brand} />
       ) : null}
     </AbsoluteFill>

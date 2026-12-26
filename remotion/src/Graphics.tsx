@@ -2,6 +2,8 @@ import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 // @ts-ignore — shared plain-JS helper (also used by the validators)
 import { anchorMs } from "../../scripts/lib/anchors.mjs";
 import { isMediaVisualSource } from "./visual-routing.mjs";
+// @ts-ignore
+import { isStage } from "../../scripts/lib/animation-schedule.mjs";
 
 // Explaining graphics: code-drawn panels that enter ON the spoken word that names them
 // (scene.graphics[].anchor) and stay to the end of the scene, so a shot builds instead of
@@ -574,6 +576,9 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
         const local = frame - at;
         const enter = spring({ frame: local, fps, config: { damping: 200 } });
         const slot = SLOTS[g.slot] ?? SLOTS[AUTO[i % AUTO.length]];
+        // alone in the middle of an empty stage, a panel is the picture: draw it large, on one line if it fits
+        const alone = isStage(scene) && g.slot === "center" && !scene.animations?.length;
+        const big = alone && !portrait ? u * 1.8 : u;
         const bare = g.kind === "stamp" || g.panel === false;
         return (
           <div
@@ -584,6 +589,7 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
               ...(portrait && g.slot !== "center"
                 ? { alignSelf: i % 2 ? "flex-end" : "flex-start", maxWidth: "100%" }
                 : { position: "absolute", ...slot }),
+              ...(alone ? { width: "max-content", maxWidth: portrait ? "78%" : "86%" } : {}),
             }}
           >
             <div
@@ -598,7 +604,7 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
                         : "rgba(255,255,255,0.05)",
                       border: "1px solid rgba(255,255,255,0.16)",
                       borderTop: `2px solid ${accent}`,
-                      padding: `${u * 0.9}px ${u * 1.1}px`,
+                      padding: `${big * 0.9}px ${big * 1.1}px`,
                     }),
               }}
             >
@@ -606,10 +612,10 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
                 <div
                   style={{
                     fontFamily: MONO,
-                    fontSize: u * 0.62,
+                    fontSize: big * 0.62,
                     color: ink,
                     opacity: 0.65,
-                    letterSpacing: u * 0.08,
+                    letterSpacing: big * 0.08,
                     textTransform: "uppercase",
                     marginBottom: u * 0.5,
                   }}
@@ -617,7 +623,7 @@ export const GraphicsLayer = ({ scene, brand }: any) => {
                   {g.title}
                 </div>
               ) : null}
-              <K g={g} t={local / fps} u={u} accent={accent} ink={ink} />
+              <K g={g} t={local / fps} u={big} accent={accent} ink={ink} />
             </div>
           </div>
         );

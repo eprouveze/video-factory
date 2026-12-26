@@ -71,6 +71,9 @@ music-video episodes.
   seed + continuity records (`scripts/take-record.mjs`)
 - ✅ 46-move camera cinematography library (`skills/camera-movements/`), 5-slot prompt builder
   (`scripts/camera-move.mjs`), and portable `/video` skill (`skills/video/SKILL.md`)
+- ✅ 39 named animations for drawn scenes (`skills/animation-moves/`): shared drawing code for Remotion and
+  HTML pages, `scene.animations[]` and `transition_in` with their own gates, a recipe CLI
+  (`scripts/animation-move.mjs`), a demo reel (`scripts/animation-demo.mjs`) and a grey-box render
 - ✅ QA and delivery suite: lip-sync correlation (`scripts/lipsync-check.py`), stray-frame
   detection (`scripts/stray_frame_check.py`), rough-cut review & align tools, chunked resumable
   render, bit-identical audio mux, YouTube private-first upload & captions
