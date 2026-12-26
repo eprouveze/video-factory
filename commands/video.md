@@ -33,7 +33,7 @@ If the film has recurring people or places, also follow "Character Films: Order 
 0b. **Pitch films only** (a launch video proposed to a prospect): build the pitch pack before the plan,
    see `docs/pitch-pack.md`. `node scripts/pitch-pack.mjs <project>` makes two styleframes from a
    capture of the prospect's site and the pitch message. It uses the free `mock` adapter unless a
-   person has approved a paid one. Carry `plan_seed` from `pitch/pitch-pack.json` into the manifest.
+   person has approved a paid one. Carry `plan_seed` from the newest `pitch/runs/*/pitch-pack.json` into the manifest.
 1. Invoke the **director** and **screenwriter** agents (Task tool) on the project brief.
    They produce the manifest: `intent`, `hook` (must work muted), per-scene `tts_script`
    (exact narration) and `visual_brief` (semantic art direction, never a keyword).

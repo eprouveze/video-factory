@@ -2,7 +2,8 @@
 
 The stage before the plan, for a launch video proposed to a prospect. It makes two styleframes
 from a capture of the prospect's site and puts them next to the pitch message, so the look can
-be agreed before anyone writes a manifest. It writes files only; a person sends the message.
+be agreed before anyone writes a manifest. It writes new files only (nothing is ever overwritten);
+a person sends the message.
 
 ## Steps
 
@@ -32,7 +33,8 @@ photo or a banner on the page skews them. `palette_min_score` defaults to 60, as
 
 ## Output
 
-`pitch/pitch-pack.json` and `pitch/message.md`. The `status` is one of:
+Each run creates its own new folder `pitch/runs/<time>-<short-hash>/` containing `pitch-pack.json`
+and `message.md`; the latest run is the newest folder. The `status` is one of:
 
 | status | meaning |
 |---|---|
@@ -52,11 +54,11 @@ in `pitch.json`, show the request to the person who pays, and record their yes:
 `node scripts/pitch-pack.mjs <project> --approve --by "<their name>"`
 
 The stage refuses a paid call without that approval (both matching hash and non-empty approver
-name), snapshots the verified capture bytes for every adapter call, and holds an exclusive lock on
-`pitch/` so concurrent runs cannot double-charge (if a crashed run leaves a stale lock, the stage
+name), snapshots the verified capture bytes into a read-only file for every adapter call, and
+holds an exclusive lock on `pitch/.pitch-pack.lock` (if a crashed run leaves a stale lock, it
 stops with the lock path and dead PID so a person removes it). Calls go through the project's
-`ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. Frame
-records live in `pitch/frame-history.json` indexed by frame ID and request key, with file digests
-checked before reuse, so switching adapters or recovering from a failed run never pays twice;
-`--remake <id>` makes one again under a new file name, within the same cap. Unrelated or
-hand-edited files in `pitch/` are never overwritten.
+`ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. Right after
+each frame is generated, its immutable record (`pitch/frames/<key>-<id>.json`) is written
+exclusively with its image path and SHA-256 digest and verified before reuse, so switching adapters
+or retrying never pays twice; `--remake <id>` makes one again under a new image and record file
+within the same cap.
