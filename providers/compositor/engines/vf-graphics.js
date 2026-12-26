@@ -136,7 +136,7 @@
         const exit = t1 - t < 0.2 ? clamp((t1 - t) / 0.2, 0, 1) : 1;
         item.el.style.opacity = String(enter * exit);
         const title = g.title ? `<div class="vf-g-title">${esc(g.title)}</div>` : "";
-        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, t0 <= 0.05 && t === 0 ? Infinity : t - t0);
+        item.el.innerHTML = title + renderGraphicBody(g, g.props || {}, t0 <= 0.05 ? Infinity : t - t0);
       }
 
       // 2. Through-line corner device

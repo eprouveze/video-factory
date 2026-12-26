@@ -1,6 +1,6 @@
 // Motion gates for a plan: total frames, hold, counter roll, stagger, fonts, canvas.
 // Timing constants mirror remotion/src/Graphics.tsx; engines/vf-graphics.js uses the same ones.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { anchorIndex, anchorMs, sceneFrameRange, sceneMs } from "./anchors.mjs";
@@ -23,8 +23,9 @@ export const CANVAS = {
 const count = (v) => (Array.isArray(v) ? v.length : 0);
 
 // ms from a graphic's entrance until its last moving part is at rest
-export function settleMs(g) {
+export function settleMs(g, compositor = "remotion") {
   const p = g?.props ?? {};
+  const isHf = compositor === "hyperframes";
   const seq = (n, step, dur) => (n > 0 ? (n - 1) * step + dur : 0);
   switch (g?.kind) {
     case "counter":
@@ -33,15 +34,29 @@ export function settleMs(g) {
       return 800;
     case "bar":
       return seq(count(p.items), 180, 500);
-    case "tally":
-      return seq(Math.min(60, p.count ?? 5), 50, 120);
-    case "chat":
-      return seq(count(p.messages), 550, 180);
+    case "tally": {
+      const rawTotal = Number(p.count ?? 5);
+      const total = Number.isFinite(rawTotal) ? Math.max(isHf ? 1 : 0, Math.min(60, rawTotal)) : 5;
+      if (isHf) {
+        const rawLit = Number(p.lit ?? 3);
+        const lit = Number.isFinite(rawLit) ? Math.max(0, Math.min(total, Math.ceil(rawLit))) : 0;
+        return seq(lit, 50, 120);
+      }
+      return seq(total, 50, 120);
+    }
+    case "chat": {
+      const n = isHf ? (Array.isArray(p.messages) ? p.messages.length : 1) : count(p.messages);
+      return seq(n, 550, 180);
+    }
     case "checklist":
       return seq(count(p.items), 300, 200);
     case "timeline":
-      return 300 + count(p.points) * 200;
+      return isHf ? seq(count(p.points), 200, 300) : 300 + count(p.points) * 200;
     case "terminal": {
+      if (isHf) {
+        const lines = Array.isArray(p.lines) ? p.lines : [String(p.text || "$ ready")];
+        return lines.length > 1 ? 700 : 0;
+      }
       const chars = (Array.isArray(p.lines) ? p.lines : []).reduce(
         (a, l, i) => a + String(l).length + (i ? 6 : 0),
         0,
@@ -58,6 +73,51 @@ const visibleMs = (scene, g) => {
   return Number.isFinite(g.hold_ms) ? Math.min(left, g.hold_ms) : left;
 };
 
+const normFont = (name) => String(name).trim().replace(/\s+/g, " ").toLowerCase();
+
+// Known Google Fonts modules whose brand casing does not follow plain CamelCase word splits.
+const GOOGLE_FONT_FAMILIES = {
+  DMMono: "DM Mono",
+  DMSans: "DM Sans",
+  DMSerifDisplay: "DM Serif Display",
+  FiraCode: "Fira Code",
+  FiraSans: "Fira Sans",
+  GeistMono: "Geist Mono",
+  IBMPlexMono: "IBM Plex Mono",
+  IBMPlexSans: "IBM Plex Sans",
+  IBMPlexSerif: "IBM Plex Serif",
+  JetBrainsMono: "JetBrains Mono",
+  NotoSansJP: "Noto Sans JP",
+  OpenSans: "Open Sans",
+  PTMono: "PT Mono",
+  PTSans: "PT Sans",
+  PTSerif: "PT Serif",
+  PlayfairDisplay: "Playfair Display",
+  PlusJakartaSans: "Plus Jakarta Sans",
+  RobotoMono: "Roboto Mono",
+  SourceCodePro: "Source Code Pro",
+  SourceSans3: "Source Sans 3",
+  SourceSerif4: "Source Serif 4",
+  SpaceGrotesk: "Space Grotesk",
+  SpaceMono: "Space Mono",
+};
+
+function googleFontFamily(mod) {
+  const pkgFile = join(
+    dirname(fileURLToPath(import.meta.url)),
+    `../../remotion/node_modules/@remotion/google-fonts/dist/esm/${mod}.js`,
+  );
+  if (existsSync(pkgFile)) {
+    const m = readFileSync(pkgFile, "utf8").match(/fontFamily\s*=\s*["']([^"']+)["']/);
+    if (m) return m[1];
+  }
+  if (GOOGLE_FONT_FAMILIES[mod]) return GOOGLE_FONT_FAMILIES[mod];
+  return mod
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+    .replace(/([0-9])([A-Z])/g, "$1 $2");
+}
+
 // Families the Remotion bundle downloads before it renders frame 0 (delayRender inside
 // loadFont). Read from the loader file, so adding a loader there is all a new font needs.
 export function loadedFonts(source) {
@@ -73,7 +133,7 @@ export function loadedFonts(source) {
   )) {
     // an import that is never called loads nothing
     const calls = new RegExp(`(?<!as )\\b${m[1] ?? "loadFont"}\\(`);
-    if (calls.test(src)) out.add(m[2].toLowerCase());
+    if (calls.test(src)) out.add(normFont(googleFontFamily(m[2])));
   }
   return out;
 }
@@ -85,13 +145,13 @@ const SYSTEM_FONTS = new Set(
     "ui-rounded", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "SF Pro", "SFMono-Regular",
     "Menlo", "Monaco", "Consolas", "Arial", "Helvetica", "Helvetica Neue", "Georgia", "Times",
     "Times New Roman", "Courier", "Courier New", "Verdana", "Tahoma", "Trebuchet MS",
-  ].map((f) => f.toLowerCase().replace(/\s+/g, "")),
+  ].map(normFont),
 );
 
 // The family a CSS font stack asks for first, when nothing guarantees it at frame 0; else null.
 export function unloadedFont(stack, loaded = loadedFonts()) {
   const first = String(stack).split(",")[0].trim().replace(/^["']|["']$/g, "").trim();
-  const key = first.toLowerCase().replace(/\s+/g, "");
+  const key = normFont(first);
   return SYSTEM_FONTS.has(key) || loaded.has(key) ? null : first;
 }
 
@@ -129,6 +189,7 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
         err("frames", null, `scenes add up to ${played} frames but ${what} ${total} (${fps} fps)`);
   }
 
+  const compositor = manifest?.compositor ?? "remotion";
   const minHold = rules.min_hold_ms ?? MIN_HOLD_MS;
   for (const s of scenes) {
     const placed = (s.graphics ?? []).filter(
@@ -141,10 +202,17 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
       // ── ease: a counter visibly rolls from one number to another ──
       if (g.kind === "counter") {
         const from = p.from ?? 0;
+        const dec = p.decimals ?? 0;
         if (!Number.isFinite(from) || !Number.isFinite(p.to))
           err("ease", s.id, `counter on "${g.anchor}" needs numeric props.from and props.to`);
-        else if (from === p.to)
-          err("ease", s.id, `counter on "${g.anchor}" goes from ${from} to ${p.to}; it never moves`);
+        else if (!Number.isInteger(dec) || dec < 0 || dec > 20)
+          err("ease", s.id, `counter on "${g.anchor}" has invalid decimals=${p.decimals}`);
+        else if (from.toFixed(dec) === p.to.toFixed(dec) || Number(from.toFixed(dec)) === Number(p.to.toFixed(dec)))
+          err(
+            "ease",
+            s.id,
+            `counter on "${g.anchor}" displays ${from.toFixed(dec)} to ${p.to.toFixed(dec)} at decimals=${dec}; it never visibly moves`,
+          );
         if (p.roll_s !== undefined && !(Number.isFinite(p.roll_s) && p.roll_s * 1000 >= MIN_ROLL_MS))
           err(
             "ease",
@@ -154,7 +222,7 @@ export function checkMotionGates(manifest, { rules = {} } = {}) {
       }
 
       const visible = visibleMs(s, g);
-      const settle = settleMs(g);
+      const settle = settleMs(g, compositor);
       // ── stagger: every item of a list arrives before the graphic leaves ──
       if (visible < settle && g.kind !== "counter" && g.kind !== "gauge")
         err(
