@@ -115,6 +115,19 @@ node scripts/camera-move.mjs build \
 During production (`scripts/produce.mjs`), start-still image generation stays clean and static
 while the 5-slot camera prompt is attached only to the video clip call (`visual.shot.move`).
 
+## 3D previs page
+
+Check camera moves in grey boxes before paying for clips. `scripts/previs.mjs` takes the shot JSON
+that `scripts/cpp-greybox/` renders and writes one `previs.html`: camera view, map from above with
+every camera path, and a timeline you can scrub. Drag the camera view to look around.
+
+```bash
+node scripts/previs.mjs --spec scripts/cpp-greybox/sample-shop-shots.json --out previs.html
+```
+
+The page loads three.js from its pinned CDN address; `--three <three.min.js>` (0.149.0) puts it inside
+the file so it opens offline. `--mp4 out.mp4` renders the same camera view through HyperFrames.
+
 ## Music videos (song-led, Phases 0 to 13)
 
 A finished song (or a song created in Phase 0) can lead instead of a voiceover: the audio master
