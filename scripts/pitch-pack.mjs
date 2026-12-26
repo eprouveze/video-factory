@@ -8,11 +8,25 @@
 //
 // The default adapter is `mock` (local, free). A paid adapter runs only with a spend cap and
 // a person's recorded approval of this exact request. Guide: docs/pitch-pack.md
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { producedAsset } from "./lib/asset-path.mjs";
+import { withFileLock } from "./lib/lock.mjs";
 import { runAdapter } from "./lib/run-adapter.mjs";
 import { makeSpend } from "./lib/spend.mjs";
 import { extractPalette, lookOf } from "./palette-score.mjs";
@@ -24,18 +38,34 @@ export const MAX_MESSAGE_WORDS = 150;
 const PLACEHOLDER = /\[[A-Z][A-Z0-9_ ]+\]|\{\{|<[A-Z][A-Z_ ]+>|\bTODO\b|\bTBD\b|[Ll]orem ipsum/;
 const REF_NOTE =
   " Reference image 1 is a capture of the brand's own site: match its colours, contrast and mood. Do not copy its layout, its text or any logo.";
+const STALE_MESSAGE = "> Pitch pack incomplete: run the stage again.\n";
 
 const sha = (x) => createHash("sha256").update(x).digest("hex");
-// Written beside the target, then renamed: a failed write cannot destroy the file it replaces.
-const writeJson = (path, value) => {
-  writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 2) + "\n");
-  renameSync(`${path}.tmp`, path);
+
+// Written to a unique sibling temp file, then renamed: atomic and safe against collisions.
+const writeAtomic = (path, content) => {
+  const tmp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tmp, content);
+    renameSync(tmp, path);
+  } catch (e) {
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // ignore cleanup errors
+    }
+    throw e;
+  }
 };
+const writeJson = (path, value) => writeAtomic(path, JSON.stringify(value, null, 2) + "\n");
+
 const outside = (dir, path) => {
   const rel = relative(dir, path);
   return rel.startsWith("..") || isAbsolute(rel);
 };
 const filled = (x) => typeof x === "string" && x.trim() !== "";
+const historyKey = (id, key) => `${id}:${key}`;
+const hasValidApproval = (spec, hash) => spec.approval?.hash === hash && filled(spec.approval?.by);
 
 // Everything that can be wrong before any adapter runs. Returns a list of messages.
 export function checkSpec(spec, projDir) {
@@ -64,11 +94,13 @@ export function checkSpec(spec, projDir) {
   const frames = Array.isArray(spec.styleframes) ? spec.styleframes : [];
   if (frames.length !== 2) errors.push(`styleframes must hold exactly 2 entries, got ${frames.length}`);
   for (const [i, f] of frames.entries()) {
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(f?.id ?? "")) errors.push(`styleframes[${i}].id must be lowercase letters, digits and dashes`);
+    if (typeof f?.id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(f.id))
+      errors.push(`styleframes[${i}].id must be lowercase letters, digits and dashes`);
     if (!filled(f?.brief)) errors.push(`styleframes[${i}].brief is required`);
     else if (PLACEHOLDER.test(f.brief)) errors.push(`styleframes[${i}].brief still holds a placeholder`);
   }
-  if (frames.length === 2 && frames[0]?.id === frames[1]?.id) errors.push("styleframes need two different ids");
+  if (frames.length === 2 && typeof frames[0]?.id === "string" && frames[0].id === frames[1]?.id)
+    errors.push("styleframes need two different ids");
   const msg = spec.message ?? {};
   for (const k of MESSAGE_FIELDS) {
     if (!filled(msg[k])) errors.push(`message.${k} is required`);
@@ -103,6 +135,8 @@ const requestHash = (spec, ctx) =>
     ]),
   );
 
+// Reads pitch.json, validates it, and snapshots the exact capture bytes into a read-only
+// run-specific file so palette extraction and every adapter call see the exact approved bytes.
 function context(projDir, registry, settings) {
   const specPath = join(projDir, "pitch.json");
   if (!existsSync(specPath)) throw new Error(`no pitch.json in ${projDir}`);
@@ -117,143 +151,286 @@ function context(projDir, registry, settings) {
   const paid = adapter.tier !== "core";
   if (paid && !(Number.isFinite(spec.budget?.cap_usd) && spec.budget.cap_usd > 0))
     throw new Error(`"${provider}" is a paid adapter: set budget.cap_usd in pitch.json`);
-  const capture = resolve(projDir, spec.site.capture);
-  const ctx = {
-    specPath, spec, provider, adapter, paid, capture, settings,
-    captureSha: sha(readFileSync(capture)),
-    palette: spec.site.palette ?? extractPalette(capture),
-    aspect: spec.aspect ?? "16:9",
-  };
-  ctx.hash = requestHash(spec, ctx);
-  return ctx;
+
+  const captureReal = realpathSync(resolve(projDir, spec.site.capture));
+  if (outside(realpathSync(projDir), captureReal)) throw new Error("site.capture must be inside the project");
+  const captureBytes = readFileSync(captureReal);
+  const captureSha = sha(captureBytes);
+  const snapDir = mkdtempSync(join(tmpdir(), "vf-pitch-cap-"));
+  const cleanup = () => rmSync(snapDir, { recursive: true, force: true });
+  try {
+    const ext = extname(captureReal).toLowerCase() || ".png";
+    const captureSnapshot = join(snapDir, `capture-${captureSha.slice(0, 12)}${ext}`);
+    writeFileSync(captureSnapshot, captureBytes, { mode: 0o400 });
+    const ctx = {
+      specPath, spec, provider, adapter, paid, captureSnapshot, captureSha, settings,
+      palette: spec.site.palette ?? extractPalette(captureSnapshot),
+      aspect: spec.aspect ?? "16:9",
+      cleanup,
+    };
+    ctx.hash = requestHash(spec, ctx);
+    return ctx;
+  } catch (e) {
+    cleanup();
+    throw e;
+  }
 }
 
 const loadRegistry = () => JSON.parse(readFileSync(join(ROOT, "providers/providers.json"), "utf8"));
 
+function ensurePitchDir(projDir) {
+  const pitchDir = join(projDir, "pitch");
+  const projReal = realpathSync(projDir);
+  if (existsSync(pitchDir)) {
+    const st = lstatSync(pitchDir);
+    if (!st.isDirectory() || outside(projReal, realpathSync(pitchDir)))
+      throw new Error("pitch/ must be a directory inside the project");
+  } else {
+    mkdirSync(pitchDir, { recursive: true });
+  }
+  return pitchDir;
+}
+
+function withPitchLock(projDir, fn) {
+  const pitchDir = ensurePitchDir(projDir);
+  return withFileLock(join(pitchDir, ".pitch-pack.lock"), fn, {
+    owner: "pitch-pack",
+    busyError: (info) =>
+      new Error(`another pitch-pack run is already in progress for ${projDir}${info?.pid ? ` (pid ${info.pid})` : ""}`),
+  });
+}
+
+function readOwnedPack(packPath) {
+  if (!existsSync(packPath)) return null;
+  const st = lstatSync(packPath);
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  let data;
+  try {
+    data = JSON.parse(readFileSync(packPath, "utf8"));
+  } catch {
+    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  }
+  if (!data || typeof data !== "object" || data.version !== "1" || !Array.isArray(data.styleframes) || typeof data.status !== "string")
+    throw new Error("pitch/pitch-pack.json exists and was not created by pitch-pack");
+  return data;
+}
+
+function readOwnedHistory(historyPath) {
+  if (!existsSync(historyPath)) return { version: "1", frames: {} };
+  const st = lstatSync(historyPath);
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
+  let data;
+  try {
+    data = JSON.parse(readFileSync(historyPath, "utf8"));
+  } catch {
+    throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
+  }
+  if (!data || typeof data !== "object" || data.version !== "1" || !data.frames || typeof data.frames !== "object" || Array.isArray(data.frames))
+    throw new Error("pitch/frame-history.json exists and was not created by pitch-pack");
+  return data;
+}
+
+function verifyMessageOwnership(messagePath, existingPack) {
+  if (!existsSync(messagePath)) return { exists: false };
+  const st = lstatSync(messagePath);
+  if (!st.isFile() || st.isSymbolicLink())
+    throw new Error("pitch/message.md already exists and was not created by pitch-pack");
+  const digest = sha(readFileSync(messagePath));
+  if (!existingPack || typeof existingPack.message_sha256 !== "string" || existingPack.message_sha256 !== digest)
+    throw new Error("pitch/message.md already exists and was not created by pitch-pack");
+  return { exists: true, digest };
+}
+
+function verifyStoredFrame(projDir, rec) {
+  if (!rec || typeof rec.image !== "string" || typeof rec.sha256 !== "string") return null;
+  const file = resolve(projDir, rec.image);
+  if (outside(projDir, file) || !existsSync(file)) return null;
+  if (outside(realpathSync(projDir), realpathSync(file))) return null;
+  if (sha(readFileSync(file)) !== rec.sha256) return null;
+  return rec;
+}
+
 export function approvePitch(projDir, by, { registry = loadRegistry(), settings = imageSettings() } = {}) {
   if (!filled(by)) throw new Error('--by "<name>" is required: an approval has to name the person who gave it');
-  const ctx = context(projDir, registry, settings);
-  ctx.spec.approval = { hash: ctx.hash, by, at: new Date().toISOString() };
-  writeJson(ctx.specPath, ctx.spec);
-  return { by, provider: ctx.provider, cap_usd: ctx.spec.budget?.cap_usd ?? null };
+  if (!existsSync(join(projDir, "pitch.json"))) throw new Error(`no pitch.json in ${projDir}`);
+  return withPitchLock(projDir, () => {
+    const ctx = context(projDir, registry, settings);
+    try {
+      const name = by.trim();
+      ctx.spec.approval = { hash: ctx.hash, by: name, at: new Date().toISOString() };
+      writeJson(ctx.specPath, ctx.spec);
+      return { by: name, provider: ctx.provider, cap_usd: ctx.spec.budget?.cap_usd ?? null };
+    } finally {
+      ctx.cleanup();
+    }
+  });
 }
 
 // The last run's pack and message must not look current once the request may have changed.
-// Its frame records stay, so nothing already made is lost.
-function markStale(packPath, messagePath) {
-  if (existsSync(messagePath)) writeFileSync(messagePath, "> Pitch pack incomplete: run the stage again.\n");
-  if (!existsSync(packPath)) return [];
-  const { plan_seed, ...pack } = JSON.parse(readFileSync(packPath, "utf8"));
-  writeJson(packPath, { ...pack, status: "incomplete" });
-  return pack.styleframes ?? [];
+// Only touches files verified as created by pitch-pack; frame records stay intact.
+function markStale(packPath, messagePath, existingPack, messageOwned) {
+  if (!existingPack) return null;
+  const { plan_seed, ...pack } = existingPack;
+  let messageSha = existingPack.message_sha256;
+  if (messageOwned.exists) {
+    writeAtomic(messagePath, STALE_MESSAGE);
+    messageSha = sha(STALE_MESSAGE);
+  }
+  const stalePack = { ...pack, status: "incomplete", ...(messageSha ? { message_sha256: messageSha } : {}) };
+  writeJson(packPath, stalePack);
+  return messageSha ?? null;
 }
 
-// A new picture never replaces an older one: a plan may already point at that file.
+// A new picture never replaces an older one or an unrelated file of any extension.
 function freeName(projDir, stem) {
-  const taken = (s) => [".png", ".jpg", ".webp"].some((ext) => existsSync(join(projDir, s + ext)));
-  let name = stem;
-  for (let n = 2; taken(name); n++) name = `${stem}-${n}`;
-  return `${name}.png`;
+  const dir = join(projDir, dirname(stem));
+  const base = basename(stem);
+  const existing = existsSync(dir) ? readdirSync(dir).map((n) => n.toLowerCase()) : [];
+  const taken = (candidate) => {
+    const lc = candidate.toLowerCase();
+    return existing.some((n) => n === lc || n.startsWith(`${lc}.`));
+  };
+  let name = base;
+  for (let n = 2; taken(name); n++) name = `${base}-${n}`;
+  return `${dirname(stem)}/${name}.png`;
 }
 
 export function buildPitchPack(
   projDir,
   { remake = null, registry = loadRegistry(), run = runAdapter, settings = imageSettings() } = {},
 ) {
+  const specPath = join(projDir, "pitch.json");
   const packPath = join(projDir, "pitch/pitch-pack.json");
+  const historyPath = join(projDir, "pitch/frame-history.json");
   const messagePath = join(projDir, "pitch/message.md");
-  const before = markStale(packPath, messagePath);
-  const ctx = context(projDir, registry, settings);
-  const { spec, provider, adapter, paid, palette, aspect } = ctx;
-  if (remake && !spec.styleframes.some((f) => f.id === remake)) throw new Error(`--remake: no styleframe "${remake}"`);
-  const min = spec.palette_min_score ?? 60;
 
-  // A frame is kept while its own request and its file are unchanged, so a second run never
-  // pays again for a picture it already has.
-  const jobs = spec.styleframes.map((f) => {
-    const key = sha(JSON.stringify([provider, settings, aspect, palette, ctx.captureSha, f.brief]));
-    const old = before.find((b) => b.id === f.id && b.key === key);
-    const file = old && join(projDir, old.image);
-    const last = old && existsSync(file) && sha(readFileSync(file)) === old.sha256 ? old : null;
-    return { f, key, last, old: f.id === remake ? null : last };
-  });
-  if (paid && jobs.some((j) => !j.old) && spec.approval?.hash !== ctx.hash)
-    throw new Error(
-      `"${provider}" is a paid adapter and this request has no valid approval. Show it to the person who pays; after their yes: node scripts/pitch-pack.mjs ${projDir} --approve --by "<their name>"`,
-    );
+  // Running against the wrong directory must fail before creating pitch/ or touching any file.
+  if (!existsSync(specPath) && !existsSync(packPath)) throw new Error(`no pitch.json in ${projDir}`);
 
-  const pack = {
-    version: "1",
-    status: "incomplete",
-    adapter: provider,
-    aspect,
-    site: { url: spec.site.url ?? null, capture: spec.site.capture, palette },
-    palette_min_score: min,
-    styleframes: [],
-    problems: [],
-  };
-  mkdirSync(dirname(packPath), { recursive: true });
-  const save = () => {
-    // frames not reached yet stay recorded, so a stopped run does not lose them
-    const kept = jobs.filter((j) => j.last && !pack.styleframes.some((s) => s.id === j.f.id)).map((j) => j.last);
-    writeJson(packPath, { ...pack, styleframes: [...pack.styleframes, ...kept] });
-  };
-  save();
-
-  const spend = makeSpend({ projDir, manifest: { budget: spec.budget }, registry });
-  for (const { f, key, old } of jobs) {
-    let frame = old;
-    if (!frame) {
-      const requested = freeName(projDir, `pitch/${f.id}.${provider}`);
-      const res = spend("image", provider, { scene: `pitch:${f.id}` }, () =>
-        run(join(ROOT, adapter.path), {
-          brief: `${f.brief}${REF_NOTE} Use these colours: ${palette.join(", ")}.`,
-          aspect,
-          refs: [ctx.capture],
-          palette,
-          out_path: join(projDir, requested),
-        }),
-      );
-      const image = producedAsset(projDir, res.image_path, requested);
-      frame = {
-        id: f.id, key, image,
-        sha256: sha(readFileSync(join(projDir, image))),
-        refs_used: res.refs_used ?? 0,
-        crop_required: res.crop_required ?? false,
-      };
+  return withPitchLock(projDir, () => {
+    const existingPack = readOwnedPack(packPath);
+    const history = readOwnedHistory(historyPath);
+    // Preserve any records from an existing pack even if frame-history.json did not exist yet
+    for (const s of existingPack?.styleframes ?? []) {
+      if (s?.id && s?.key && !history.frames[historyKey(s.id, s.key)]) {
+        history.frames[historyKey(s.id, s.key)] = s;
+      }
     }
-    // recorded before it is scored: a scoring error must not lose a picture already paid for
-    pack.styleframes.push(frame);
-    save();
-    frame.look = lookOf(join(projDir, frame.image), palette);
-    save();
-  }
 
-  for (const s of pack.styleframes) {
-    if (s.refs_used !== 1) pack.problems.push(`${s.id}: the site capture did not reach the adapter (refs_used ${s.refs_used})`);
-    if (s.look.palette_score < min)
-      pack.problems.push(`${s.id}: palette score ${s.look.palette_score} < ${min}: remake it (--remake ${s.id}), do not grade it`);
-  }
-  const [a, b] = pack.styleframes;
-  if (hamming(a.look.ahash, b.look.ahash) <= 4) pack.problems.push(`${a.id} and ${b.id} look nearly the same: change one brief`);
-  pack.status = pack.problems.length ? "failed" : adapter.mock ? "mock" : "ready";
-  if (pack.status === "ready") pack.plan_seed = { brand: { palette, look_ref: a.image } };
-  else if (pack.status === "mock") pack.plan_seed = { brand: { palette } };
-  const banner = {
-    ready: "",
-    mock: "> Draft with placeholder pictures: not for sending.\n\n",
-    failed: "> The styleframes failed their check: not for sending.\n\n",
-  }[pack.status];
-  const m = spec.message;
-  writeFileSync(
-    messagePath,
-    `${banner}# ${m.subject.trim()}\n\n${m.body.trim()}\n\n${pack.styleframes
-      .map((s) => `![${s.id}](${relative("pitch", s.image)})`)
-      .join("\n\n")}\n\n${m.call_to_action.trim()}\n`,
-  );
-  // last, so a final status always has its message next to it
-  save();
-  return pack;
+    // Refuse output collisions before mutating any file or calling any adapter.
+    if (!existsSync(specPath)) {
+      if (existingPack) {
+        const msgOwned = existsSync(messagePath) ? verifyMessageOwnership(messagePath, existingPack) : { exists: false };
+        markStale(packPath, messagePath, existingPack, msgOwned);
+      }
+      throw new Error(`no pitch.json in ${projDir}`);
+    }
+    const messageOwned = verifyMessageOwnership(messagePath, existingPack);
+    let currentMessageSha = markStale(packPath, messagePath, existingPack, messageOwned);
+
+    const ctx = context(projDir, registry, settings);
+    try {
+      const { spec, provider, adapter, paid, palette, aspect } = ctx;
+      if (remake && !spec.styleframes.some((f) => f.id === remake)) throw new Error(`--remake: no styleframe "${remake}"`);
+      const min = spec.palette_min_score ?? 60;
+
+      // A frame is reused only when its request key matches persistent history AND the
+      // stored file still sits inside the project with its recorded SHA-256 digest.
+      const jobs = spec.styleframes.map((f) => {
+        const key = sha(JSON.stringify([provider, settings, aspect, palette, ctx.captureSha, f.brief]));
+        const rec = history.frames[historyKey(f.id, key)];
+        const last = verifyStoredFrame(projDir, rec);
+        return { f, key, last, old: f.id === remake ? null : last };
+      });
+      if (paid && jobs.some((j) => !j.old) && !hasValidApproval(spec, ctx.hash))
+        throw new Error(
+          `"${provider}" is a paid adapter and this request has no valid approval. Show it to the person who pays; after their yes: node scripts/pitch-pack.mjs ${projDir} --approve --by "<their name>"`,
+        );
+
+      const pack = {
+        version: "1",
+        status: "incomplete",
+        adapter: provider,
+        aspect,
+        site: { url: spec.site.url ?? null, capture: spec.site.capture, palette },
+        palette_min_score: min,
+        styleframes: [],
+        problems: [],
+      };
+      const saveHistory = () => writeJson(historyPath, history);
+      const save = () => {
+        // frames not reached yet stay recorded, so a stopped run does not lose them
+        const kept = jobs.filter((j) => j.last && !pack.styleframes.some((s) => s.id === j.f.id)).map((j) => j.last);
+        writeJson(packPath, {
+          ...pack,
+          ...(currentMessageSha ? { message_sha256: currentMessageSha } : {}),
+          styleframes: [...pack.styleframes, ...kept],
+        });
+      };
+      save();
+
+      const spend = makeSpend({ projDir, manifest: { budget: spec.budget }, registry });
+      for (const { f, key, old } of jobs) {
+        let frame = old ? { ...old } : null;
+        if (!frame) {
+          const requested = freeName(projDir, `pitch/${f.id}.${provider}`);
+          const res = spend("image", provider, { scene: `pitch:${f.id}` }, () =>
+            run(join(ROOT, adapter.path), {
+              brief: `${f.brief}${REF_NOTE} Use these colours: ${palette.join(", ")}.`,
+              aspect,
+              refs: [ctx.captureSnapshot],
+              palette,
+              out_path: join(projDir, requested),
+            }),
+          );
+          const image = producedAsset(projDir, res.image_path, requested);
+          frame = {
+            id: f.id, key, image,
+            sha256: sha(readFileSync(join(projDir, image))),
+            refs_used: res.refs_used ?? 0,
+            crop_required: res.crop_required ?? false,
+          };
+          // recorded in persistent history before scoring: a scoring error or adapter switch
+          // must never lose a picture already paid for
+          history.frames[historyKey(f.id, key)] = frame;
+          saveHistory();
+        }
+        pack.styleframes.push(frame);
+        save();
+        frame.look = lookOf(join(projDir, frame.image), palette);
+        history.frames[historyKey(f.id, key)] = frame;
+        saveHistory();
+        save();
+      }
+
+      for (const s of pack.styleframes) {
+        if (s.refs_used !== 1) pack.problems.push(`${s.id}: the site capture did not reach the adapter (refs_used ${s.refs_used})`);
+        if (s.look.palette_score < min)
+          pack.problems.push(`${s.id}: palette score ${s.look.palette_score} < ${min}: remake it (--remake ${s.id}), do not grade it`);
+      }
+      const [a, b] = pack.styleframes;
+      if (hamming(a.look.ahash, b.look.ahash) <= 4) pack.problems.push(`${a.id} and ${b.id} look nearly the same: change one brief`);
+      pack.status = pack.problems.length ? "failed" : adapter.mock ? "mock" : "ready";
+      if (pack.status === "ready") pack.plan_seed = { brand: { palette, look_ref: a.image } };
+      else if (pack.status === "mock") pack.plan_seed = { brand: { palette } };
+      const banner = {
+        ready: "",
+        mock: "> Draft with placeholder pictures: not for sending.\n\n",
+        failed: "> The styleframes failed their check: not for sending.\n\n",
+      }[pack.status];
+      const m = spec.message;
+      const messageContent = `${banner}# ${m.subject.trim()}\n\n${m.body.trim()}\n\n${pack.styleframes
+        .map((s) => `![${s.id}](${relative("pitch", s.image)})`)
+        .join("\n\n")}\n\n${m.call_to_action.trim()}\n`;
+      writeAtomic(messagePath, messageContent);
+      currentMessageSha = sha(messageContent);
+      // last, so a final status always has its message and ownership digest next to it
+      save();
+      return pack;
+    } finally {
+      ctx.cleanup();
+    }
+  });
 }
 
 function main() {

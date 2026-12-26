@@ -51,8 +51,11 @@ in `pitch.json`, show the request to the person who pays, and record their yes:
 
 `node scripts/pitch-pack.mjs <project> --approve --by "<their name>"`
 
-The stage refuses a paid call without that approval, and the approval lapses when the briefs, the
-capture, the palette, the aspect, the adapter, its model settings or the cap change. Calls go through the project's
-`ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. A frame
-already made is reused; `--remake <id>` makes one again under a new
-file name, within the same cap.
+The stage refuses a paid call without that approval (both matching hash and non-empty approver
+name), snapshots the verified capture bytes for every adapter call, and holds an exclusive lock on
+`pitch/` so concurrent runs cannot double-charge. Calls go through the project's `ledger.jsonl`,
+so they count toward the cap here and toward the producer's cap later. Frame records live in
+`pitch/frame-history.json` indexed by frame ID and request key, with file digests checked before
+reuse, so switching adapters or recovering from a failed run never pays twice; `--remake <id>`
+makes one again under a new file name, within the same cap. Unrelated or hand-edited files in
+`pitch/` are never overwritten.
