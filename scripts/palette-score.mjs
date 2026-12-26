@@ -103,6 +103,40 @@ const raw = (path, vf, pix) => {
   return r.stdout;
 };
 
+// The main colours of an image, as hex, most present first. Coloured areas weigh more than
+// neutral ones, so a small accent (a button, a logo) is kept next to a large plain background.
+export function extractPalette(path, max = 5) {
+  const rgb = raw(path, "scale=128:128:flags=neighbor", "rgb24");
+  const bins = new Map();
+  for (let i = 0; i + 2 < rgb.length; i += 3) {
+    const px = [rgb[i], rgb[i + 1], rgb[i + 2]];
+    const key = px.map((v) => v >> 4).join(",");
+    const b = bins.get(key) ?? { n: 0, sum: [0, 0, 0] };
+    b.n++;
+    px.forEach((v, k) => (b.sum[k] += v));
+    bins.set(key, b);
+  }
+  const total = rgb.length / 3;
+  const all = [...bins.values()];
+  const large = all.filter((b) => b.n / total >= 0.005);
+  // a busy photo can spread so thin that no bin is large: rank them all then
+  const ranked = (large.length ? large : all)
+    .map((b) => {
+      const c = b.sum.map((v) => Math.round(v / b.n));
+      return { c, w: b.n * (1 + 3 * hcl(c).c) };
+    })
+    .sort((a, b) => b.w - a.w);
+  const kept = [];
+  for (const { c } of ranked) {
+    if (kept.length >= max) break;
+    if (kept.every((k) => Math.hypot(...k.map((v, i) => v - c[i])) >= 48))
+      kept.push(c);
+  }
+  return kept.map(
+    (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join(""),
+  );
+}
+
 export function lookOf(path, paletteHex) {
   const probe = spawnSync(
     "ffprobe",

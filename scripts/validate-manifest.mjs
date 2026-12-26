@@ -83,7 +83,7 @@ export const GRAPHIC_KINDS = [
 const TEXT_IN_BRIEF =
   /\b(text|caption|headline|title|label|logo|sign|word|words|number|numbers|chart|graph|diagram|ui|interface|screenshot|menu|subtitle)s?\b/i;
 
-const hamming = (a, b) => {
+export const hamming = (a, b) => {
   let d = 0;
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
