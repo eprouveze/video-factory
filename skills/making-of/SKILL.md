@@ -88,6 +88,10 @@ Then build these beats:
 - **A caption is a claim.** Check every count, length and date against the files. The first draft gave the
   wrong number of clips, and some captions claimed more than anyone had checked.
 - **Label both sides** of every before/after ("first version" / "final", "set" / "film").
+- **Write for the person it is for.** Ask what they already know, and do not define it for them. Name the real
+  mechanism ("a script calls the YouTube API"), without a metaphor to explain it.
+- **A step any viewer could do says "you".** Keep the owner's name for what only the owner did: a decision, a
+  correction, a quote.
 - **Narration is optional,** short and dry, and silent over the bloopers: music or a sound effect leaves
   room to laugh. Let the owner pick the voice by ear (quality-rules 4).
 - **More lines later: extend the approved sample.** Extending it kept the same voice; a new generation with
