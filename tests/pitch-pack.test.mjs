@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { approvePitch, buildPitchPack, checkSpec, imageSettings, latestRun, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
@@ -394,8 +394,10 @@ test("storage and spend ledger writability are verified before any paid call", (
   mkdirSync(roFrames, { recursive: true });
   chmodSync(roFrames, 0o555);
   const roRun = fakeRun();
+  // root ignores file permissions, so the two chmod cases can only fail closed for a normal user
+  const isRoot = process.getuid?.() === 0;
   try {
-    assert.throws(() => buildPitchPack(roDir, { run: roRun.run }), /does not support exclusive publishing/);
+    if (!isRoot) assert.throws(() => buildPitchPack(roDir, { run: roRun.run }), /does not support exclusive publishing/);
   } finally {
     chmodSync(roFrames, 0o755);
   }
@@ -412,7 +414,7 @@ test("storage and spend ledger writability are verified before any paid call", (
   chmodSync(ledgerPath, 0o444);
   let paidCalls = 0;
   try {
-    assert.throws(() => spend("image", "p", { scene: "s1" }, () => (paidCalls++, { cost_usd: 0.05 })), SpendRefused);
+    if (!isRoot) assert.throws(() => spend("image", "p", { scene: "s1" }, () => (paidCalls++, { cost_usd: 0.05 })), SpendRefused);
   } finally {
     chmodSync(ledgerPath, 0o644);
   }
@@ -618,4 +620,19 @@ test("checkSpec rejects bad inputs including numeric frame IDs; CLI exits 2/1 on
   assert.equal(cli(), 2);
   assert.equal(cli("x", "--frobnicate"), 2);
   assert.equal(cli(project(t, { styleframes: [] })), 1);
+});
+
+test("a short write never truncates the spend ledger, and a stuck write is an error", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "vf-spend-short-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const registry = { capabilities: { image: { adapters: { p: { tier: "plugin", est_usd: 0.05 } } } } };
+  const ledger = join(dir, "ledger.jsonl");
+  const pay = (write) =>
+    makeSpend({ projDir: dir, manifest: {}, registry, write })("image", "p", { scene: "scène-1" }, () => ({ cost_usd: 0.05 }));
+  pay((fd, buf, at, len) => writeSync(fd, buf, at, Math.min(len, 7)));
+  const rows = readFileSync(ledger, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].scene, "scène-1");
+  assert.equal(rows[0].real_usd, 0.05);
+  assert.throws(() => pay(() => 0), /write stopped after 0 of/);
 });

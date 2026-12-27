@@ -14,7 +14,18 @@ export class SpendRefused extends Error {}
 const LEDGER_FLAGS =
   constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
 
-export function makeSpend({ projDir, manifest, registry }) {
+// writeSync may accept only part of the line on a full disk or at a quota: write until every byte is in
+function writeAll(fd, line, write) {
+  const buf = Buffer.from(line, "utf8");
+  for (let at = 0; at < buf.length; ) {
+    const n = write(fd, buf, at, buf.length - at);
+    if (!(n > 0)) throw new Error(`spend ledger write stopped after ${at} of ${buf.length} bytes`);
+    at += n;
+  }
+}
+
+// `write` is replaceable only so a test can simulate a short write
+export function makeSpend({ projDir, manifest, registry, write = writeSync }) {
   const ledgerPath = join(projDir, "ledger.jsonl");
   const lockPath = join(projDir, ".ledger.lock");
   const read = () =>
@@ -86,7 +97,7 @@ export function makeSpend({ projDir, manifest, registry }) {
               ...(failed ? { status: "failed" } : {}),
             }) + "\n";
           try {
-            writeSync(fd, line);
+            writeAll(fd, line, write);
           } finally {
             closeSync(fd);
           }
