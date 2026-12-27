@@ -36,6 +36,7 @@ Companion skills in this plugin:
 - [`skills/real-footage/SKILL.md`](../real-footage/SKILL.md) — Your own phone clips + a voice memo → a short comedy edit: word-timed HTML overlays on a transparent layer, bespoke SFX, optional photo-grounded generative payoff shot.
 - [`skills/talking-head-short/SKILL.md`](../talking-head-short/SKILL.md) — One raw talking-head recording → a short, cut in the silences of its waveform.
 - [`skills/making-of/SKILL.md`](../making-of/SKILL.md) — A finished project's superseded stills, rejected takes and rough cuts → a making-of that tells the story of one recurring problem. Generates nothing new.
+- [`skills/youtube-publish/SKILL.md`](../youtube-publish/SKILL.md) — A finished film → YouTube through the API: title, description, thumbnail, captions, private first, then unlisted or public when the owner says so.
 - [`skills/remotion-compose/SKILL.md`](../remotion-compose/SKILL.md) — Remotion & HyperFrames composition and rendering.
 
 ---
