@@ -153,19 +153,25 @@ def update_video(video_id):
         return print("NOTHING to change")
     for part, k, v in changed:
         print(f"CHANGE {k}\n  from: {old[part].get(k, '')}\n  to:   {v}")
+    unschedule = a.privacy in ("unlisted", "public") and "publishAt" in old["status"]  # YouTube schedules private videos only
+    if unschedule:
+        print(f"CHANGE publishAt\n  from: {old['status']['publishAt']}\n  to:   (schedule removed)")
     if not a.apply:
         return print("DRY RUN: nothing was changed, add --apply")
     body = {"id": video_id}
     for part in {p for p, _, _ in changed}:
         body[part] = {k: old[part][k] for k in KEEP[part] if k in old[part]} | new[part]
-    if a.privacy in ("unlisted", "public"):
-        body.get("status", {}).pop("publishAt", None)  # a schedule is only valid on a private video
+    if unschedule:
+        body["status"].pop("publishAt")
     parts = ",".join(sorted(k for k in body if k != "id"))
     req(f"{VIDEOS}?part={parts}", json.dumps(body).encode(), {**auth(), "Content-Type": "application/json; charset=UTF-8"}, "PUT")
     now = get_video(video_id)
     wrong = [k for part, k, v in changed if now[part].get(k) != v]
     if wrong:
         sys.exit(f"YouTube accepted the request but {', '.join(wrong)} did not change")
+    lost = [k for part in body if part != "id" for k, v in body[part].items() if now[part].get(k) != v]
+    if lost:
+        sys.exit(f"the change was made, but YouTube also altered {', '.join(lost)}: check the video")
     print("UPDATED", "https://youtu.be/" + video_id, "privacy", now["status"]["privacyStatus"])
 
 

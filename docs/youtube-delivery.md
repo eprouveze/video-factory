@@ -77,7 +77,8 @@ track later; `--only-thumbnail VIDEO_ID --thumbnail F.jpg` sets a thumbnail.
 
 `--update VIDEO_ID` changes the privacy, title or description. It shows the old and new values and changes
 nothing until `--apply` is added; everything not named (tags, language, licence, synthetic-media label) is
-sent back unchanged. It then reads the video again and fails if YouTube did not take the change.
+sent back unchanged. One exception, shown in the preview: a scheduled publication date is removed when the
+video becomes unlisted or public, because YouTube only schedules private videos. It then reads the video again and fails if YouTube did not take the change.
 
 ```
 python3 scripts/yt_upload.py --update VIDEO_ID --privacy unlisted --channel-id UC...          # shows it

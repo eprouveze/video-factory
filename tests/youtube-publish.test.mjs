@@ -27,6 +27,7 @@ def urlopen(r, timeout=None):
         if not os.environ.get("FAKE_IGNORE"):
             for part in ("snippet", "status"):
                 if part in body: state[part] = body[part]
+            if os.environ.get("FAKE_DROP_TAGS"): state["snippet"].pop("tags", None)
     elif "id=vid1" in url: out = {"items": [state]}
     else: out = {"items": []}
     return io.BytesIO(json.dumps(out).encode())
@@ -57,6 +58,7 @@ test("--update without --apply shows the change and sends nothing", () => {
   const r = run(["--update", "vid1", "--privacy", "public"]);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /CHANGE privacyStatus\n {2}from: private\n {2}to: {3}public/);
+  assert.match(r.stdout, /CHANGE publishAt\n {2}from: 2030-01-01T00:00:00Z\n {2}to: {3}\(schedule removed\)/);
   assert.match(r.stdout, /DRY RUN/);
   assert.deepEqual(r.puts, []);
 });
@@ -90,6 +92,12 @@ test("an update YouTube did not take is reported as a failure", () => {
   const r = run(["--update", "vid1", "--privacy", "unlisted", "--apply"], { FAKE_IGNORE: "1" });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /privacyStatus did not change/);
+});
+
+test("a setting YouTube drops along the way is reported as a failure", () => {
+  const r = run(["--update", "vid1", "--title", "New title", "--apply"], { FAKE_DROP_TAGS: "1" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /also altered tags/);
 });
 
 test("a wrong channel, an unknown video or nothing to change sends no update", () => {
