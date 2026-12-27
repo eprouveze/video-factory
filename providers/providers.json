@@ -127,6 +127,15 @@
           "tier": "plugin",
           "needs": ["IDEOGRAM_API_KEY"],
           "note": "Use when the image must contain readable text."
+        },
+        "mock": {
+          "native_aspects": ["16:9", "9:16", "1:1"],
+          "path": "providers/image/mock.mjs",
+          "refs": true,
+          "mock": true,
+          "tier": "core",
+          "needs": ["ffmpeg"],
+          "note": "Placeholder stills drawn locally from the reference image's colours: no key, no network, no cost. Default of the pitch-pack stage (scripts/pitch-pack.mjs), for tests and dry runs. Never a deliverable."
         }
       }
     },
