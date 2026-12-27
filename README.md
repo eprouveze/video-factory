@@ -225,6 +225,7 @@ for Omni, or ElevenLabs for another TTS), write an adapter that honors the contr
 - [Real footage to comedy short (phone clips + voice memo)](skills/real-footage/SKILL.md) ·
   [Talking-head recording to short](skills/talking-head-short/SKILL.md) ·
   [Making-of from a finished project's leftovers](skills/making-of/SKILL.md) ·
+  [Publish to YouTube](skills/youtube-publish/SKILL.md) ·
   [Identity sheets](skills/identity-sheet/SKILL.md) ·
   [Camera movements library (46 moves)](skills/camera-movements/SKILL.md) ·
   [Animation moves library (39 moves)](skills/animation-moves/SKILL.md) ·

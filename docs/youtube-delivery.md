@@ -1,5 +1,7 @@
 # YouTube delivery
 
+Step-by-step order for an agent: `skills/youtube-publish/SKILL.md`. This page is the reference.
+
 Delivery is a human decision. The upload script defaults to **private**; making a film public is a
 separate step the owner takes.
 
@@ -70,6 +72,19 @@ Private by default (`--privacy unlisted|public` to change), not made for kids, s
 `--category-id 1` for a narrative film or animation. `--thumbnail F.jpg` works in the same call. With `--channel-id` (or `YOUTUBE_CHANNEL_ID`) the token is checked against
 the channel and the upload is refused on a mismatch. `--srt-name` labels the track (for a song: `Lyrics`). `--only-caption VIDEO_ID --srt F` adds a caption
 track later; `--only-thumbnail VIDEO_ID --thumbnail F.jpg` sets a thumbnail.
+
+## Change a video that is already up
+
+`--update VIDEO_ID` changes the privacy, title or description. It shows the old and new values and changes
+nothing until `--apply` is added; everything not named (tags, language, licence, synthetic-media label) is
+sent back unchanged. It then reads the video again and fails if YouTube did not take the change.
+
+```
+python3 scripts/yt_upload.py --update VIDEO_ID --privacy unlisted --channel-id UC...          # shows it
+python3 scripts/yt_upload.py --update VIDEO_ID --privacy unlisted --channel-id UC... --apply  # does it
+```
+
+## If an upload is interrupted
 
 The upload is resumable: the access token is refreshed before it expires, and a 5xx response or a
 dropped connection is retried with backoff after asking the upload session how many bytes it holds.

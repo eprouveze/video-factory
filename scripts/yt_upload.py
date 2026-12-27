@@ -6,6 +6,8 @@
                [--channel-id UC...] [--srt-allowlist FILE]
   yt_upload.py --only-caption VIDEO_ID --srt F.srt     (add a caption track to an existing video)
   yt_upload.py --only-thumbnail VIDEO_ID --thumbnail F.jpg
+  yt_upload.py --update VIDEO_ID [--privacy private|unlisted|public] [--title T] [--description-file F] [--apply]
+               (change an existing video; without --apply it only shows what would change)
 
 Credentials come from the environment, never from arguments or the repo:
   YOUTUBE_OAUTH_CLIENT_JSON_FILE   path to the OAuth client JSON (see yt_auth.py)
@@ -49,7 +51,7 @@ ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
 ap.add_argument("video", nargs="?")
 ap.add_argument("--title", default="")
 ap.add_argument("--description-file")
-ap.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
+ap.add_argument("--privacy", choices=["private", "unlisted", "public"], help="default for an upload: private")
 ap.add_argument("--category-id", default="10")
 ap.add_argument("--not-synthetic", action="store_true", help="do not declare synthetic media")
 ap.add_argument("--srt")
@@ -60,11 +62,19 @@ ap.add_argument("--srt-allowlist")
 ap.add_argument("--thumbnail")
 ap.add_argument("--only-thumbnail", metavar="VIDEO_ID")
 ap.add_argument("--only-caption", metavar="VIDEO_ID")
+ap.add_argument("--update", metavar="VIDEO_ID", help="change privacy, title or description of an existing video")
+ap.add_argument("--apply", action="store_true", help="with --update: make the change instead of only showing it")
 ap.add_argument("--channel-id", default=os.environ.get("YOUTUBE_CHANNEL_ID"))
 a = ap.parse_args()
-if not (a.video or a.only_caption or a.only_thumbnail):
-    ap.error("a video path, --only-caption or --only-thumbnail is required")
-if a.video and not (a.only_caption or a.only_thumbnail) and not a.srt and not (a.no_captions or "").strip():
+if sum(map(bool, (a.video, a.only_caption, a.only_thumbnail, a.update))) != 1:
+    ap.error("give exactly one of: a video path, --only-caption, --only-thumbnail, --update")
+if a.update and not (a.privacy or a.title or a.description_file):
+    ap.error("--update needs --privacy, --title or --description-file")
+if a.update and (a.srt or a.thumbnail):
+    ap.error("--update does not touch captions or the thumbnail: use --only-caption or --only-thumbnail")
+if a.apply and not a.update:
+    ap.error("--apply only goes with --update")
+if a.video and not a.srt and not (a.no_captions or "").strip():
     ap.error("no caption file: YouTube would guess the words and misspell names. Build one from the script "
              "(scripts/srt-from-script.mjs) and pass --srt, or pass --no-captions REASON if nothing is spoken or sung")
 if a.srt and not (os.path.isfile(a.srt) and os.path.getsize(a.srt)):
@@ -113,6 +123,54 @@ def set_thumbnail(video_id):
     print("THUMBNAIL set on", video_id)
 
 
+VIDEOS = "https://www.googleapis.com/youtube/v3/videos"
+# videos.update replaces every writable field of a part it receives, so the ones not being changed are sent back as they are.
+KEEP = {"snippet": ("title", "description", "categoryId", "tags", "defaultLanguage", "defaultAudioLanguage"),
+        "status": ("privacyStatus", "publishAt", "embeddable", "license", "publicStatsViewable",
+                   "selfDeclaredMadeForKids", "containsSyntheticMedia")}
+
+
+def get_video(video_id):
+    q = urllib.parse.urlencode({"part": "snippet,status", "id": video_id})
+    items = json.load(req(f"{VIDEOS}?{q}", headers=auth())).get("items", [])
+    if not items:
+        sys.exit(f"video {video_id} not found with this token")
+    return items[0]
+
+
+def update_video(video_id):
+    new = {"snippet": {}, "status": {}}
+    if a.title:
+        new["snippet"]["title"] = a.title
+    if a.description_file:
+        new["snippet"]["description"] = open(a.description_file, encoding="utf-8").read().strip()
+    if a.privacy:
+        new["status"]["privacyStatus"] = a.privacy
+    old = get_video(video_id)
+    changed = [(part, k, v) for part in new for k, v in new[part].items() if old[part].get(k) != v]
+    print("VIDEO", video_id, old["snippet"]["title"], "privacy", old["status"]["privacyStatus"])
+    if not changed:
+        return print("NOTHING to change")
+    for part, k, v in changed:
+        print(f"CHANGE {k}\n  from: {old[part].get(k, '')}\n  to:   {v}")
+    if not a.apply:
+        return print("DRY RUN: nothing was changed, add --apply")
+    body = {"id": video_id}
+    for part in {p for p, _, _ in changed}:
+        body[part] = {k: old[part][k] for k in KEEP[part] if k in old[part]} | new[part]
+    if a.privacy in ("unlisted", "public"):
+        body.get("status", {}).pop("publishAt", None)  # a schedule is only valid on a private video
+    parts = ",".join(sorted(k for k in body if k != "id"))
+    req(f"{VIDEOS}?part={parts}", json.dumps(body).encode(), {**auth(), "Content-Type": "application/json; charset=UTF-8"}, "PUT")
+    now = get_video(video_id)
+    wrong = [k for part, k, v in changed if now[part].get(k) != v]
+    if wrong:
+        sys.exit(f"YouTube accepted the request but {', '.join(wrong)} did not change")
+    print("UPDATED", "https://youtu.be/" + video_id, "privacy", now["status"]["privacyStatus"])
+
+
+if a.update:
+    sys.exit(update_video(a.update))
 if a.only_caption:
     if not a.srt:
         sys.exit("--only-caption needs --srt")
@@ -122,7 +180,7 @@ if a.only_thumbnail:
         sys.exit("--only-thumbnail needs --thumbnail")
     sys.exit(set_thumbnail(a.only_thumbnail))
 meta = {"snippet": {"title": a.title, "description": open(a.description_file).read() if a.description_file else "", "categoryId": a.category_id},
-        "status": {"privacyStatus": a.privacy, "selfDeclaredMadeForKids": False, "containsSyntheticMedia": not a.not_synthetic}}
+        "status": {"privacyStatus": a.privacy or "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": not a.not_synthetic}}
 size = os.path.getsize(a.video)
 init = req("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
            json.dumps(meta).encode(), {**auth(), "Content-Type": "application/json; charset=UTF-8",

@@ -20,6 +20,7 @@ gate come BEFORE any expensive generation call.**
 | Phone clips and a voice memo | `skills/real-footage/SKILL.md` |
 | One raw recording of someone speaking | `skills/talking-head-short/SKILL.md` |
 | A finished film and its leftovers (making-of, behind the scenes, bloopers) | `skills/making-of/SKILL.md` |
+| A finished film to put on YouTube, or a video already there to change | `skills/youtube-publish/SKILL.md` |
 
 If the film has recurring people or places, also follow "Character Films: Order of Work" in
 `skills/video/SKILL.md`.
