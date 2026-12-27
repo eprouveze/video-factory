@@ -5,11 +5,14 @@
 // `real_usd` is filled only when the adapter returns a `cost_usd`: `cost_basis: "billed"` when the provider
 // stated the amount, else it was computed from billed units and a price list.
 // `scripts/cost.mjs report` joins this file with the take records and the costs written by hand.
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, openSync, readFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { withFileLock } from "./lock.mjs";
 
 export class SpendRefused extends Error {}
+
+const LEDGER_FLAGS =
+  constants.O_WRONLY | constants.O_CREAT | constants.O_APPEND | (constants.O_NOFOLLOW ?? 0);
 
 export function makeSpend({ projDir, manifest, registry }) {
   const ledgerPath = join(projDir, "ledger.jsonl");
@@ -43,6 +46,22 @@ export function makeSpend({ projDir, manifest, registry }) {
               `${capability}:${provider} would take spend to $${after.toFixed(2)}, over the $${b.cap_usd} cap`,
             );
         }
+        // Verify and open the append-only ledger descriptor BEFORE calling the paid adapter
+        // so a read-only/symlinked/unwritable ledger never lets a paid call run unrecorded.
+        let fd;
+        try {
+          fd = openSync(ledgerPath, LEDGER_FLAGS, 0o644);
+          if (!fstatSync(fd).isFile()) {
+            closeSync(fd);
+            fd = undefined;
+            throw new Error("not a regular file");
+          }
+        } catch (e) {
+          if (fd !== undefined) {
+            try { closeSync(fd); } catch { /* ignore */ }
+          }
+          throw new SpendRefused(`cannot open spend ledger ${ledgerPath} for writing: ${e.message}`);
+        }
         // the ledger line is written even when the adapter throws: a call that failed after
         // reaching the provider may still have been billed, and the cap must count it
         let res;
@@ -53,8 +72,7 @@ export function makeSpend({ projDir, manifest, registry }) {
           failed = true;
           throw e;
         } finally {
-          appendFileSync(
-            ledgerPath,
+          const line =
             JSON.stringify({
               ts: new Date().toISOString(),
               capability,
@@ -66,8 +84,12 @@ export function makeSpend({ projDir, manifest, registry }) {
               ...(res?.cost_basis ? { cost_basis: res.cost_basis } : {}),
               ...(res?.task_id ? { request_id: res.task_id } : {}),
               ...(failed ? { status: "failed" } : {}),
-            }) + "\n",
-          );
+            }) + "\n";
+          try {
+            writeSync(fd, line);
+          } finally {
+            closeSync(fd);
+          }
         }
         return res;
       },
