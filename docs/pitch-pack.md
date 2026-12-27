@@ -53,12 +53,15 @@ in `pitch.json`, show the request to the person who pays, and record their yes:
 
 `node scripts/pitch-pack.mjs <project> --approve --by "<their name>"`
 
-The stage refuses a paid call without that approval (both matching hash and non-empty approver
-name), snapshots the verified capture bytes into a read-only file for every adapter call, and
+The stage refuses a paid call without that approval (recorded exclusively in
+`pitch/approvals/<hash>.json` without rewriting `pitch.json`, checking both matching hash and
+non-empty approver name), snapshots the verified capture bytes into a read-only file for every
+adapter call, verifies that storage supports exclusive publishing before any paid call runs, and
 holds an exclusive lock on `pitch/.pitch-pack.lock` (if a crashed run leaves a stale lock, it
-stops with the lock path and dead PID so a person removes it). Calls go through the project's
-`ledger.jsonl`, so they count toward the cap here and toward the producer's cap later. Right after
-each frame is generated, its immutable record (`pitch/frames/<key>-<id>.json`) is written
-exclusively with its image path and SHA-256 digest and verified before reuse, so switching adapters
-or retrying never pays twice; `--remake <id>` makes one again under a new image and record file
-within the same cap.
+stops with the lock path and dead PID so a person removes it). Images are generated in a private
+staging folder and published exclusively into `pitch/` without replacing existing files. Calls go
+through the project's `ledger.jsonl`, so they count toward the cap here and toward the producer's
+cap later. Right after each frame is generated, its immutable record
+(`pitch/frames/<key>-<id>.json`) is written exclusively with its image path and SHA-256 digest and
+verified before reuse, so switching adapters or retrying never pays twice; `--remake <id>` makes
+one again under a new image and record file within the same cap.
