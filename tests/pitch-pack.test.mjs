@@ -4,9 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { approvePitch, buildPitchPack, checkSpec, imageSettings, latestRun, MAX_MESSAGE_WORDS } from "../scripts/pitch-pack.mjs";
 import { makeSpend, SpendRefused } from "../scripts/lib/spend.mjs";
 import { extractPalette } from "../scripts/palette-score.mjs";
@@ -89,7 +89,7 @@ test("cli: default run writes two mock frames and draft message into its own new
   assert.ok(!existsSync(join(dir, "ledger.jsonl")), "a mock run spends nothing");
 });
 
-test("paid adapter needs cap_usd, matching hash, and non-empty approver name at execution time", (t) => {
+test("paid adapter needs cap_usd, matching hash, and non-empty approver in separate approval file", (t) => {
   const dir = project(t, { adapter: "gpt-image" });
   const { run, calls } = fakeRun();
   assert.throws(() => buildPitchPack(dir, { run }), /cap_usd/);
@@ -97,29 +97,42 @@ test("paid adapter needs cap_usd, matching hash, and non-empty approver name at 
   assert.throws(() => buildPitchPack(dir, { run }), /no valid approval/);
   assert.throws(() => approvePitch(dir, ""), /--by/);
 
-  approvePitch(dir, "A. Person");
-  const approved = JSON.parse(readFileSync(join(dir, "pitch.json"), "utf8"));
-  // Removing or blanking approval.by must block paid calls
-  const noBy = structuredClone(approved);
-  delete noBy.approval.by;
-  writeFileSync(join(dir, "pitch.json"), JSON.stringify(noBy));
+  // approvePitch stores approval in pitch/approvals/<hash>.json and NEVER rewrites pitch.json
+  const specBefore = readFileSync(join(dir, "pitch.json"), "utf8");
+  const approval = approvePitch(dir, "A. Person");
+  assert.equal(readFileSync(join(dir, "pitch.json"), "utf8"), specBefore, "pitch.json must never be rewritten");
+  const approvalFile = join(dir, approval.approval_path);
+  assert.ok(existsSync(approvalFile));
+  const saved = JSON.parse(readFileSync(approvalFile, "utf8"));
+  // Re-approving appends .2.json without overwriting the first approval file
+  const secondApproval = approvePitch(dir, "B. Reviewer");
+  assert.notEqual(secondApproval.approval_path, approval.approval_path);
+  assert.equal(JSON.parse(readFileSync(approvalFile, "utf8")).by, "A. Person");
+  const secondFile = join(dir, secondApproval.approval_path);
+
+  // Removing or blanking approval.by in the latest approval file blocks paid calls
+  const noBy = structuredClone(saved);
+  delete noBy.by;
+  writeFileSync(secondFile, JSON.stringify(noBy));
   assert.throws(() => buildPitchPack(dir, { run }), /no valid approval/);
-  const blankBy = structuredClone(approved);
-  blankBy.approval.by = "   ";
-  writeFileSync(join(dir, "pitch.json"), JSON.stringify(blankBy));
+  const blankBy = structuredClone(saved);
+  blankBy.by = "   ";
+  writeFileSync(secondFile, JSON.stringify(blankBy));
   assert.throws(() => buildPitchPack(dir, { run }), /no valid approval/);
   assert.equal(calls.length, 0);
 
-  writeFileSync(join(dir, "pitch.json"), JSON.stringify(approved));
+  writeFileSync(secondFile, JSON.stringify(saved));
   const pack = buildPitchPack(dir, { run });
   assert.equal(pack.status, "ready");
   assert.equal(calls.length, 2);
   assert.equal(calls[0].refs.length, 1);
   assert.notEqual(calls[0].refs[0], join(dir, "pitch/site.png"));
+  assert.notEqual(dirname(calls[0].out_path), join(dir, "pitch"), "adapter renders into private staging dir");
   assert.deepEqual(calls[0].ref_shas, [sha(readFileSync(join(dir, "pitch/site.png")))]);
   assert.equal(pack.plan_seed.brand.look_ref, "pitch/opening.gpt-image.png");
   assert.match(messageOf(dir), /^# A short film/);
   assert.equal(readFileSync(join(dir, "ledger.jsonl"), "utf8").trim().split("\n").length, 2);
+  assert.ok(!readdirSync(join(dir, "pitch")).some((n) => n.startsWith(".staging-")), "staging dir cleaned up");
 });
 
 test("approval lapses when covered fields change, and survives a reworded message", (t) => {
@@ -331,6 +344,86 @@ test("nothing is ever overwritten: wrong dir, existing message, prior runs, coll
   const recover = fakeRun();
   assert.equal(buildPitchPack(midDir, { run: recover.run }).status, "ready");
   assert.equal(recover.calls.length, 0, "paid frames survive mid-run message collision");
+
+  // File created at target image path during adapter run or right before link() is never overwritten
+  const raceDir = project(t, PAID);
+  approvePitch(raceDir, "A. Person");
+  const raceInner = fakeRun();
+  let injectedRace = false;
+  const raced = buildPitchPack(raceDir, {
+    run: (p, req) => {
+      if (raceInner.calls.length === 0) writeFileSync(join(raceDir, "pitch/opening.gpt-image.png"), "created during run");
+      return raceInner.run(p, req);
+    },
+    link: (src, dst) => {
+      // Simulate a file appearing right after readdirSync and right before link()
+      if (!injectedRace && dst.endsWith("opening.gpt-image-2.png")) {
+        injectedRace = true;
+        writeFileSync(dst, "created right before link");
+      }
+      return linkSync(src, dst);
+    },
+  });
+  assert.equal(raced.status, "ready");
+  assert.equal(raceInner.calls.length, 2, "no repeat generation on publish collision");
+  assert.equal(readFileSync(join(raceDir, "pitch/opening.gpt-image.png"), "utf8"), "created during run");
+  assert.equal(readFileSync(join(raceDir, "pitch/opening.gpt-image-2.png"), "utf8"), "created right before link");
+  assert.equal(raced.styleframes[0].image, "pitch/opening.gpt-image-3.png");
+  assert.ok(!readdirSync(join(raceDir, "pitch")).some((n) => n.startsWith(".staging-")));
+});
+
+test("storage and spend ledger writability are verified before any paid call", (t) => {
+  // Simulated exFAT / no-hard-link filesystem refuses before any paid call or run folder
+  const exfatDir = project(t, PAID);
+  approvePitch(exfatDir, "A. Person");
+  const exfatRun = fakeRun();
+  const noHardLinks = () => {
+    const e = new Error("Operation not supported");
+    e.code = "ENOTSUP";
+    throw e;
+  };
+  assert.throws(() => buildPitchPack(exfatDir, { run: exfatRun.run, link: noHardLinks }), /does not support exclusive publishing/);
+  assert.equal(exfatRun.calls.length, 0);
+  assert.ok(!existsSync(join(exfatDir, "ledger.jsonl")));
+  assert.equal(latestRun(exfatDir), null);
+
+  // Real OS unwritable pitch/frames/ refuses before any paid call
+  const roDir = project(t, PAID);
+  approvePitch(roDir, "A. Person");
+  const roFrames = join(roDir, "pitch/frames");
+  mkdirSync(roFrames, { recursive: true });
+  chmodSync(roFrames, 0o555);
+  const roRun = fakeRun();
+  try {
+    assert.throws(() => buildPitchPack(roDir, { run: roRun.run }), /does not support exclusive publishing/);
+  } finally {
+    chmodSync(roFrames, 0o755);
+  }
+  assert.equal(roRun.calls.length, 0);
+  assert.ok(!existsSync(join(roDir, "ledger.jsonl")));
+
+  // Sibling fault: read-only or symlinked ledger.jsonl refuses BEFORE calling paid fn()
+  const spendDir = mkdtempSync(join(tmpdir(), "vf-spend-ro-"));
+  t.after(() => rmSync(spendDir, { recursive: true, force: true }));
+  const reg = { capabilities: { image: { adapters: { p: { tier: "plugin", est_usd: 0.05 } } } } };
+  const spend = makeSpend({ projDir: spendDir, manifest: { budget: { cap_usd: 1 } }, registry: reg });
+  const ledgerPath = join(spendDir, "ledger.jsonl");
+  writeFileSync(ledgerPath, "");
+  chmodSync(ledgerPath, 0o444);
+  let paidCalls = 0;
+  try {
+    assert.throws(() => spend("image", "p", { scene: "s1" }, () => (paidCalls++, { cost_usd: 0.05 })), SpendRefused);
+  } finally {
+    chmodSync(ledgerPath, 0o644);
+  }
+  assert.equal(paidCalls, 0);
+
+  unlinkSync(ledgerPath);
+  const target = join(spendDir, "outside.txt");
+  writeFileSync(target, "");
+  symlinkSync(target, ledgerPath);
+  assert.throws(() => spend("image", "p", { scene: "s1" }, () => (paidCalls++, { cost_usd: 0.05 })), SpendRefused);
+  assert.equal(paidCalls, 0);
 });
 
 test("capture bytes are snapshotted immutably for all adapter calls", (t) => {
@@ -504,6 +597,10 @@ test("checkSpec rejects bad inputs including numeric frame IDs; CLI exits 2/1 on
   assert.match(bad((s) => s.styleframes.pop()), /exactly 2/);
   assert.match(bad((s) => (s.styleframes[0].id = "../x")), /id must be/);
   assert.match(bad((s) => (s.styleframes[0].id = 1)), /id must be/);
+  assert.match(bad((s) => (s.styleframes[1] = null)), /styleframes\[1\]\.id must be/);
+  assert.match(bad((s) => (s.styleframes[0] = null)), /styleframes\[0\]\.id must be/);
+  assert.match(bad((s) => (s.styleframes = [null, null])), /styleframes\[1\]\.id must be/);
+  assert.match(bad((s) => { s.site = null; s.message = null; }), /site\.capture is required/);
   assert.match(bad((s) => (s.styleframes[1].id = "opening")), /two different ids/);
   assert.match(bad((s) => (s.message.body = "Hello [FIRST NAME]")), /placeholder/);
   assert.equal(bad((s) => (s.message.body = "See [our site](https://example.com), a todo app.")), "");
