@@ -27,7 +27,7 @@ Small scripts that sit next to the freezedetect and blackdetect checks in
 ## stray_frame_check.py
 
 ```
-python3 scripts/stray_frame_check.py film.mp4 [--max-frames 2] [--threshold 12]
+python3 scripts/stray_frame_check.py film.mp4 [--max-frames 2] [--threshold 8] [--ratio 2]
 ```
 
 Frames are decoded in passthrough mode, so lengths count source frames (also for variable frame
@@ -36,6 +36,12 @@ rate) and times come from source timestamps. Exit 0 clean, 1 stray shot found, 2
 A freeze or black check does not see a one-frame shot. Typical causes: an insert entered as
 start + duration, landing one frame short of the next insert; a section spliced in by time instead of
 by frame. Run it on every render after a splice, retime or insert change, before showing the film.
+
+A slip counts only when both of its cuts differ more than `--ratio` times any frame change in the 4
+frames before and after, so fast movement, fades and animated titles are not reported. Measured on six
+finished films: the older rule (threshold 12, no ratio) reported 113 slips, of which 1 was real; this
+one reports that 1. Of 396 slips planted in the same films it finds 372 (the older rule: 351). It misses
+slips that look like their neighbours and slips inside fast movement; `--ratio 0` shows everything.
 
 ## roughcut_review.py and roughcut_align.py
 
