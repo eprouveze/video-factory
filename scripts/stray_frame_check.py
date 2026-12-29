@@ -75,7 +75,7 @@ def stands_out(c0, c1):
 
 bad = [(c0, c1) for c0, c1 in zip(cuts, cuts[1:]) if c1 - c0 <= a.max_frames and stands_out(c0, c1)]
 for c0, c1 in bad:
-    t = times[c0] if c0 < len(times) else 0.0
+    t = round(times[c0] if c0 < len(times) else 0.0, 2)  # round first, or 299.9997 prints as 4:60.00
     print(f"stray shot: frames {c0}-{c1 - 1} ({c1 - c0} frame(s)) at {int(t // 60)}:{t % 60:05.2f}")
 print(f"{i} frames, {len(cuts)} cuts, {len(bad)} stray shot(s)")
 sys.exit(1 if bad else 0)

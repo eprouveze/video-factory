@@ -60,3 +60,18 @@ test("the film review reports a stray shot with its time", { skip: !hasFfmpeg },
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a review whose check crashes says so", { skip: !hasFfmpeg }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "stray-crash-"));
+  try {
+    const film = join(dir, "film.mp4");
+    spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1280x720:r=24:d=1", "-pix_fmt", "yuv420p", film]);
+    const r = spawnSync("node", [join(import.meta.dirname, "..", "scripts", "review-video.mjs"), film, "--json"],
+      { encoding: "utf8", env: { ...process.env, PYTHONHOME: "/nonexistent" } });
+    const stray = JSON.parse(r.stdout).issues.filter((i) => i.category === "stray_shot");
+    assert.equal(stray.length, 1);
+    assert.match(stray[0].message, /did not run/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

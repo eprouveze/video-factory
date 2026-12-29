@@ -718,9 +718,10 @@ function main() {
 
   // 3c. Stray shots: 1 or 2 frames left behind at a join (too short for the freeze check or the stills)
   const stray = spawnSync("python3", [join(dirname(fileURLToPath(import.meta.url)), "stray_frame_check.py"), videoPath], { encoding: "utf8" });
-  if (stray.status === 1) {
+  const strayShots = [...(stray.stdout || "").matchAll(/^stray shot: .*\((\d+) frame\(s\)\) at (\d+):([\d.]+)$/gm)];
+  if (stray.status === 1 && strayShots.length) {
     // A warning, not an error: a one-frame flash can be deliberate, so a person decides.
-    for (const [, count, min, sec] of stray.stdout.matchAll(/^stray shot: .*\((\d+) frame\(s\)\) at (\d+):([\d.]+)$/gm)) {
+    for (const [, count, min, sec] of strayShots) {
       issues.push({
         timestamp: `${min.padStart(2, "0")}:${sec.slice(0, 2)}`,
         category: "stray_shot",
