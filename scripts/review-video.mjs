@@ -4,6 +4,7 @@
 // - Extracts an 18-frame contact sheet across the timeline
 // - Evaluates Hook (first 3s), Readability, Motion Continuity, Upper-Canvas Liveliness, and Variety
 // - Detects static freezes (>2.5s) via ffmpeg freezedetect
+// - Finds shots of 1 or 2 frames left behind at a join (stray_frame_check.py)
 // - Verifies semantic duration fidelity against manifest (|video - audio| <= 0.5s)
 // - Frame 0 = thumbnail: fails a flat-colour or near-black first frame, saves frame0.png
 // - Enforces the 8.0/10 quality gate before declaring ship-ready
@@ -713,6 +714,29 @@ function main() {
         : `Upper-canvas motion liveliness failed: ${liveliness.detail}`,
     });
     motionScore = Math.max(3.0, motionScore - (liveliness.error ? 2.0 : 1.5));
+  }
+
+  // 3c. Stray shots: 1 or 2 frames left behind at a join (too short for the freeze check or the stills)
+  const stray = spawnSync("python3", [join(dirname(fileURLToPath(import.meta.url)), "stray_frame_check.py"), videoPath], { encoding: "utf8" });
+  const strayShots = [...(stray.stdout || "").matchAll(/^stray shot: .*\((\d+) frame\(s\)\) at (\d+):([\d.]+)$/gm)];
+  if (stray.status === 1 && strayShots.length) {
+    // A warning, not an error: a one-frame flash can be deliberate, so a person decides.
+    for (const [, count, min, sec] of strayShots) {
+      issues.push({
+        timestamp: `${min.padStart(2, "0")}:${sec.slice(0, 2)}`,
+        category: "stray_shot",
+        severity: "warning",
+        message: `A shot lasts only ${count} frame(s) at ${min}:${sec}. Look at the join there, unless the flash is deliberate.`,
+      });
+      motionScore = Math.max(3.0, motionScore - 1.5);
+    }
+  } else if (stray.status !== 0) {
+    issues.push({
+      timestamp: "00:00",
+      category: "stray_shot",
+      severity: "warning",
+      message: `Stray-shot check did not run: ${(stray.error?.message || stray.stderr || "").trim().slice(0, 200)}`,
+    });
   }
 
   // 4. Extract 18 timestamp-based Stills & 6x3 Contact Sheets (fps-independent, fresh runDir)
