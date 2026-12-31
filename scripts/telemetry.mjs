@@ -62,6 +62,19 @@ const HARNESS_PREFIXES = [
   "[Request interrupted",
 ];
 
+// T3 Code sends every message, typed or automatic, with the same "sdk" origin: only the text
+// tells its own notices from what a person typed.
+const T3_NOTICES = [
+  /^\[T3 Code: /,
+  /^Delegated task\b/,
+  /^Update on pull request #\d+ \(https?:/,
+  /^Pull request #\d+ \(https?:/,
+  /^Note: Stop on this thread also stopped/,
+  /^Another Claude session sent a message:/,
+];
+// Tools whose result is a person's answer: the time before it is not AI work.
+const DIALOG_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
+
 const USAGE = `usage: node scripts/telemetry.mjs <run|event add|event import|time add|qc|edl|compare> [options]
   run      --project DIR [--rules FILE] [--out DIR] [--claude ROOT ...] [--mirror ROOT ...]
            [--codex ROOT ...] [--takes DIR ...] [--from ISO] [--to ISO] [--host NAME] [--home DIR]
@@ -365,7 +378,7 @@ function classifyTurn(turn, rules) {
 }
 
 // ── parsers: every harness is reduced to the same event list ────────────────────────────
-// event = { ts, kind: "human" | "trigger" | "response" | "other", cwd, branch, resp? }
+// event = { ts, kind: "human" | "answer" | "trigger" | "response" | "other", cwd, branch, resp? }
 const inWindow = (ts, win) =>
   (win.from == null || ts >= win.from) && (win.to == null || ts < win.to);
 
@@ -375,12 +388,21 @@ function userKind(o, text) {
     o.origin?.kind ??
     o.turnOrigin ??
     (o.promptSource === "system" ? "system" : null);
-  if (origin && origin !== "human") return "trigger";
+  const viaT3 = origin === "sdk" && o.entrypoint === "t3-code";
+  if (origin && origin !== "human" && !viaT3) return "trigger";
   if (o.isMeta) return "other";
   if (origin === "human") return "human";
+  if (viaT3 && T3_NOTICES.some((p) => p.test(text))) return "trigger";
   if (TRIGGER_PREFIXES.some((p) => text.startsWith(p))) return "trigger";
   return HARNESS_PREFIXES.some((p) => text.startsWith(p)) ? "other" : "human";
 }
+
+// A dialog that failed (bad input, a timeout) was not answered; a refusal was.
+const answered = (block) =>
+  block.is_error !== true ||
+  /denied by user|user (doesn't|does not|didn't|did not) want|user rejected/i.test(
+    JSON.stringify(block.content ?? ""),
+  );
 
 function parseClaude(file, { harness, host, win, subagent }) {
   const base = basename(file, ".jsonl");
@@ -397,6 +419,7 @@ function parseClaude(file, { harness, host, win, subagent }) {
     mergedLines: 0,
   };
   const responses = new Map();
+  const dialogs = new Set(); // tool_use ids that wait for a person
   let lineNo = 0;
   let sessionSeen = false;
   for (const line of readLines(file)) {
@@ -469,6 +492,7 @@ function parseClaude(file, { harness, host, win, subagent }) {
         if (block.id != null) {
           if (resp.toolIds.has(block.id)) continue;
           resp.toolIds.add(block.id);
+          if (DIALOG_TOOLS.includes(block.name)) dialogs.add(block.id);
         }
         resp.tools.push({
           name: String(block.name ?? ""),
@@ -492,6 +516,9 @@ function parseClaude(file, { harness, host, win, subagent }) {
             ? c
             : String(blocks.find((b) => b?.type === "text")?.text ?? "");
         ev.kind = userKind(o, text.trimStart());
+      } else {
+        const reply = blocks.find((b) => dialogs.has(b.tool_use_id));
+        if (reply) ev.kind = answered(reply) ? "answer" : "trigger";
       }
     }
     s.events.push(ev);
@@ -624,7 +651,7 @@ function buildTurns(s) {
       start: ev.ts,
       end: ev.ts,
       human,
-      segments: [{ start: ev.ts, end: ev.ts }],
+      segments: [{ start: ev.ts, end: ev.ts, steps: [ev.ts] }],
       cwds: [],
       branches: [],
       responses: [],
@@ -646,10 +673,18 @@ function buildTurns(s) {
       if (!ev.active) continue;
       open(ev, false);
       cur.implicit = true;
-    } else if (ev.kind === "trigger")
-      cur.segments.push({ start: ev.ts, end: ev.ts });
+    } else if (ev.kind === "trigger" || ev.kind === "answer")
+      cur.segments.push({
+        start: ev.ts,
+        end: ev.ts,
+        steps: [ev.ts],
+        answer: ev.kind === "answer",
+      });
     const seg = cur.segments[cur.segments.length - 1];
-    if (ev.active && ev.ts > seg.end) seg.end = ev.ts;
+    if (ev.active && ev.ts > seg.end) {
+      seg.end = ev.ts;
+      seg.steps.push(ev.ts);
+    }
     if (ev.active && ev.ts > cur.end) cur.end = ev.ts;
     if (ev.cwd && !cur.cwds.includes(ev.cwd)) cur.cwds.push(ev.cwd);
     if (ev.branch && !cur.branches.includes(ev.branch))
@@ -667,6 +702,26 @@ function buildTurns(s) {
     t.id = n ? `${id}#${n + 1}` : id;
   }
   return turns;
+}
+
+// A chat tool that resumes a session can copy its history into a new transcript, with the same
+// timestamps and response ids. Sessions that share a response are one family; analyze() counts
+// each stretch of time once per family, and what each copy did on its own in full.
+function familyOf(mains) {
+  const parent = new Map(mains.map((s) => [s, s]));
+  const root = (s) => {
+    while (parent.get(s) !== s) s = parent.get(s);
+    return s;
+  };
+  const holder = new Map(); // response id -> first session that has it
+  for (const s of mains)
+    for (const t of s.turns)
+      for (const r of t.responses) {
+        if (!r.global) continue;
+        if (holder.has(r.key)) parent.set(root(s), root(holder.get(r.key)));
+        else holder.set(r.key, s);
+      }
+  return root;
 }
 
 // ── collection ──────────────────────────────────────────────────────────────────────────
@@ -864,19 +919,65 @@ export function analyze({
   const usedSessions = new Set();
   const gaps = [];
   const aiMsByClass = {};
-  for (const s of mains) {
+  // A gap that overlaps a review is not capped: the reviewed part is review time,
+  // the rest is keyboard time.
+  const humanGap = (from, to, until) => {
+    const gap = Math.max(0, to - from);
+    const reviewed = Math.min(gap, overlapMs(from, to, reviews));
+    const keyboard =
+      reviewed > 0 ? gap - reviewed : Math.min(gap, rules.idle_cap_ms);
+    time.human_active_ms += keyboard;
+    if (!reviewed) time.away_ms += Math.max(0, gap - rules.idle_cap_ms);
+    gaps.push({ start: from, until, keyboard_ms: keyboard });
+  };
+  const root = familyOf(mains);
+  const families = new Map(); // family -> what is already counted
+  const byAge = [...mains].sort(
+    (a, b) => (a.turns[0]?.start ?? 0) - (b.turns[0]?.start ?? 0),
+  );
+  for (const s of byAge) {
+    if (!families.has(root(s)))
+      families.set(root(s), {
+        moments: new Set(),
+        steps: new Set(),
+        waits: new Map(),
+        work: new Map(), // segment start -> every moment some copy was active in it
+      });
+    const seen = families.get(root(s));
+    // The same message ends the same wait in every copy.
+    const wait = (after, from, to, until, human) => {
+      const old = seen.waits.get(to);
+      if (old) old.until = Math.max(old.until, until);
+      else seen.waits.set(to, { after, from, to, until, human });
+    };
     s.turns.forEach((t, i) => {
       if (!t.attr || countedTurns.has(t.id)) return;
       countedTurns.add(t.id);
-      usedSessions.add(`${s.harness}:${s.session}`);
-      time.turns += 1;
-      if (t.human) time.human_turns += 1;
+      const known = seen.moments.has(t.start);
       let turnAi = 0;
       t.segments.forEach((seg, k) => {
-        turnAi += seg.end - seg.start;
-        if (k > 0)
-          time.ai_idle_ms += Math.max(0, seg.start - t.segments[k - 1].end);
+        if (!seen.work.has(seg.start)) seen.work.set(seg.start, new Set());
+        seg.steps.forEach((step, n) => {
+          seen.moments.add(step);
+          seen.work.get(seg.start).add(step);
+          if (n === 0) return;
+          const stretch = `${seg.steps[n - 1]}-${step}`;
+          if (seen.steps.has(stretch)) return;
+          seen.steps.add(stretch);
+          turnAi += step - seg.steps[n - 1];
+        });
+        const prev = t.segments[k - 1];
+        if (prev)
+          wait(prev.start, prev.end, seg.start, seg.end, seg.answer === true);
       });
+      const next = s.turns[i + 1];
+      if (next?.human)
+        wait(t.segments.at(-1).start, t.end, next.start, next.end, true);
+      if (!known) {
+        time.turns += 1;
+        if (t.human) time.human_turns += 1;
+      }
+      if (!known || turnAi > 0) usedSessions.add(`${s.harness}:${s.session}`);
       time.ai_ms += turnAi;
       // a turn's AI time is split between the classes by its responses
       if (!t.responses.length)
@@ -884,20 +985,17 @@ export function analyze({
       for (const r of t.responses)
         aiMsByClass[r.class] =
           (aiMsByClass[r.class] ?? 0) + turnAi / t.responses.length;
-      const next = s.turns[i + 1];
-      if (next?.human) {
-        const gap = Math.max(0, next.start - t.end);
-        // A gap that overlaps a review is not capped: the reviewed part is review time,
-        // the rest is keyboard time.
-        const reviewed = Math.min(gap, overlapMs(t.end, next.start, reviews));
-        const keyboard =
-          reviewed > 0 ? gap - reviewed : Math.min(gap, rules.idle_cap_ms);
-        time.human_active_ms += keyboard;
-        if (!reviewed) time.away_ms += Math.max(0, gap - rules.idle_cap_ms);
-        gaps.push({ start: t.end, until: next.end, keyboard_ms: keyboard });
-      }
     });
   }
+  for (const { waits, work } of families.values())
+    for (const w of waits.values()) {
+      // it began when the copy that worked longest before it stopped
+      let from = Math.min(w.from, w.to);
+      for (const step of work.get(w.after) ?? [])
+        if (step <= w.to && step > from) from = step;
+      if (w.human) humanGap(from, w.to, w.until);
+      else time.ai_idle_ms += w.to - from;
+    }
   for (const s of subs) {
     const t = s.turns[0];
     if (!t.attr) continue;
