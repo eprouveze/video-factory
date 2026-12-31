@@ -673,7 +673,7 @@ const timeOf = (sessions) => {
   const claude = mkdtempSync(join(tmpdir(), "vf-chat-"));
   for (const [id, rows] of Object.entries(sessions))
     writeFileSync(join(claude, `${id}.jsonl`), rows.map((o) => JSON.stringify(o) + "\n").join(""));
-  return run({ project, claude: [claude], mirror: [], codex: [], takes: [], "plugin-sha": "t" }).summary.time;
+  return run({ project, claude: [claude], mirror: ["none"], codex: ["none"], takes: [], "plugin-sha": "t" }).summary.time;
 };
 
 test("time: waiting for an answer is the person's time, capped, and never AI time", () => {
@@ -733,4 +733,29 @@ test("time: a history copied into resumed sessions is counted once", () => {
   // an unrelated session that starts at the same moment is real parallel work
   const other = timeOf({ b: longest, x: [x.say("10:00:00", "else"), x.reply("10:01:00", 99)] });
   assert.equal(other.ai_s, once.ai_s + 60);
+});
+
+test("time: copies that go separate ways count the shared part once and their own work in full", () => {
+  const [a, b] = ["a", "b"].map(chat);
+  const start = (c) => [c.say("10:00:00", "start"), c.reply("10:01:00", 1)];
+  const t = timeOf({
+    a: [...start(a), a.reply("10:10:00", 2)],
+    b: [...start(b), b.reply("10:20:00", 3)],
+  });
+  assert.equal(t.ai_s, 60 + 540 + 1140);
+  assert.equal(t.turns, 1);
+  // a copy that begins partway through the turn adds nothing
+  const whole = [...start(a), a.reply("10:10:00", 2), a.reply("10:20:00", 3)];
+  const late = timeOf({ a: whole, b: [b.reply("10:10:00", 2), b.reply("10:20:00", 3)] });
+  assert.deepEqual([late.ai_s, late.turns], [1200, 1]);
+});
+
+test("time: the wait before a message starts where the longest copy stopped", () => {
+  const [a, b] = ["a", "b"].map(chat);
+  const start = (c) => [c.say("10:00:00", "start"), c.reply("10:01:00", 1)];
+  const t = timeOf({
+    a: [...start(a), a.say("10:15:00", "next"), a.reply("10:16:00", 2)],
+    b: [...start(b), b.reply("10:12:00", 3)],
+  });
+  assert.equal(t.human_keyboard_s, 180);
 });

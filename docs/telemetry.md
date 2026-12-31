@@ -108,7 +108,8 @@ generation calls, renders), **overhead** (git, board, memory lookups).
 ## How a response is attributed and classed
 
 - **Turn.** A message typed by a person (not a tool result, a harness notice or a message
-  from another agent; T3 Code's automatic messages are told apart by their first words) and everything after it up to the next one, in the same session. A
+  from another agent; T3 Code's automatic messages are told apart by their first words) and
+  everything after it up to the next one, in the same session. A
   session no person typed in is a single turn with no human side.
 - **Project.** A turn belongs to the project when its cwd or git branch matches, or any tool
   call in it does. A turn with no tool calls takes the answer of the previous turn of the
@@ -127,7 +128,7 @@ generation calls, renders), **overhead** (git, board, memory lookups).
   agent) starts a new segment: AI time is the sum of the segments and the silence before the
   trigger is reported as **AI idle**. Hook and bookkeeping lines do not count as activity.
   A history that a chat tool copied into a new transcript when it resumed the session is
-  counted once: the copy of each turn that runs longest.
+  counted once; what each copy did on its own afterwards counts in full.
 - **Subagent time.** First to last line of each attributed subagent transcript, summed and
   reported on its own line. It ran in parallel, so it is never added to AI time.
 - **Human at the keyboard.** The gap from the end of a turn to the next human message of the
