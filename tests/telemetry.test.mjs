@@ -11,7 +11,7 @@ import {
   loadRules,
   run,
 } from "../scripts/telemetry.mjs";
-import { addExtras, buildFixture } from "./fixtures/telemetry-fixture.mjs";
+import { addExtras, buildFixture, PROJECT } from "./fixtures/telemetry-fixture.mjs";
 import { importEvents, runEdl, runQc } from "../scripts/telemetry.mjs";
 import { listTakes, updateTake, writeTake } from "../scripts/take-record.mjs";
 import { spawnSync } from "node:child_process";
@@ -646,4 +646,91 @@ test("the additions are deterministic too", () => {
     assert.ok(readFileSync(join(r2.out, f)).equals(readFileSync(join(again.out, f))), `${f} differs`);
   }
   assert.ok(existsSync(join(r2.out, "summary.json")));
+});
+
+// ── time in sessions with dialogs, chat-tool messages and copied transcripts ─────────────
+const at = (hms) => `2026-01-05T${hms}.000Z`;
+const chat = (sessionId) => {
+  const base = { sessionId, cwd: PROJECT, entrypoint: "t3-code", version: "9.9.9" };
+  const user = (t, content, extra = {}) => ({
+    ...base, type: "user", timestamp: at(t), message: { role: "user", content }, ...extra,
+  });
+  return {
+    say: (t, content) => user(t, content, { turnOrigin: "sdk", promptSource: "sdk" }),
+    result: (t, id, content = "ok", is_error = false) =>
+      user(t, [{ type: "tool_result", tool_use_id: id, content, is_error }]),
+    reply: (t, n, tools = []) => ({
+      ...base, type: "assistant", timestamp: at(t), requestId: `req-${n}`,
+      message: {
+        id: `msg-${n}`, role: "assistant", model: "model-a", usage: { output_tokens: 1 },
+        content: tools.map(([id, name]) => ({ type: "tool_use", id, name, input: {} })),
+      },
+    }),
+  };
+};
+const timeOf = (sessions) => {
+  const { project } = fresh();
+  const claude = mkdtempSync(join(tmpdir(), "vf-chat-"));
+  for (const [id, rows] of Object.entries(sessions))
+    writeFileSync(join(claude, `${id}.jsonl`), rows.map((o) => JSON.stringify(o) + "\n").join(""));
+  return run({ project, claude: [claude], mirror: [], codex: [], takes: [], "plugin-sha": "t" }).summary.time;
+};
+
+test("time: waiting for an answer is the person's time, capped, and never AI time", () => {
+  const c = chat("dlg");
+  const rows = (error) => [
+    c.say("10:00:00", "start"),
+    c.reply("10:01:00", 1, [["q1", "AskUserQuestion"]]),
+    c.result("13:01:00", "q1", error ?? "answered: yes", error != null),
+    c.reply("13:02:00", 2),
+  ];
+  const t = timeOf({ dlg: rows() });
+  assert.equal(t.ai_s, 120);
+  assert.equal(t.ai_idle_s, 0);
+  assert.equal(t.human_keyboard_s, 900);
+  assert.equal(t.away_s, 3 * 3600 - 900);
+  assert.equal(timeOf({ dlg: rows("Denied by user") }).human_keyboard_s, 900);
+  // nobody answered: idle, and no human time
+  const failed = timeOf({ dlg: rows("InputValidationError") });
+  assert.deepEqual([failed.ai_s, failed.ai_idle_s, failed.human_keyboard_s], [120, 10800, 0]);
+});
+
+test("time: a chat tool's typed messages are human, its own notices are not", () => {
+  const c = chat("t3");
+  const notices = [
+    "Delegated task \"x\" [completed] in child thread",
+    "Update on pull request #7 (https://example.com/pull/7), which is watched",
+    "Pull request #7 (https://example.com/pull/7) was merged",
+    "[T3 Code: the agent in T3 thread \"x\" sent this message]",
+  ];
+  const t = timeOf({
+    t3: [
+      c.say("10:00:00", "start"),
+      c.reply("10:01:00", 1),
+      ...notices.flatMap((n, i) => [c.say(`11:0${i}:00`, n), c.reply(`11:0${i}:30`, `n${i}`)]),
+      c.say("11:05:30", "Pull request #7 looks good to me"),
+      c.reply("11:06:00", 3),
+    ],
+  });
+  assert.equal(t.turns, 2);
+  assert.equal(t.human_turns, 2);
+  assert.equal(t.human_keyboard_s, 120);
+  assert.equal(t.ai_s, 60 + 4 * 30 + 30);
+});
+
+test("time: a history copied into resumed sessions is counted once", () => {
+  const history = (c) => [
+    c.say("10:00:00", "start"), c.reply("10:10:00", 1),
+    c.say("10:15:00", "go on"), c.reply("10:20:00", 2),
+  ];
+  const [a, b, x] = ["a", "b", "x"].map(chat);
+  const longest = [...history(b), b.reply("10:30:00", 3)];
+  const once = timeOf({ b: longest });
+  assert.deepEqual([once.ai_s, once.human_keyboard_s], [1500, 300]);
+  // the short copy sorts first and also last: neither its turns nor its gap add anything
+  assert.deepEqual(timeOf({ a: history(a), b: longest }), once);
+  assert.deepEqual(timeOf({ b: longest, x: history(x) }), once);
+  // an unrelated session that starts at the same moment is real parallel work
+  const other = timeOf({ b: longest, x: [x.say("10:00:00", "else"), x.reply("10:01:00", 99)] });
+  assert.equal(other.ai_s, once.ai_s + 60);
 });
