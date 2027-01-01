@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -703,20 +703,25 @@ test("time: a chat tool's typed messages are human, its own notices are not", ()
     "Update on pull request #7 (https://example.com/pull/7), which is watched",
     "Pull request #7 (https://example.com/pull/7) was merged",
     "[T3 Code: the agent in T3 thread \"x\" sent this message]",
+    "The thread you launched, [x: y](t3-thread://v1/a/b), ended: completed. Read it",
+    "Continue where you left off. Your last turn was cut short, so a command may still run",
+    "Note: the T3 server restarted, and this background work was cancelled:\n- shell: x",
+    "Note: the T3 server restarted, and this was cancelled:\n- shell: x\n\nUser message:\nDelegated task \"x\" [completed]",
   ];
+  const held = "Note: the T3 server restarted, and this was cancelled:\n- shell: x\n\nUser message:\n";
   const t = timeOf({
     t3: [
       c.say("10:00:00", "start"),
       c.reply("10:01:00", 1),
       ...notices.flatMap((n, i) => [c.say(`11:0${i}:00`, n), c.reply(`11:0${i}:30`, `n${i}`)]),
-      c.say("11:05:30", "Pull request #7 looks good to me"),
-      c.reply("11:06:00", 3),
+      c.say("11:09:30", held + "Pull request #7 looks good to me"),
+      c.reply("11:10:00", 3),
     ],
   });
   assert.equal(t.turns, 2);
   assert.equal(t.human_turns, 2);
   assert.equal(t.human_keyboard_s, 120);
-  assert.equal(t.ai_s, 60 + 4 * 30 + 30);
+  assert.equal(t.ai_s, 60 + 8 * 30 + 30);
 });
 
 test("time: a history copied into resumed sessions is counted once", () => {
@@ -775,4 +780,21 @@ test("a copy that stopped before the turn touched the project does not take its 
     assert.deepEqual(s.time, once.time);
   }
   assert.equal(summaryOf({ a: start(a) }).sources.responses, 0);
+});
+
+test("a subagent of a copied chat belongs to the copy that reached the project", () => {
+  const { project } = fresh();
+  const claude = mkdtempSync(join(tmpdir(), "vf-chat-"));
+  const write = (path, rows) => writeFileSync(join(claude, path), rows.map((o) => JSON.stringify(o) + "\n").join(""));
+  const away = (row) => ({ ...row, cwd: "/elsewhere" });
+  const start = (c) => [c.say("10:00:00", "start"), c.reply("10:01:00", 1, [["tu1", "Agent"]])].map(away);
+  const [a, b] = ["a", "b"].map(chat);
+  write("a.jsonl", start(a)); // read first, and stops before the project
+  write("b.jsonl", [...start(b), b.reply("10:05:00", 2)]);
+  mkdirSync(join(claude, "b", "subagents"), { recursive: true });
+  write("b/subagents/agent-1.jsonl", [b.say("10:01:10", "look"), b.reply("10:02:10", 50)].map(away));
+  writeFileSync(join(claude, "b", "subagents", "agent-1.meta.json"), JSON.stringify({ toolUseId: "tu1" }));
+  const { summary } = run({ project, claude: [claude], mirror: ["none"], codex: ["none"], takes: [], "plugin-sha": "t" });
+  assert.equal(summary.sources.responses, 3);
+  assert.equal(summary.time.subagent_parallel_s, 60);
 });
