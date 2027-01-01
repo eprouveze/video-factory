@@ -850,7 +850,7 @@ export function analyze({
   for (const s of subs) resolveSub(s);
 
   // tokens: one row per response, deduplicated across every source by (message id, request id)
-  const seen = new Set();
+  const seen = new Map(); // response key -> has an attributed turn claimed it
   const facts = [];
   const edits = []; // edit-tool calls of attributed responses, for the backward cascade
   let duplicates = 0;
@@ -861,11 +861,12 @@ export function analyze({
       classifyTurn(t, rules);
       for (const r of t.responses) {
         if (r.global) {
-          if (seen.has(r.key)) {
-            duplicates += 1;
-            continue;
-          }
-          seen.add(r.key);
+          // A copied chat can hold a turn from before it touched the project. That copy must
+          // not take the response from the one that did.
+          const claimed = seen.get(r.key);
+          if (claimed !== undefined) duplicates += 1;
+          if (claimed) continue;
+          seen.set(r.key, t.attr != null);
         }
         if (!t.attr) continue;
         if (rules.phases.length)

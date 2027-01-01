@@ -668,13 +668,14 @@ const chat = (sessionId) => {
     }),
   };
 };
-const timeOf = (sessions) => {
+const summaryOf = (sessions) => {
   const { project } = fresh();
   const claude = mkdtempSync(join(tmpdir(), "vf-chat-"));
   for (const [id, rows] of Object.entries(sessions))
     writeFileSync(join(claude, `${id}.jsonl`), rows.map((o) => JSON.stringify(o) + "\n").join(""));
-  return run({ project, claude: [claude], mirror: ["none"], codex: ["none"], takes: [], "plugin-sha": "t" }).summary.time;
+  return run({ project, claude: [claude], mirror: ["none"], codex: ["none"], takes: [], "plugin-sha": "t" }).summary;
 };
+const timeOf = (sessions) => summaryOf(sessions).time;
 
 test("time: waiting for an answer is the person's time, capped, and never AI time", () => {
   const c = chat("dlg");
@@ -758,4 +759,20 @@ test("time: the wait before a message starts where the longest copy stopped", ()
     b: [...start(b), b.reply("10:12:00", 3)],
   });
   assert.equal(t.human_keyboard_s, 180);
+});
+
+test("a copy that stopped before the turn touched the project does not take its responses", () => {
+  const away = (row) => ({ ...row, cwd: "/elsewhere" });
+  const start = (c) => [c.say("10:00:00", "start"), c.reply("10:01:00", 1), c.reply("10:02:00", 2)].map(away);
+  const [a, b, x] = ["a", "b", "x"].map(chat);
+  const whole = [...start(b), b.reply("10:03:00", 3)];
+  const once = summaryOf({ b: whole });
+  assert.equal(once.sources.responses, 3);
+  // the short copy is read first, or last
+  for (const s of [summaryOf({ a: start(a), b: whole }), summaryOf({ b: whole, x: start(x) })]) {
+    assert.equal(s.sources.responses, 3);
+    assert.deepEqual(s.tokens, once.tokens);
+    assert.deepEqual(s.time, once.time);
+  }
+  assert.equal(summaryOf({ a: start(a) }).sources.responses, 0);
 });

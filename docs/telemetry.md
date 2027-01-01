@@ -59,7 +59,8 @@ What is read from each log:
   `message.usage` and `requestId`. One API response is written as several lines, one per
   content block, all with the same usage, so responses are merged by (`message.id`,
   `requestId`); per token field the largest value seen wins. The same key removes a response
-  that appears again in another file (a resumed or forked session, a mirror copy). A file whose
+  that appears again in another file (a resumed or forked session, a mirror copy). A copy
+  whose turn stopped before it touched the project never takes a response from one that did. A file whose
   name was already read from an earlier source root is skipped. Lines with model `<synthetic>`
   are not responses.
 - **agy-converted.** Claude-shaped lines with no ids, no model and no usage. Responses and time
