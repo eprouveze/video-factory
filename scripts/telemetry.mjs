@@ -71,7 +71,17 @@ const T3_NOTICES = [
   /^Pull request #\d+ \(https?:/,
   /^Note: Stop on this thread also stopped/,
   /^Another Claude session sent a message:/,
+  /^The thread you launched, \[[^\n]*\]\(t3-thread:/,
+  /^Continue where you left off\. Your last turn was cut short/,
+  /^Note: the T3 server restarted/,
 ];
+// A restart note can be put in front of the message it held back: that message decides.
+const isT3Notice = (text) => {
+  const mark = "\n\nUser message:\n";
+  const at = text.startsWith("Note: the T3 server restarted") ? text.indexOf(mark) : -1;
+  const body = at < 0 ? text : text.slice(at + mark.length);
+  return T3_NOTICES.some((p) => p.test(body));
+};
 // Tools whose result is a person's answer: the time before it is not AI work.
 const DIALOG_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 
@@ -392,7 +402,7 @@ function userKind(o, text) {
   if (origin && origin !== "human" && !viaT3) return "trigger";
   if (o.isMeta) return "other";
   if (origin === "human") return "human";
-  if (viaT3 && T3_NOTICES.some((p) => p.test(text))) return "trigger";
+  if (viaT3 && isT3Notice(text)) return "trigger";
   if (TRIGGER_PREFIXES.some((p) => text.startsWith(p))) return "trigger";
   return HARNESS_PREFIXES.some((p) => text.startsWith(p)) ? "other" : "human";
 }
@@ -830,6 +840,13 @@ export function analyze({
       prev = t.attr;
     }
   }
+  // Copies of a chat hold the same call: the copy that reached the project decides.
+  for (const s of mains)
+    for (const t of s.turns)
+      if (t.attr)
+        for (const r of t.responses)
+          for (const id of r.toolIds)
+            if (!spawnedBy.get(id)?.attr) spawnedBy.set(id, t);
   const resolveSub = (s) => {
     const t = s.turns[0];
     if (t.resolved) return;
@@ -850,7 +867,7 @@ export function analyze({
   for (const s of subs) resolveSub(s);
 
   // tokens: one row per response, deduplicated across every source by (message id, request id)
-  const seen = new Set();
+  const seen = new Map(); // response key -> has an attributed turn claimed it
   const facts = [];
   const edits = []; // edit-tool calls of attributed responses, for the backward cascade
   let duplicates = 0;
@@ -861,11 +878,12 @@ export function analyze({
       classifyTurn(t, rules);
       for (const r of t.responses) {
         if (r.global) {
-          if (seen.has(r.key)) {
-            duplicates += 1;
-            continue;
-          }
-          seen.add(r.key);
+          // A copied chat can hold a turn from before it touched the project. That copy must
+          // not take the response from the one that did.
+          const claimed = seen.get(r.key);
+          if (claimed !== undefined) duplicates += 1;
+          if (claimed) continue;
+          seen.set(r.key, t.attr != null);
         }
         if (!t.attr) continue;
         if (rules.phases.length)
