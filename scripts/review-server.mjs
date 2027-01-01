@@ -5,6 +5,7 @@
 //
 // Usage:
 //   node scripts/review-server.mjs <project-dir> [--video <mp4>] [--port 8791] [--no-open] [--gate <label>] [--timeout 7200]
+//   node scripts/review-server.mjs --demo [--port 8791] [--no-open] [--timeout 7200]
 //   node scripts/review-server.mjs --poll <project-dir> [--timeout 3600]
 //   node scripts/review-server.mjs --ack <project-dir> <batch_id> [--resolution "..."]
 //   node scripts/review-server.mjs --status <project-dir>
@@ -14,11 +15,14 @@ import {
   existsSync, mkdirSync, readFileSync, writeFileSync, renameSync,
   readdirSync, statSync, createReadStream, unlinkSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { resolve, join, dirname, basename, extname } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { addEvent } from "./lib/telemetry-events.mjs";
+import { createLiveCommentManager } from "./lib/live-comments.mjs";
+import { createScriptedDemoWorker, initDemoProject } from "./lib/scripted-demo-agent.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_TEMPLATE_PATH = join(HERE, "lib", "review-ui.html");
@@ -321,7 +325,70 @@ function serveFileWithRange(req, res, filePath) {
   stream.pipe(res);
 }
 
-export async function createReviewServer({ projDir, videoPath = null, gate = null, port = 8791 } = {}) {
+function checkSameOrigin(req, res) {
+  const origin = req.headers.origin;
+  const fetchSite = req.headers["sec-fetch-site"];
+  if (fetchSite && !["same-origin", "none"].includes(String(fetchSite))) {
+    res.writeHead(403);
+    res.end("Forbidden cross-site request");
+    return false;
+  }
+  if (origin) {
+    try {
+      if (new URL(origin).host !== req.headers.host) {
+        res.writeHead(403);
+        res.end("Forbidden origin");
+        return false;
+      }
+    } catch {
+      res.writeHead(403);
+      res.end("Forbidden origin");
+      return false;
+    }
+  }
+  return true;
+}
+
+function readJsonBody(req, res, cb) {
+  const chunks = [];
+  let totalBytes = 0;
+  let aborted = false;
+  req.on("data", (chunk) => {
+    if (aborted) return;
+    totalBytes += chunk.length;
+    if (totalBytes > MAX_PAYLOAD_BYTES) {
+      aborted = true;
+      res.writeHead(413);
+      res.end("Payload too large");
+      req.destroy();
+      return;
+    }
+    chunks.push(chunk);
+  });
+  req.on("end", () => {
+    if (aborted) return;
+    let data;
+    try {
+      data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not object");
+    } catch {
+      res.writeHead(400);
+      res.end("Invalid JSON");
+      return;
+    }
+    cb(data);
+  });
+}
+
+export async function createReviewServer({
+  projDir,
+  videoPath = null,
+  gate = null,
+  port = 8791,
+  commentWorker = null,
+  stepDelayMs = 600,
+  renderDelayMs = 700,
+} = {}) {
   const root = resolve(projDir);
   const manifestPath = join(root, "manifest.json");
   const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : { scenes: [], fps: 30 };
@@ -344,18 +411,54 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
     writeFileSync(posterPath, readFileSync(previewContact));
   }
 
+  const sseClients = new Set();
+  const broadcastState = (snapshot) => {
+    const payload = `event: state\ndata: ${JSON.stringify(snapshot)}\n\n`;
+    for (const client of sseClients) {
+      try { client.write(payload); } catch { sseClients.delete(client); }
+    }
+  };
+
+  const resolvedWorker = commentWorker === "scripted-demo"
+    ? createScriptedDemoWorker({ baseVideoPath: resolvedVideo, stepDelayMs, renderDelayMs })
+    : commentWorker;
+
+  const liveManager = createLiveCommentManager({
+    reviewDir,
+    baseVideoPath: resolvedVideo,
+    fps,
+    worker: resolvedWorker,
+    onStateChange: broadcastState,
+  });
+
+  const liveConfig = {
+    enabled: true,
+    agentEnabled: !!resolvedWorker,
+    scripted: !!resolvedWorker?.scripted,
+    agentLabel: resolvedWorker?.label || "Live queue (no worker attached)",
+    suggestions: resolvedWorker?.suggestions || [],
+  };
+
   const safeJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c");
   const uiHtml = readFileSync(UI_TEMPLATE_PATH, "utf8")
-    .replace("__VIDEO_SRC__", () => (hasVideo ? `/video?v=${Date.now()}` : ""))
+    .replace("__VIDEO_SRC__", () => (hasVideo ? `/video?v=${liveManager.getVideoVersion()}` : ""))
     .replace("__POSTER_SRC__", () => (existsSync(posterPath) ? `/poster?v=${Date.now()}` : ""))
     .replace("__SCENES_JSON__", () => safeJson(scenes))
     .replace("__DUR__", () => String(dur))
     .replace("__FPS__", () => String(fps))
     .replace("__HAS_VIDEO__", () => (hasVideo ? "true" : "false"))
-    .replace("__GATE_JSON__", () => safeJson(gate || null));
+    .replace("__GATE_JSON__", () => safeJson(gate || null))
+    .replace("__LIVE_CONFIG_JSON__", () => safeJson(liveConfig));
 
   const versionStamp = Date.now();
   const artifactName = resolvedVideo ? basename(resolvedVideo) : "preview-storyboard";
+
+  const sseKeepalive = setInterval(() => {
+    for (const client of sseClients) {
+      try { client.write(": ping\n\n"); } catch { sseClients.delete(client); }
+    }
+  }, 15000);
+  sseKeepalive.unref();
 
   const server = http.createServer((req, res) => {
     const reqPath = (req.url || "/").split("?")[0];
@@ -367,7 +470,7 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
         return;
       }
       if (reqPath === "/api/health") {
-        const body = JSON.stringify({ ok: true, reviewDir, projDir: root });
+        const body = JSON.stringify({ ok: true, reviewDir, projDir: root, liveComments: true });
         res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
         res.end(req.method === "HEAD" ? undefined : body);
         return;
@@ -379,11 +482,38 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
       }
       if (reqPath === "/api/version") {
         res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
-        res.end(req.method === "HEAD" ? undefined : JSON.stringify({ version: versionStamp }));
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify({ version: versionStamp, videoVersion: liveManager.getVideoVersion() }));
+        return;
+      }
+      if (reqPath === "/api/comments") {
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+        res.end(req.method === "HEAD" ? undefined : JSON.stringify(liveManager.getState()));
+        return;
+      }
+      if (reqPath === "/api/events" && req.method === "GET") {
+        res.writeHead(200, {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache",
+          Connection: "keep-alive",
+        });
+        sseClients.add(res);
+        res.write(`event: state\ndata: ${JSON.stringify(liveManager.getState())}\n\n`);
+        req.on("close", () => { sseClients.delete(res); });
+        return;
+      }
+      if (reqPath.startsWith("/api/live-frames/")) {
+        const rawName = decodeURIComponent(reqPath.slice("/api/live-frames/".length));
+        const framePath = liveManager.resolveFramePath(rawName);
+        if (!framePath) {
+          res.writeHead(404);
+          res.end("Not found");
+          return;
+        }
+        serveFileWithRange(req, res, framePath);
         return;
       }
       if (reqPath === "/video") {
-        serveFileWithRange(req, res, resolvedVideo);
+        serveFileWithRange(req, res, liveManager.getActiveVideoPath());
         return;
       }
       if (reqPath === "/poster") {
@@ -395,49 +525,87 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
       return;
     }
 
-    if (req.method === "POST" && reqPath === "/api/feedback") {
-      const origin = req.headers.origin;
-      const fetchSite = req.headers["sec-fetch-site"];
-      if (fetchSite && !["same-origin", "none"].includes(String(fetchSite))) {
-        res.writeHead(403);
-        res.end("Forbidden cross-site request");
+    if (req.method === "POST" && reqPath === "/api/comments") {
+      if (!checkSameOrigin(req, res)) return;
+      readJsonBody(req, res, (data) => {
+        if (typeof data.t !== "number" || !Number.isFinite(data.t) || typeof data.note !== "string" || !data.note.trim()) {
+          res.writeHead(400);
+          res.end("Invalid comment payload");
+          return;
+        }
+        if (data.scene !== undefined && typeof data.scene !== "string") {
+          res.writeHead(400);
+          res.end("Invalid scene");
+          return;
+        }
+        const comment = liveManager.addComment({
+          t: data.t,
+          frame: Number.isInteger(data.frame) ? data.frame : Math.round(data.t * fps),
+          scene: data.scene || scenes[0]?.id || "s1",
+          reason: typeof data.reason === "string" && data.reason.trim() ? data.reason.trim() : undefined,
+          note: data.note,
+        });
+        res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+        res.end(JSON.stringify({ ok: true, comment, state: liveManager.getState() }));
+      });
+      return;
+    }
+
+    const undoMatch = req.method === "POST" && /^\/api\/comments\/([a-zA-Z0-9_-]+)\/undo$/.exec(reqPath);
+    if (undoMatch) {
+      if (!checkSameOrigin(req, res)) return;
+      const updated = liveManager.undoComment(undoMatch[1]);
+      if (!updated) {
+        res.writeHead(404);
+        res.end("Comment not found");
         return;
       }
-      if (origin) {
-        try {
-          if (new URL(origin).host !== req.headers.host) {
-            res.writeHead(403);
-            res.end("Forbidden origin");
-            return;
-          }
-        } catch {
-          res.writeHead(403);
-          res.end("Forbidden origin");
-          return;
-        }
-      }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+      res.end(JSON.stringify({ ok: true, comment: updated, state: liveManager.getState() }));
+      return;
+    }
 
-      const chunks = [];
-      let totalBytes = 0;
-      let aborted = false;
-      req.on("data", (chunk) => {
-        if (aborted) return;
-        totalBytes += chunk.length;
-        if (totalBytes > MAX_PAYLOAD_BYTES) {
-          aborted = true;
-          res.writeHead(413);
-          res.end("Payload too large");
-          req.destroy();
+    const commentMatch = /^\/api\/comments\/([a-zA-Z0-9_-]+)$/.exec(reqPath);
+    if (commentMatch && req.method === "PATCH") {
+      if (!checkSameOrigin(req, res)) return;
+      readJsonBody(req, res, (data) => {
+        if (typeof data.note !== "string" || !data.note.trim()) {
+          res.writeHead(400);
+          res.end("Invalid comment note");
           return;
         }
-        chunks.push(chunk);
+        const updated = liveManager.editComment(commentMatch[1], {
+          note: data.note,
+          reason: data.reason,
+        });
+        if (!updated) {
+          res.writeHead(404);
+          res.end("Comment not found");
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+        res.end(JSON.stringify({ ok: true, comment: updated, state: liveManager.getState() }));
       });
-      req.on("end", () => {
-        if (aborted) return;
-        let data;
+      return;
+    }
+
+    if (commentMatch && req.method === "DELETE") {
+      if (!checkSameOrigin(req, res)) return;
+      const ok = liveManager.deleteComment(commentMatch[1]);
+      if (!ok) {
+        res.writeHead(404);
+        res.end("Comment not found");
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-cache" });
+      res.end(JSON.stringify({ ok: true, state: liveManager.getState() }));
+      return;
+    }
+
+    if (req.method === "POST" && reqPath === "/api/feedback") {
+      if (!checkSameOrigin(req, res)) return;
+      readJsonBody(req, res, (data) => {
         try {
-          data = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-          if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not object");
           if (data.comments !== undefined && !Array.isArray(data.comments)) throw new Error("comments");
           if (data.overall !== undefined && typeof data.overall !== "string") throw new Error("overall");
           for (const c of data.comments || []) {
@@ -451,12 +619,13 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
           return;
         }
 
+        const activeVideo = liveManager.getActiveVideoPath();
         const comments = data.comments || [];
         const overall = (data.overall || "").trim();
         const qualityScore = Number.isInteger(data.quality_score) ? data.quality_score : null;
         const batchId = `${Date.now()}000000-${randomUUID().replace(/-/g, "").slice(0, 8)}`;
-        const frames = saveCommentFrames(comments, resolvedVideo, join(reviewDir, "frames", batchId));
-        const markdown = formatNotesMarkdown({ comments, overall, quality_score: qualityScore, gate }, scenes, resolvedVideo, frames);
+        const frames = saveCommentFrames(comments, activeVideo, join(reviewDir, "frames", batchId));
+        const markdown = formatNotesMarkdown({ comments, overall, quality_score: qualityScore, gate }, scenes, activeVideo, frames);
         const batchFolder = join(reviewDir, "feedback-batches");
         const mdPath = join(batchFolder, `${batchId}.md`);
         atomicWrite(mdPath, markdown);
@@ -506,7 +675,16 @@ export async function createReviewServer({ projDir, videoPath = null, gate = nul
     url,
     port: addr.port,
     reviewDir,
-    close: () => new Promise((r) => server.close(() => r())),
+    liveManager,
+    close: async () => {
+      clearInterval(sseKeepalive);
+      for (const client of sseClients) {
+        try { client.end(); } catch {}
+      }
+      sseClients.clear();
+      await liveManager.close();
+      await new Promise((r) => server.close(() => r()));
+    },
   };
 }
 
@@ -519,11 +697,53 @@ async function main() {
     process.stderr.write(
       "Usage:\n" +
       "  node scripts/review-server.mjs <project-dir> [--video <mp4>] [--port 8791] [--no-open] [--gate <label>] [--timeout 7200]\n" +
+      "  node scripts/review-server.mjs --demo [--dir <demo-dir>] [--port 8791] [--no-open] [--timeout 7200]\n" +
       "  node scripts/review-server.mjs --poll <project-dir> [--timeout 3600]\n" +
       "  node scripts/review-server.mjs --ack <project-dir> <batch_id> [--resolution '...']\n" +
       "  node scripts/review-server.mjs --status <project-dir>\n",
     );
     process.exit(2);
+  }
+
+  if (has("--demo")) {
+    const demoDir = resolve(opt("--dir", join(tmpdir(), "vf-live-comments-demo")));
+    const demo = await initDemoProject(demoDir);
+    const port = Number(opt("--port", "8791"));
+    const timeoutSec = Number(opt("--timeout", "7200"));
+    const stepDelayMs = Number(opt("--step-delay", "600"));
+    const renderDelayMs = Number(opt("--render-delay", "700"));
+    let srv;
+    try {
+      srv = await createReviewServer({
+        projDir: demo.projDir,
+        videoPath: demo.videoPath,
+        gate: "Scripted Demo",
+        port,
+        commentWorker: "scripted-demo",
+        stepDelayMs,
+        renderDelayMs,
+      });
+    } catch {
+      srv = await createReviewServer({
+        projDir: demo.projDir,
+        videoPath: demo.videoPath,
+        gate: "Scripted Demo",
+        port: 0,
+        commentWorker: "scripted-demo",
+        stepDelayMs,
+        renderDelayMs,
+      });
+    }
+    process.stdout.write(
+      `Live comments demo (scripted stand-in, no model call): ${srv.url}\n` +
+      `Demo project dir: ${demo.projDir}\n`,
+    );
+    if (!has("--no-open") && process.platform === "darwin") {
+      spawnSync("open", [srv.url], { stdio: "ignore" });
+    }
+    await new Promise((r) => setTimeout(r, timeoutSec * 1000));
+    await srv.close();
+    return;
   }
 
   if (has("--poll")) {
